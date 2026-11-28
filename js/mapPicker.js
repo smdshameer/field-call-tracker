@@ -36,7 +36,7 @@
     /** Loads Google Maps (when a key is set) and the Leaflet plugin that shows it. Resolves true when Google is ready. */
     async loadGoogle() {
       const key = await this.googleKey();
-      if (!key) return false;
+      if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) { if (key) console.warn('[mapPicker] GOOGLE_MAPS_KEY is not a Google Maps key (should start with AIza, 39 characters): using the free maps.'); return false; }
       if (this._google !== undefined) return this._google;
       try {
         if (!(window.google && window.google.maps)) await this.script('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&loading=async&callback=Function.prototype');
@@ -212,12 +212,24 @@
           let street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
           let sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Imagery &copy; Esri' });
           const start = opts.lat && opts.lng && inTn(opts.lat, opts.lng);
+          const freeStreet = street, freeSat = sat;
           if (google) {   // real Google Maps (street + satellite with labels)
             street = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
             sat = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
+            // Google calls this when it refuses the key: go back to the free maps, now and for this visit
+            window.gm_authFailure = () => {
+              this._google = false; this._gkey = '';
+              if (!map || !map._container || !document.body.contains(map._container)) return;
+              map.eachLayer(l => { if (l === street || l === sat) map.removeLayer(l); });
+              if (layersCtl) map.removeControl(layersCtl);
+              freeSat.addTo(map);
+              layersCtl = L.control.layers({ 'Map': freeStreet, 'Satellite': freeSat }, null, { collapsed: false }).addTo(map);
+              console.warn('[mapPicker] Google Maps key refused: using the free maps.');
+            };
           }
+          let layersCtl = null;
           map = L.map('mapPickerMap', { layers: [sat], maxZoom: 21 }).setView(start ? [opts.lat, opts.lng] : [TN.lat, TN.lng], start ? 16 : TN.zoom);
-          L.control.layers({ 'Map': street, 'Satellite': sat }, null, { collapsed: false }).addTo(map);
+          layersCtl = L.control.layers({ 'Map': street, 'Satellite': sat }, null, { collapsed: false }).addTo(map);
           (opts.schools || []).forEach(s => L.circleMarker([s.lat, s.lng], { radius: 4, color: '#2563eb', weight: 1, fillOpacity: .7 }).bindTooltip(s.name).addTo(map));
           if (start) setSpot(opts.lat, opts.lng);
           else if ((opts.schools || []).length) map.fitBounds(L.latLngBounds(opts.schools.map(s => [s.lat, s.lng])), { padding: [20, 20], maxZoom: 15 });

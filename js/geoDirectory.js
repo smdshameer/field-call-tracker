@@ -429,14 +429,19 @@
     async autoExact() {
       const o = this.getOrigin();
       const dist = this.selectedDistrict;
-      if (!o.set || !dist || dist === 'ALL' || !this.schools) return;
+      if (!o.set || !dist || !this.schools) return;
       const key = this.originKey();
       const run = key + '|' + dist;
       if (this._autoRun === run) return;
       this._autoRun = run;
       if (!this._exact || this._exact.key !== key) this._exact = { key, map: new Map() };
       const map = this._exact.map;
-      const todo = this.schools.filter(s => s.district && s.district.toUpperCase() === dist.toUpperCase() && s.lat !== null && s.lat !== undefined && !map.has(s.udise));
+      const hasGps = (s) => s.lat !== null && s.lat !== undefined && !map.has(s.udise);
+      // One district: every school. All of Tamil Nadu: the 600 nearest schools (straight line) get exact road km;
+      // the rest keep the estimate (34,000+ road lookups would overload the free routing service).
+      const todo = dist === 'ALL'
+        ? this.schools.filter(hasGps).map(s => [s, this.straightKm(s.lat, s.lng)]).sort((a, b) => a[1] - b[1]).slice(0, 600).map(x => x[0])
+        : this.schools.filter(s => s.district && s.district.toUpperCase() === dist.toUpperCase() && hasGps(s));
       const total = todo.length;
       for (let i = 0; i < total; i += 99) {
         if (this._autoRun !== run) return;           // the district or base changed: stop
@@ -456,7 +461,9 @@
         this.updateSchoolListUI();
         await new Promise(r => setTimeout(r, 400));
       }
-      this.noteMsg = 'Exact road distances loaded for all ' + total + ' schools in ' + dist + ' (driving km from ' + o.label + ').';
+      this.noteMsg = dist === 'ALL'
+        ? 'Exact road distances loaded for the ' + total + ' nearest schools in Tamil Nadu (driving km from ' + o.label + '). Farther schools show an estimate.'
+        : 'Exact road distances loaded for all ' + total + ' schools in ' + dist + ' (driving km from ' + o.label + ').';
       this.updateSchoolListUI();
     }
 
@@ -707,8 +714,6 @@
       this.selectedDistrict = val || 'ALL';
       this.selectedBlock = 'ALL'; // Reset block
       this.cardLimit = 60;
-      // Reporting Head: a spot picked/typed for one district is not used for another
-      if (window.authStore && window.authStore.isReportingHead() && this.origin && !this.origin.acc) this.origin = null;
       if (this.selectedDistrict !== 'ALL') this.sortBy = 'near'; // picking a district shows nearest schools first
       this.loadAiForSelection();
       this.renderModal(); // Re-render to refresh block dropdown

@@ -23,7 +23,9 @@ const m = src.match(/INITIAL_USERS\s*=\s*(\[[\s\S]*?\n\]);/);
 if (!m) { console.error("Old account list not found."); process.exit(1); }
 const old = Function('"use strict";return (' + m[1] + ")")();
 
-const seed = await ask("SEED_SECRET (the value you set with wrangler): ", true);
+const seedFile = new URL("../private/seed-secret.txt", import.meta.url);
+const fs = await import("node:fs");
+const seed = fs.existsSync(seedFile) ? fs.readFileSync(seedFile, "utf8").trim() : await ask("SEED_SECRET (the value you set with wrangler): ", true);
 const headPw = await ask("New password for the Reporting Head (at least 8 characters): ", true);
 if (headPw.length < 8) { console.error("Too short."); process.exit(1); }
 if ((await ask("Type it again: ", true)) !== headPw) { console.error("The two passwords differ."); process.exit(1); }

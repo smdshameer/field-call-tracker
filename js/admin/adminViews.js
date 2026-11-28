@@ -694,13 +694,35 @@
       catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
     }
 
+    /** In-page message (browser pop-ups are blocked inside some app windows). */
+    _toast(msg, ok) {
+      const t = document.createElement('div');
+      t.textContent = msg;
+      t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:130000;max-width:90vw;padding:.7rem 1rem;border-radius:10px;font-weight:700;font-size:.88rem;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);background:' + (ok ? '#047857' : '#b91c1c');
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 5000);
+    }
+
     async resetAccountPassword(empId) {
       const min = window.appSettings ? window.appSettings.minPassword() : 8;
-      const pw = window.prompt('Type a new password for this engineer (at least ' + min + ' characters). Tell them to change it after signing in.');
-      if (!pw) return;
-      const s = document.getElementById('adminSettingsStatus');
-      try { await window.authStore.adminUpsertUser(empId, { password: pw }); if (s) { s.textContent = 'New password saved.'; s.style.color = '#047857'; } }
-      catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+      const u = (window.authStore.users || []).find(x => String(x.empId) === String(empId)) || {};
+      this._showModal('adminPwModal', 'New password for ' + (u.name || 'engineer #' + empId), `
+        <div style="display:flex;flex-direction:column;gap:.6rem;padding:.5rem 0">
+          <label style="font-size:.78rem;font-weight:700">Password (at least ${min} characters). Give it to the engineer; they can change it after signing in.</label>
+          <input type="text" id="adminPwInput" class="form-input" autocomplete="off" style="width:100%;padding:.5rem .6rem;border-radius:6px;border:1px solid var(--border-color);box-sizing:border-box">
+          <div id="adminPwMsg" style="font-size:.8rem;font-weight:700"></div>
+        </div>`, async () => {
+        const pw = document.getElementById('adminPwInput').value;
+        const msg = document.getElementById('adminPwMsg');
+        if (pw.length < min) { msg.textContent = 'Too short: at least ' + min + ' characters.'; msg.style.color = '#b91c1c'; return; }
+        msg.textContent = 'Saving...'; msg.style.color = '';
+        try {
+          await window.authStore.adminUpsertUser(empId, { password: pw });
+          this._closeModal('adminPwModal');
+          this._toast('New password saved for ' + (u.name || 'the engineer') + '.', true);
+        } catch (e) { msg.textContent = e.message; msg.style.color = '#b91c1c'; }
+      }, 'Save password');
+      setTimeout(() => { const i = document.getElementById('adminPwInput'); if (i) i.focus(); }, 50);
     }
 
     async saveSettings() {
@@ -1313,6 +1335,7 @@
     openAddEngineerModal() {
       const districts = (window.adminStore && window.adminStore.tnDistricts) || [];
       let distOpts = districts.map(d => `<option value="${d}">${d}</option>`).join('');
+      const minPw = window.appSettings ? window.appSettings.minPassword() : 8;
 
       this._showModal('adminAddEngModal', 'Add New Field Engineer', `
         <div style="display: flex; flex-direction: column; gap: 0.85rem; padding: 0.5rem 0;">
@@ -1329,25 +1352,36 @@
             <input type="text" id="newEngEmail" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="name@kssmart.co"></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
-            <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Base Location</label>
-            <input type="text" id="newEngBase" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="e.g. Thanjavur"></div>
-            <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Login Password</label>
-            <input type="text" id="newEngPassword" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="e.g. ks123"></div>
+            <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">District *</label>
+            <select id="newEngBase" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;"><option value="">Choose...</option>${(window.TAMILNADU_DISTRICTS || []).map(d => '<option value="' + d + '">' + d + '</option>').join('')}</select></div>
+            <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Login Password *</label>
+            <input type="text" id="newEngPassword" autocomplete="off" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="at least ${minPw} characters"></div>
           </div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">The engineer signs in with their email, phone or employee ID and this password. Set their base location on the map afterwards (App Settings > Engineer accounts > Set base).</div>
+          <div id="newEngMsg" style="font-size:0.82rem;font-weight:700"></div>
         </div>
-      `, () => {
-        const data = {
-          name: document.getElementById('newEngName').value,
-          empId: document.getElementById('newEngEmpId').value,
-          phone: document.getElementById('newEngPhone').value,
-          email: document.getElementById('newEngEmail').value,
-          baseLocation: document.getElementById('newEngBase').value,
-          password: document.getElementById('newEngPassword').value
-        };
-        const res = window.adminStore.addEngineer(data);
-        alert(res.message);
-        if (res.success) { this._closeModal('adminAddEngModal'); this.render(); }
-      });
+      `, async () => {
+        const v = (id) => document.getElementById(id).value.trim();
+        const msg = document.getElementById('newEngMsg');
+        const say = (t, ok) => { msg.textContent = t; msg.style.color = ok ? '#047857' : '#b91c1c'; };
+        const data = { name: v('newEngName'), empId: v('newEngEmpId'), phone: v('newEngPhone'), email: v('newEngEmail'), baseLocation: v('newEngBase'), password: document.getElementById('newEngPassword').value };
+        if (!data.name || !data.empId) return say('Name and Employee ID are required.');
+        if (!data.baseLocation) return say('Choose the district.');
+        if (data.password.length < minPw) return say('Password must be at least ' + minPw + ' characters.');
+        if ((window.authStore.users || []).some(u => String(u.empId) === data.empId)) return say('Employee ID ' + data.empId + ' already has an account.');
+        say('Creating the account...', true);
+        try {
+          await window.authStore.adminUpsertUser(data.empId, {
+            name: data.name, email: data.email || (data.empId + '@kssmart.co'), contactNo: data.phone,
+            district: data.baseLocation, homeBaseLocation: data.baseLocation + ' Base', role: 'FIELD_ENGINEER', password: data.password
+          });
+        } catch (e) { return say(e.message); }
+        window.adminStore.addEngineer({ ...data, skipAuthSync: true });   // the admin lists here; the login account is already on the server
+        this._closeModal('adminAddEngModal');
+        this._toast('Account created for ' + data.name + '. Login: ' + (data.email || data.empId + '@kssmart.co') + ' or employee ID ' + data.empId + '.', true);
+        this.render();
+        if (typeof this.loadAccountsTable === 'function') this.loadAccountsTable();
+      }, 'Create account');
     }
 
     openEditEngineerModal(empId) {

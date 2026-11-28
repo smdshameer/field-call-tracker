@@ -297,7 +297,7 @@
       this.rebuildDistrictMap();
 
       // Sync to authStore
-      this._syncEngineerToAuth(newEng, data.password || newEng.pin);
+      if (!data.skipAuthSync) this._syncEngineerToAuth(newEng, data.password || newEng.pin);
 
       this.addAuditLog('ADD_ENGINEER', `Added engineer: ${newEng.name} (#${newEng.empId})`);
       this.saveLocal();
@@ -375,7 +375,8 @@
     // Auth sync: credentials/users live on the server now (hashed); only the Reporting Head can change them.
     _authSyncFail(what, err) {
       console.warn('[AdminStore] Failed to sync ' + what + ' to server:', err);
-      alert('⚠️ Could not update login for ' + what + ': ' + (err && err.message ? err.message : err));
+      const text = '⚠️ Could not update login for ' + what + ': ' + (err && err.message ? err.message : err);
+      if (window.adminViews && window.adminViews._toast) window.adminViews._toast(text, false); else alert(text);
     }
 
     _syncCredentialToAuth(empId, newPassword) {

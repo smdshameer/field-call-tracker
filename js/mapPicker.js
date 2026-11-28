@@ -38,6 +38,7 @@
             '<div style="padding:.7rem .9rem;border-bottom:1px solid var(--border-color,#e2e8f0)">' +
               '<div style="font-weight:800;font-size:1rem">' + (opts.title || 'Pick your base location') + '</div>' +
               '<div style="font-size:.8rem;color:var(--text-muted,#64748b)">Zoom in and click your exact spot (you can drag the pin). Use Satellite to see buildings.</div>' +
+              '<div id="mapPickerHint" style="font-size:.78rem;color:#92400e;margin-top:.3rem"></div>' +
             '</div>' +
             '<div id="mapPickerMap" style="flex:1;min-height:0;position:relative"><div id="mapPickerLoading" style="padding:1rem;font-weight:700">Loading the map...</div></div>' +
             '<div style="padding:.6rem .9rem;border-top:1px solid var(--border-color,#e2e8f0);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center">' +
@@ -66,36 +67,71 @@
         };
 
         // Current location, like Google Maps: a blue dot with a circle showing how sure the device is.
-        // Keeps improving for a few seconds; the pin goes on the dot (drag it if the dot is off).
-        let dot = null, ring = null, watch = null, acc = null;
+        // A phone (real GPS) also sends a precise fix to the user's own account; a laptop (Wi-Fi guess only)
+        // uses that phone fix when it is more precise, and keeps checking while the map is open.
+        let dot = null, ring = null, watch = null, acc = null, best = null, phoneAt = 0, phoneTimer = null, lastSent = 0;
+        const signedIn = () => (window.authStore && window.authStore.getToken() ? window.authStore : null);
         const stopWatch = () => { if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch); watch = null; };
+        const stopPhone = () => { if (phoneTimer) clearInterval(phoneTimer); phoneTimer = null; };
+        const show = (lat, lng, accuracy, note) => {
+          const L = window.L;
+          const fresh = !dot;
+          if (!dot) { dot = L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map); ring = L.circle([lat, lng], { radius: accuracy, color: '#1a73e8', weight: 1, fillOpacity: 0.12 }).addTo(map); }
+          else { dot.setLatLng([lat, lng]); ring.setLatLng([lat, lng]); ring.setRadius(accuracy); }
+          if (fresh || note.phone) map.fitBounds(ring.getBounds(), { maxZoom: 17 });
+          best = accuracy; acc = Math.round(accuracy);
+          setSpot(lat, lng, true);
+          $('mapPickerCoords').textContent += note.text;
+        };
+        const sendToAccount = (lat, lng, a) => {
+          const s = signedIn();
+          if (!s || a > 100 || Date.now() - lastSent < 30000) return;
+          lastSent = Date.now();
+          s.authFetch('/api/my-location', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat, lng, acc: a }) }).catch(() => {});
+        };
+        const checkPhone = async () => {
+          const s = signedIn();
+          if (!s || !map) return;
+          try {
+            const d = await (await s.authFetch('/api/my-location', { cache: 'no-store' })).json();
+            const l = d && d.loc;
+            if (!l || l.at === phoneAt || (best !== null && best <= l.acc)) return;
+            phoneAt = l.at;
+            stopWatch();
+            const mins = Math.max(0, Math.round((Date.now() - l.at) / 60000));
+            show(l.lat, l.lng, l.acc, { phone: true, text: '  (from your phone\'s GPS, ' + (mins ? mins + ' min ago' : 'just now') + ', about ' + l.acc + ' m)' });
+          } catch (e) { /* offline */ }
+        };
+        const askPhone = (why) => {
+          const hint = $('mapPickerHint');
+          if (hint) hint.innerHTML = why + ' <strong>For your exact position:</strong> open this app on your phone (signed in as you), press <em>Use my current location</em> there, and this map moves to your phone\'s GPS by itself.';
+          checkPhone();
+          if (!phoneTimer && signedIn()) phoneTimer = setInterval(checkPhone, 5000);
+        };
         const locate = () => {
           if (!map) return;
-          if (!navigator.geolocation || !window.isSecureContext) { $('mapPickerCoords').textContent = 'This browser cannot give your location here. Click your spot on the map.'; return; }
+          if (!navigator.geolocation || !window.isSecureContext) { $('mapPickerCoords').textContent = 'This browser cannot give your location here.'; askPhone(''); return; }
           stopWatch();
+          best = null; phoneAt = 0;
           $('mapPickerCoords').textContent = 'Finding your current location...';
-          let best = null, first = true;
           watch = navigator.geolocation.watchPosition(
             (pos) => {
               const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-              if (best && accuracy >= best) return;
-              best = accuracy; acc = Math.round(accuracy);
-              const L = window.L;
-              if (!dot) { dot = L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map); ring = L.circle([lat, lng], { radius: accuracy, color: '#1a73e8', weight: 1, fillOpacity: 0.12 }).addTo(map); }
-              else { dot.setLatLng([lat, lng]); ring.setLatLng([lat, lng]); ring.setRadius(accuracy); }
-              if (first) { map.fitBounds(ring.getBounds(), { maxZoom: 17 }); first = false; }
-              setSpot(lat, lng, true);
-              $('mapPickerCoords').textContent += acc <= 100 ? '  (accurate to about ' + acc + ' m)' : '  (approximate: about ' + acc + ' m. Drag the pin to your exact spot if needed)';
+              if (best !== null && accuracy >= best) return;
+              const a = Math.round(accuracy);
+              show(lat, lng, accuracy, { text: a <= 100 ? '  (accurate to about ' + a + ' m)' : '  (approximate: about ' + a + ' m)' });
+              if (a <= 100) { sendToAccount(lat, lng, a); stopPhone(); const h = $('mapPickerHint'); if (h) h.textContent = ''; }
+              else askPhone('This computer only knows your position to about ' + a + ' m (no GPS: it guesses from Wi-Fi).');
               if (accuracy <= 25) stopWatch();
             },
-            (err) => { stopWatch(); $('mapPickerCoords').textContent = err.code === 1 ? 'Location is blocked: allow it for this site (lock icon next to the address), or click your spot on the map.' : 'Your location is not available right now: click your spot on the map.'; },
+            (err) => { stopWatch(); $('mapPickerCoords').textContent = err.code === 1 ? 'Location is blocked for this site (lock icon next to the address).' : 'This computer cannot find its location.'; askPhone(''); },
             { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
           );
           setTimeout(stopWatch, 20000);
         };
         $('mapPickerNear').onclick = locate;
         const doneOrig = done;
-        const finish = (v) => { stopWatch(); doneOrig(v && fromGps ? { ...v, acc, gps: true } : v); };
+        const finish = (v) => { stopWatch(); stopPhone(); doneOrig(v && fromGps ? { ...v, acc, gps: true } : v); };
         $('mapPickerCancel').onclick = () => finish(null);
         $('mapPickerSave').onclick = () => finish(chosen);
 

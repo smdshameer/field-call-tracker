@@ -37,10 +37,12 @@
           '<div style="background:var(--bg-card,#fff);color:var(--text-main,#0f172a);border-radius:14px;width:min(760px,100%);height:min(640px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
             '<div style="padding:.7rem .9rem;border-bottom:1px solid var(--border-color,#e2e8f0)">' +
               '<div style="font-weight:800;font-size:1rem">' + (opts.title || 'Pick your base location') + '</div>' +
-              '<div style="font-size:.8rem;color:var(--text-muted,#64748b)">Zoom in and click your exact spot (you can drag the pin). Use Satellite to see buildings.</div>' +
+              '<div style="font-size:.8rem;color:var(--text-muted,#64748b)">Move the map so the red cross is on your exact spot and press "Use the centre", or click the spot. Zoom in fully and use Satellite to see buildings.</div>' +
               '<div id="mapPickerHint" style="font-size:.78rem;color:#92400e;margin-top:.3rem"></div>' +
             '</div>' +
-            '<div id="mapPickerMap" style="flex:1;min-height:0;position:relative"><div id="mapPickerLoading" style="padding:1rem;font-weight:700">Loading the map...</div></div>' +
+            '<div style="flex:1;min-height:0;position:relative"><div id="mapPickerMap" style="position:absolute;inset:0"><div id="mapPickerLoading" style="padding:1rem;font-weight:700">Loading the map...</div></div>' +
+              '<div style="position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:500;pointer-events:none"><div style="position:absolute;left:16px;top:0;width:2px;height:34px;background:#dc2626"></div><div style="position:absolute;top:16px;left:0;height:2px;width:34px;background:#dc2626"></div><div style="position:absolute;left:11px;top:11px;width:12px;height:12px;border:2px solid #dc2626;border-radius:50%"></div></div>' +
+              '<button type="button" id="mapPickerCentre" class="btn btn-sm btn-primary" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:600;box-shadow:0 4px 12px rgba(0,0,0,.3)"><i class="fas fa-crosshairs"></i> Use the centre (red cross)</button></div>' +
             '<div style="padding:.6rem .9rem;border-top:1px solid var(--border-color,#e2e8f0);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center">' +
               '<span id="mapPickerCoords" style="flex:1 1 200px;font-size:.82rem;font-family:monospace">No spot chosen yet</span>' +
               '<button type="button" class="btn btn-sm btn-outline" id="mapPickerNear"><i class="fas fa-location-crosshairs"></i> My location</button>' +
@@ -130,6 +132,7 @@
           setTimeout(stopWatch, 20000);
         };
         $('mapPickerNear').onclick = locate;
+        $('mapPickerCentre').onclick = () => { if (!map) return; const c = map.getCenter(); setSpot(c.lat, c.lng); };
         const doneOrig = done;
         const finish = (v) => { stopWatch(); stopPhone(); doneOrig(v && fromGps ? { ...v, acc, gps: true } : v); };
         $('mapPickerCancel').onclick = () => finish(null);
@@ -139,10 +142,10 @@
           if (!document.getElementById('mapPickerMap')) return;   // cancelled while loading
           $('mapPickerLoading').remove();
           const L = window.L;
-          const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
-          const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' });
+          const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
+          const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Imagery &copy; Esri' });
           const start = opts.lat && opts.lng && inTn(opts.lat, opts.lng);
-          map = L.map('mapPickerMap', { layers: [street] }).setView(start ? [opts.lat, opts.lng] : [TN.lat, TN.lng], start ? 16 : TN.zoom);
+          map = L.map('mapPickerMap', { layers: [sat], maxZoom: 21 }).setView(start ? [opts.lat, opts.lng] : [TN.lat, TN.lng], start ? 16 : TN.zoom);
           L.control.layers({ 'Map': street, 'Satellite': sat }, null, { collapsed: false }).addTo(map);
           (opts.schools || []).forEach(s => L.circleMarker([s.lat, s.lng], { radius: 4, color: '#2563eb', weight: 1, fillOpacity: .7 }).bindTooltip(s.name).addTo(map));
           if (start) setSpot(opts.lat, opts.lng);

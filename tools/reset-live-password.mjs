@@ -10,11 +10,13 @@ const seedFile = new URL("../private/seed-secret.txt", import.meta.url);
 if (!fs.existsSync(seedFile)) { console.error("private/seed-secret.txt not found."); process.exit(1); }
 const seed = fs.readFileSync(seedFile, "utf8").trim();
 
-function ask(q) {
+function ask(q, hidden = true) {
   return new Promise((ok) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    rl._writeToOutput = (s) => { if (s.includes(q)) rl.output.write(s); };
-    rl.question(q, (a) => { rl.close(); process.stdout.write("\n"); ok(a.trim()); });
+    let muted = false;
+    rl._writeToOutput = (s) => { if (!muted || !hidden) rl.output.write(s); };
+    rl.question(q, (a) => { rl.close(); if (hidden) process.stdout.write(String.fromCharCode(10)); ok(a.trim()); });
+    muted = true;   // the question is printed; everything typed from here is hidden
   });
 }
 

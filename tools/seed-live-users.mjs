@@ -10,11 +10,13 @@ import readline from "node:readline";
 const url = (process.argv[2] || "").replace(/\/$/, "");
 if (!/^https:\/\//.test(url)) { console.error("Usage: node tools/seed-live-users.mjs <https://worker-url>"); process.exit(1); }
 
-function ask(q, hidden) {
+function ask(q, hidden = true) {
   return new Promise((ok) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    if (hidden) rl._writeToOutput = (s) => { if (s.includes(q)) rl.output.write(s); };
-    rl.question(q, (a) => { rl.close(); if (hidden) process.stdout.write("\n"); ok(a.trim()); });
+    let muted = false;
+    rl._writeToOutput = (s) => { if (!muted || !hidden) rl.output.write(s); };
+    rl.question(q, (a) => { rl.close(); if (hidden) process.stdout.write(String.fromCharCode(10)); ok(a.trim()); });
+    muted = true;   // the question is printed; everything typed from here is hidden
   });
 }
 

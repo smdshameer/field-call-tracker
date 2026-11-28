@@ -707,6 +707,8 @@
       this.selectedDistrict = val || 'ALL';
       this.selectedBlock = 'ALL'; // Reset block
       this.cardLimit = 60;
+      // Reporting Head: a spot picked/typed for one district is not used for another
+      if (window.authStore && window.authStore.isReportingHead() && this.origin && !this.origin.acc) this.origin = null;
       if (this.selectedDistrict !== 'ALL') this.sortBy = 'near'; // picking a district shows nearest schools first
       this.loadAiForSelection();
       this.renderModal(); // Re-render to refresh block dropdown

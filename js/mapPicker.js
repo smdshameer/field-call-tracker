@@ -129,30 +129,45 @@
           stopWatch();
           best = null; phoneAt = 0;
           $('mapPickerCoords').textContent = 'Finding your current location...';
+          const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+          const hint = (html) => { const h = $('mapPickerHint'); if (h) h.innerHTML = html; };
+          const started = Date.now();
           watch = navigator.geolocation.watchPosition(
             (pos) => {
               const { latitude: lat, longitude: lng, accuracy } = pos.coords;
               if (best !== null && accuracy >= best) return;
               const a = Math.round(accuracy);
-              if (a > 100) {
+              if (a > 100 && !isPhone) {
                 rawGuess = { lat, lng, acc: a };
                 const cal = calFind(lat, lng, a);
                 if (cal) {   // this computer was corrected here before: use the user's own spot
                   stopWatch(); usedCal = true;
                   show(cal.tLat, cal.tLng, 15, { text: '  (your corrected location for this place, remembered on this computer)' });
-                  const h = $('mapPickerHint'); if (h) h.textContent = 'Not right? Move the pin (or the red cross) to your real spot and save: the correction is updated.';
+                  hint('Not right? Move the pin (or the red cross) to your real spot and save: the correction is updated.');
                   return;
                 }
               }
-              show(lat, lng, accuracy, { text: a <= 100 ? '  (accurate to about ' + a + ' m)' : '  (approximate: about ' + a + ' m)' });
-              if (a <= 100) { sendToAccount(lat, lng, a); stopPhone(); const h = $('mapPickerHint'); if (h) h.textContent = ''; }
+              const firstFix = best === null;
+              show(lat, lng, accuracy, { text: a <= 100 ? '  (accurate to about ' + a + ' m)' : isPhone ? '  (rough: about ' + a + ' m, waiting for GPS...)' : '  (approximate: about ' + a + ' m)' });
+              if (!firstFix && dot) map.panTo([lat, lng]);   // follow the fix as the GPS improves
+              if (a <= 100) { sendToAccount(lat, lng, a); stopPhone(); hint(''); }
+              else if (isPhone) hint('Waiting for the GPS to lock (up to a minute). Stand near a window or outside. If it stays rough, see the message that follows.');
               else askPhone('This computer only knows your position to about ' + a + ' m (no GPS: it guesses from Wi-Fi). <strong>If the dot is wrong:</strong> move the pin (or the red cross) to where you really are and save. This computer then remembers the correction for this place.');
-              if (accuracy <= 25) stopWatch();
+              if (accuracy <= 20) stopWatch();
             },
-            (err) => { stopWatch(); $('mapPickerCoords').textContent = err.code === 1 ? 'Location is blocked for this site (lock icon next to the address).' : 'This computer cannot find its location.'; askPhone(''); },
-            { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+            (err) => {
+              if (err.code === 3 && Date.now() - started < 90000) return;   // timeout of one try: keep waiting for the GPS
+              stopWatch();
+              $('mapPickerCoords').textContent = err.code === 1 ? 'Location is blocked for this site.' : 'Your location is not available right now.';
+              if (isPhone) hint(err.code === 1 ? 'Allow location: tap the icon left of the address bar &gt; Permissions &gt; Location &gt; Allow. Also check phone Settings &gt; Location is ON.' : 'Turn on Location in the phone quick settings, then press My location again.');
+              else askPhone('');
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
           );
-          setTimeout(stopWatch, 20000);
+          setTimeout(() => {
+            stopWatch();
+            if (isPhone && (best === null || best > 100)) hint('<strong>Your phone is giving only an approximate location.</strong> Fix it once: phone <em>Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Location</em> &gt; turn ON <em>Use precise location</em>. Also <em>Settings &gt; Location &gt; Location services &gt; Google Location Accuracy</em> ON. Then press <em>My location</em> again.');
+          }, 90000);
         };
         $('mapPickerNear').onclick = locate;
         $('mapPickerCentre').onclick = () => { if (!map) return; const c = map.getCenter(); setSpot(c.lat, c.lng); };

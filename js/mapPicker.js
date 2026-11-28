@@ -22,6 +22,31 @@
   };
 
   class MapPicker {
+    /** Google Maps key from the server (set by the admin); empty = free OpenStreetMap/Esri maps. */
+    async googleKey() {
+      if (this._gkey !== undefined) return this._gkey;
+      try { const d = await (await fetch('/api/public-settings', { cache: 'no-store' })).json(); this._gkey = (d && d.googleMapsKey) || ''; } catch (e) { this._gkey = ''; }
+      return this._gkey;
+    }
+
+    script(src) {
+      return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(); s.onerror = () => fail(new Error('load failed')); document.head.appendChild(s); });
+    }
+
+    /** Loads Google Maps (when a key is set) and the Leaflet plugin that shows it. Resolves true when Google is ready. */
+    async loadGoogle() {
+      const key = await this.googleKey();
+      if (!key) return false;
+      if (this._google !== undefined) return this._google;
+      try {
+        if (!(window.google && window.google.maps)) await this.script('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(key) + '&loading=async&callback=Function.prototype');
+        for (let i = 0; i < 50 && !(window.google && window.google.maps && window.google.maps.Map); i++) await new Promise(r => setTimeout(r, 100));
+        await this.script('https://unpkg.com/leaflet.gridlayer.googlemutant@0.14.1/dist/Leaflet.GoogleMutant.js');
+        this._google = !!(window.L && window.L.gridLayer && window.L.gridLayer.googleMutant);
+      } catch (e) { this._google = false; }
+      return this._google;
+    }
+
     load() {
       if (window.L) return Promise.resolve();
       if (this._loading) return this._loading;
@@ -180,13 +205,17 @@
         $('mapPickerCancel').onclick = () => finish(null);
         $('mapPickerSave').onclick = () => finish(chosen);
 
-        this.load().then(() => {
+        this.load().then(() => this.loadGoogle()).then((google) => {
           if (!document.getElementById('mapPickerMap')) return;   // cancelled while loading
           $('mapPickerLoading').remove();
           const L = window.L;
-          const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
-          const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Imagery &copy; Esri' });
+          let street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 21, maxNativeZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
+          let sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Imagery &copy; Esri' });
           const start = opts.lat && opts.lng && inTn(opts.lat, opts.lng);
+          if (google) {   // real Google Maps (street + satellite with labels)
+            street = L.gridLayer.googleMutant({ type: 'roadmap', maxZoom: 21 });
+            sat = L.gridLayer.googleMutant({ type: 'hybrid', maxZoom: 21 });
+          }
           map = L.map('mapPickerMap', { layers: [sat], maxZoom: 21 }).setView(start ? [opts.lat, opts.lng] : [TN.lat, TN.lng], start ? 16 : TN.zoom);
           L.control.layers({ 'Map': street, 'Satellite': sat }, null, { collapsed: false }).addTo(map);
           (opts.schools || []).forEach(s => L.circleMarker([s.lat, s.lng], { radius: 4, color: '#2563eb', weight: 1, fillOpacity: .7 }).bindTooltip(s.name).addTo(map));

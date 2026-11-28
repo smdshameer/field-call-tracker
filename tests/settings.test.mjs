@@ -83,7 +83,7 @@ test("account settings: signup switch, password length, lockout limit, switched-
 
   // public settings need no login and only expose what the login screen needs
   const pub = await call("GET", "/api/public-settings");
-  assert.deepEqual(Object.keys(pub.data).sort(), ["allowSignup", "minPasswordLength", "success"]); assert.equal(pub.data.allowSignup, false);
+  assert.deepEqual(Object.keys(pub.data).sort(), ["allowSignup", "googleMapsKey", "minPasswordLength", "success"]); assert.equal(pub.data.allowSignup, false);
   assert.equal((await call("POST", "/api/signup", signup)).status, 403);                        // off by default
   await set({ accounts: { allowSignup: true } });
   assert.equal((await call("GET", "/api/public-settings")).data.allowSignup, true);

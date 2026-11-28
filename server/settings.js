@@ -16,7 +16,8 @@ export async function handleSettingsRoutes(request, env, url) {
   if (url.pathname === "/api/public-settings" && request.method === "GET") {
     if (!env.CALLS_KV) return json(request, env, { success: true, allowSignup: false, minPasswordLength: 8 });
     const st = (await getSettings(env)).values.accounts;
-    return json(request, env, { success: true, allowSignup: st.allowSignup, minPasswordLength: st.minPasswordLength });
+    // googleMapsKey: a browser key (public by design, locked to this site in Google Cloud) set as Worker secret GOOGLE_MAPS_KEY
+    return json(request, env, { success: true, allowSignup: st.allowSignup, minPasswordLength: st.minPasswordLength, googleMapsKey: env.GOOGLE_MAPS_KEY || "" });
   }
   if (url.pathname !== "/api/settings") return null;
   const J = (data, status) => json(request, env, data, status);

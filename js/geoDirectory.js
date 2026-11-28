@@ -456,7 +456,7 @@
         this.updateSchoolListUI();
         await new Promise(r => setTimeout(r, 400));
       }
-      this.noteMsg = 'Exact road distances loaded for all ' + total + ' schools in ' + dist + ' (driving km from your base).';
+      this.noteMsg = 'Exact road distances loaded for all ' + total + ' schools in ' + dist + ' (driving km from ' + o.label + ').';
       this.updateSchoolListUI();
     }
 
@@ -1459,6 +1459,7 @@
         const list = this.baseEngineers();
         return '<div style="' + box + '"><div style="font-weight:800">No field engineer base location for this district</div>' +
           '<div style="font-size:.8rem;color:#92400e">Distances are measured from a field engineer\'s saved location on the map. Choose an engineer below, or save a base location for the engineer on the App Settings tab (Engineer accounts).</div>' +
+          '<div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick a spot on the map</button></div>' +
           (list.length ? '<select id="geoBaseEngineer" onchange="window.tnGeoDirectory.setBaseEngineer(this.value)" style="' + inp + '"><option value="">Choose an engineer...</option>' + list.map(u => '<option value="' + u.id + '">' + u.name + (u.district ? ' - ' + u.district : '') + '</option>').join('') + '</select>' : '<div style="font-size:.8rem;font-weight:700">No engineer has saved a base location yet.</div>') + '</div>';
       }
       return '<div style="' + box + '"><div style="font-weight:800">Set your base location</div>' +

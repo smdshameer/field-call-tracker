@@ -1,0 +1,101 @@
+/**
+ * Map picker: the engineer clicks (or drags the pin to) their exact spot on a map.
+ * Works the same on a PC, a laptop and a phone, so the base location never depends on a PC's guessed GPS.
+ * Leaflet is loaded from cdnjs only when the picker is first opened. Map tiles: OpenStreetMap and Esri satellite.
+ *   window.mapPicker.pick({ lat, lng, title }) -> Promise<{ lat, lng } | null>
+ */
+(function () {
+  const LEAFLET = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
+  const TN = { lat: 11.0, lng: 78.6, zoom: 7 };
+  const inTn = (lat, lng) => lat > 7.9 && lat < 13.7 && lng > 76.1 && lng < 80.5;
+
+  class MapPicker {
+    load() {
+      if (window.L) return Promise.resolve();
+      if (this._loading) return this._loading;
+      this._loading = new Promise((ok, fail) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet'; css.href = LEAFLET + 'leaflet.min.css';
+        document.head.appendChild(css);
+        const js = document.createElement('script');
+        js.src = LEAFLET + 'leaflet.min.js';
+        js.onload = () => ok();
+        js.onerror = () => { this._loading = null; fail(new Error('The map could not be loaded. Check your internet connection.')); };
+        document.head.appendChild(js);
+      });
+      return this._loading;
+    }
+
+    pick(opts = {}) {
+      return new Promise((resolve) => {
+        const old = document.getElementById('mapPickerOverlay');
+        if (old) old.remove();
+        const ov = document.createElement('div');
+        ov.id = 'mapPickerOverlay';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:120000;background:rgba(15,23,42,.7);display:flex;align-items:center;justify-content:center;padding:10px';
+        ov.innerHTML =
+          '<div style="background:var(--bg-card,#fff);color:var(--text-main,#0f172a);border-radius:14px;width:min(760px,100%);height:min(640px,100%);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+            '<div style="padding:.7rem .9rem;border-bottom:1px solid var(--border-color,#e2e8f0)">' +
+              '<div style="font-weight:800;font-size:1rem">' + (opts.title || 'Pick your base location') + '</div>' +
+              '<div style="font-size:.8rem;color:var(--text-muted,#64748b)">Zoom in and click your exact spot (you can drag the pin). Use Satellite to see buildings.</div>' +
+            '</div>' +
+            '<div id="mapPickerMap" style="flex:1;min-height:0;position:relative"><div id="mapPickerLoading" style="padding:1rem;font-weight:700">Loading the map...</div></div>' +
+            '<div style="padding:.6rem .9rem;border-top:1px solid var(--border-color,#e2e8f0);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center">' +
+              '<span id="mapPickerCoords" style="flex:1 1 200px;font-size:.82rem;font-family:monospace">No spot chosen yet</span>' +
+              '<button type="button" class="btn btn-sm btn-outline" id="mapPickerNear"><i class="fas fa-location-crosshairs"></i> Go near me</button>' +
+              '<button type="button" class="btn btn-sm btn-outline" id="mapPickerCancel">Cancel</button>' +
+              '<button type="button" class="btn btn-sm btn-primary" id="mapPickerSave" disabled>Save this spot</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(ov);
+        const $ = (id) => document.getElementById(id);
+        let chosen = null, map = null, marker = null;
+        const done = (v) => { if (map) map.remove(); ov.remove(); resolve(v); };
+        $('mapPickerCancel').onclick = () => done(null);
+        $('mapPickerSave').onclick = () => done(chosen);
+
+        const setSpot = (lat, lng) => {
+          if (!inTn(lat, lng)) { $('mapPickerCoords').textContent = 'That spot is outside Tamil Nadu.'; return; }
+          chosen = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+          if (marker) marker.setLatLng([lat, lng]);
+          else { marker = window.L.marker([lat, lng], { draggable: true }).addTo(map); marker.on('dragend', () => { const p = marker.getLatLng(); setSpot(p.lat, p.lng); }); }
+          $('mapPickerCoords').textContent = chosen.lat.toFixed(6) + ', ' + chosen.lng.toFixed(6);
+          $('mapPickerSave').disabled = false;
+        };
+
+        // "Go near me": even a rough PC position gets the map close; the engineer then clicks the exact spot.
+        $('mapPickerNear').onclick = () => {
+          if (!navigator.geolocation || !map) return;
+          $('mapPickerCoords').textContent = 'Finding roughly where you are...';
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+              map.setView([lat, lng], accuracy < 200 ? 17 : accuracy < 2000 ? 15 : 13);
+              $('mapPickerCoords').textContent = chosen ? chosen.lat.toFixed(6) + ', ' + chosen.lng.toFixed(6) : 'Now click your exact spot (this device is about ' + Math.round(accuracy) + ' m sure).';
+            },
+            () => { $('mapPickerCoords').textContent = 'Location is not available: zoom in by hand.'; },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+          );
+        };
+
+        this.load().then(() => {
+          if (!document.getElementById('mapPickerMap')) return;   // cancelled while loading
+          $('mapPickerLoading').remove();
+          const L = window.L;
+          const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
+          const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' });
+          const start = opts.lat && opts.lng && inTn(opts.lat, opts.lng);
+          map = L.map('mapPickerMap', { layers: [street] }).setView(start ? [opts.lat, opts.lng] : [TN.lat, TN.lng], start ? 16 : TN.zoom);
+          L.control.layers({ 'Map': street, 'Satellite': sat }, null, { collapsed: false }).addTo(map);
+          (opts.schools || []).forEach(s => L.circleMarker([s.lat, s.lng], { radius: 4, color: '#2563eb', weight: 1, fillOpacity: .7 }).bindTooltip(s.name).addTo(map));
+          if (start) setSpot(opts.lat, opts.lng);
+          else if ((opts.schools || []).length) map.fitBounds(L.latLngBounds(opts.schools.map(s => [s.lat, s.lng])), { padding: [20, 20], maxZoom: 15 });
+          map.on('click', (e) => setSpot(e.latlng.lat, e.latlng.lng));
+          setTimeout(() => map.invalidateSize(), 50);
+        }).catch((e) => { const l = $('mapPickerLoading'); if (l) l.textContent = e.message; });
+      });
+    }
+  }
+
+  window.mapPicker = new MapPicker();
+})();

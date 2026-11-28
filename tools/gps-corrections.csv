@@ -1,0 +1,7 @@
+udise,lat,lng,school,reason,status
+33060906204,12.510090,79.125929,"GHSS (GIRLS) POLUR","Excel master had Chennai coordinates; StackSchools and the second sheet agree on Polur",verified on StackSchools 2026-11-28
+33010610902,13.328460,80.284409,"GOVT HSS, THIRUVELLAVOYAL","Excel put it 72 km outside its block; StackSchools is 3 km from the block centre",verified on StackSchools 2026-11-28
+33280404401,8.622901,78.069453,"GHSS AUTHOOR","Excel put it 110 km outside its block; StackSchools is 10 km from the block centre",verified on StackSchools 2026-11-28
+33270506202,9.554532,78.812075,"GOVERNMENT HIGH SCHOOL, ATTANGUDI","Excel put it 114 km outside its block; StackSchools is 6 km from the block centre",verified on StackSchools 2026-11-28
+33030100102,12.885472,79.590144,"PUMS, DAMAL","No GPS in Excel; StackSchools value is inside its block area",verified on StackSchools 2026-11-28
+33150602305,10.414121,78.509481,"ST.JAMES HSS,Palakurichy","No GPS in Excel; StackSchools value is inside its block area",verified on StackSchools 2026-11-28

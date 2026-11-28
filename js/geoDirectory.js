@@ -1,11 +1,11 @@
 /**
  * KS Smart Solutions - Tamil Nadu Statewide Schools Geo-Directory & Map Navigator
- * (StackSchools.com Direct Extractor, Multi-District Geo-Database & Field Call Bridge)
+ * (Excel GPS school database, Multi-District Geo-Database & Field Call Bridge)
  * 
  * Features:
  * - Comprehensive 38-District Tamil Nadu school database with UDISE codes, GPS coordinates, blocks, categories, and AI contacts
  * - 1-Click Google Maps turn-by-turn GPS Navigation for Field Engineers
- * - StackSchools.com URL / HTML / CSV batch extractor and importer
+ * - CSV batch importer
  * - Direct Bridge: "Log Call Ticket", "Add to Daily Route Planner", "WhatsApp Location Slip"
  * - Live dynamic cascading District -> Block -> School filters
  * - Excel / CSV export with active Google Maps hyperlinks
@@ -153,6 +153,14 @@
       this.selectedBlock = 'ALL';
       this.selectedCategory = 'ALL';
       this.activeTab = 'browse'; // 'browse' | 'extractor' | 'map'
+      this.sortBy = 'name';       // 'name' | 'near' | 'far'
+      this.view = 'schools';      // 'schools' (distances) | 'ai' (AI contacts)
+      this.showOptions = false;   // distance options (start point, order, type) are collapsed by default
+      this.aiFilter = 'all';      // AI view: 'all' | 'nophone'
+      this.noAiOnly = false;      // schools view: only schools without an AI
+      this.trip = null;           // visit plan of one AI (view 'trip')
+      this.origin = null;         // one-off {lat,lng,label} (my GPS / a school / typed); null = the engineer's saved base
+      this.cardLimit = 60;
       
       this.init();
     }
@@ -160,6 +168,10 @@
     init() {
       this.loadLocal();
       this.syncFromAdminStore();
+      if (window.schoolDb) {
+        window.schoolDb.load().then((ok) => { if (ok) this.useSchoolDb(); });
+        window.addEventListener('schooldb:fixed', () => { if (this.usingDb) this.useSchoolDb(); });
+      }
       console.log(`[TnSchoolGeoDirectory] Initialized with ${this.schools.length} schools across 38 Tamil Nadu districts.`);
     }
 
@@ -192,7 +204,26 @@
     /**
      * Merge schools from adminStore.state.schoolsMaster and enrich with GPS coordinates
      */
+    /** Switch the directory to the full Excel-based school database (real GPS, ~35k schools). */
+    useSchoolDb() {
+      const db = window.schoolDb;
+      if (!db || !db.ready) return;
+      this.usingDb = true;
+      this.schools = db.list.map((s) => ({
+        udise: s.udise, schoolName: s.schoolName, category: s.type, district: s.district, block: s.block,
+        lat: s.lat, lng: s.lng, aiName: '', aiPhone: '', pincode: s.pincode, labCount: 1,
+        labType: s.type === 'HTL' ? 'Hi-Tech Lab' : 'Smart Board', smartboards: s.smartboards
+      }));
+      this.districts = db.districts;
+      this.districtCentroids = {};
+      if (document.getElementById('tnSchoolGeoModalOverlay') && document.getElementById('tnSchoolGeoModalOverlay').style.display !== 'none') {
+        this.renderModal();
+      }
+      console.log('[TnSchoolGeoDirectory] Using school database: ' + this.schools.length + ' schools');
+    }
+
     syncFromAdminStore() {
+      if (this.usingDb) return; // real GPS data in use; never fabricate coordinates
       if (window.adminStore && window.adminStore.state && Array.isArray(window.adminStore.state.schoolsMaster)) {
         const master = window.adminStore.state.schoolsMaster;
         let added = 0;
@@ -250,32 +281,310 @@
       };
     }
 
+    /** "lat,lng" text -> {lat, lng}, or null. */
+    parseGpsText(v) {
+      const m = String(v || '').match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{2,3}(?:\.\d+)?)\s*$/);
+      return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null;
+    }
+
+    /** Engineers (Reporting Head only: the list comes with the users) whose base location is saved on their profile. */
+    baseEngineers() {
+      const users = (window.authStore && window.authStore.users) || [];
+      return users.filter(u => u.role === 'FIELD_ENGINEER' && this.parseGpsText(u.homeGps));
+    }
+
+    /** Reporting Head: whose base is used = the engineer picked, else the engineer of the selected district. */
+    baseEngineer() {
+      if (!window.authStore || !window.authStore.isReportingHead()) return null;
+      const list = this.baseEngineers();
+      if (this.headEngineerId) { const e = list.find(u => u.id === this.headEngineerId); if (e) return e; }
+      const k = (t) => String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, '');
+      const d = k(this.selectedDistrict);
+      if (!d || d === 'all') return null;
+      return list.find(u => { const x = k(u.district); return x && (x === d || x.includes(d) || d.includes(x)); }) || null;
+    }
+
     /**
-     * Calculate direct distance (KM) from engineer's base / GPS location to the school
+     * Where distances are measured from: a one-off choice (my GPS / a school / typed), else the engineer's saved base
+     * location on the map. There is no district-centre fallback: without a base, set is false and no distance is shown.
      */
-    calculateDistanceToSchool(schoolLat, schoolLng) {
-      let baseLat = 10.757167;
-      let baseLng = 79.847306;
-
-      const savedBase = localStorage.getItem('fieldTracker_homeBase');
-      if (savedBase && savedBase.includes(',')) {
-        const parts = savedBase.split(',');
-        const pLat = parseFloat(parts[0]);
-        const pLng = parseFloat(parts[1]);
-        if (!isNaN(pLat) && !isNaN(pLng)) {
-          baseLat = pLat;
-          baseLng = pLng;
-        }
+    getOrigin() {
+      if (this.origin) return { ...this.origin, set: true };
+      if (window.authStore && window.authStore.isReportingHead()) {
+        const e = this.baseEngineer();
+        const p = e && this.parseGpsText(e.homeGps);
+        if (p) return { ...p, set: true, isBase: true, label: e.name + "'s base" + (e.district ? ' (' + e.district + ')' : '') };
+        return { set: false, isBase: true, label: 'no engineer base saved for this district' };
       }
+      const u = window.authStore && window.authStore.currentUser;
+      const p = u && this.parseGpsText(u.homeGps);
+      if (p) return { ...p, set: true, isBase: true, label: 'your base' };
+      return { set: false, isBase: true, label: 'your base is not set yet' };
+    }
 
-      const R = 6371; // km
-      const dLat = (schoolLat - baseLat) * Math.PI / 180;
-      const dLon = (schoolLng - baseLng) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(baseLat * Math.PI / 180) * Math.cos(schoolLat * Math.PI / 180) *
-                Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return Math.round(R * c * 1.25); // 1.25 road winding factor
+    /** An engineer saves (p) or clears (null) their own base location on their profile (stored on the server). */
+    async saveBase(p) {
+      await window.authStore.updateProfile({ homeGps: p ? p.lat + ',' + p.lng : '' });
+    }
+
+    async saveBaseFromInput() {
+      const el = document.getElementById('geoBaseInput');
+      const p = this.parseLatLng(el ? el.value : '');
+      if (!p) { this.noteMsg = 'Could not read that. Paste coordinates like 10.8658, 79.7966, or a Google Maps link (in Google Maps: right-click your spot and click the numbers to copy).'; this.updateSchoolListUI(); return; }
+      try { await this.saveBase(p); this.origin = null; this.sortBy = 'near'; this.noteMsg = 'Your base location is saved. Distances are measured from it.'; }
+      catch (e) { this.noteMsg = e.message; }
+      this.renderModal();
+    }
+
+    /** Click the exact spot on a map: the engineer saves it as their base; the Reporting Head uses it one-off. */
+    async pickBaseOnMap() {
+      if (!window.mapPicker) return;
+      const head = window.authStore && window.authStore.isReportingHead();
+      const o = this.getOrigin();
+      const near = this.selectedDistrict && this.selectedDistrict !== 'ALL' && this.schools
+        ? this.schools.filter(s => s.district && s.district.toUpperCase() === this.selectedDistrict.toUpperCase() && s.lat !== null && s.lat !== undefined).map(s => ({ lat: s.lat, lng: s.lng, name: s.schoolName }))
+        : [];
+      const p = await window.mapPicker.pick({ lat: o.set ? o.lat : null, lng: o.set ? o.lng : null, title: head ? 'Pick the spot to measure from' : 'Pick your base location', schools: near });
+      if (!p) return;
+      this.showLocInput = false; this.gpsStatus = ''; this.pendingGps = null; this.stopGps();
+      if (head) { this.origin = { ...p, label: 'the spot picked on the map' }; }
+      else {
+        try { await this.saveBase(p); this.origin = null; this.noteMsg = 'Your base location is saved. Distances are measured from it.'; }
+        catch (e) { this.noteMsg = e.message; }
+      }
+      this.sortBy = 'near';
+      this.renderModal();
+    }
+
+    setBaseEngineer(id) { this.headEngineerId = id || null; this.origin = null; this.sortBy = 'near'; this.renderModal(); }
+
+    /** Older versions kept the saved location in this browser only: move it to the profile once. */
+    async migrateLocalBase() {
+      try {
+        const v = localStorage.getItem('ksfc_start_point');
+        if (v === null) return;
+        const u = window.authStore && window.authStore.currentUser;
+        if (u && !window.authStore.isReportingHead() && !this.parseGpsText(u.homeGps) && this.parseGpsText(v)) await window.authStore.updateProfile({ homeGps: v });
+        localStorage.removeItem('ksfc_start_point'); localStorage.removeItem('ksfc_base_district');
+      } catch (e) { /* try again next time */ }
+    }
+
+    straightKm(schoolLat, schoolLng) {
+      const o = this.getOrigin();
+      if (!o.set) return null;
+      const R = 6371;
+      const dLat = (schoolLat - o.lat) * Math.PI / 180;
+      const dLon = (schoolLng - o.lng) * Math.PI / 180;
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(o.lat * Math.PI / 180) * Math.cos(schoolLat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    /** Road-distance factor (set by the Reporting Head in Settings; default 1.35). */
+    roadFactor() { return window.appSettings ? window.appSettings.roadFactor() : 1.35; }
+
+    /** Estimated road distance (km) = straight line x road factor */
+    calculateDistanceToSchool(schoolLat, schoolLng) {
+      if (schoolLat === null || schoolLat === undefined) return null;
+      const sk = this.straightKm(schoolLat, schoolLng);
+      return sk === null ? null : Math.round(sk * this.roadFactor());
+    }
+
+    /** Key that changes whenever the start point changes, so exact road distances are never reused for another origin. */
+    originKey() {
+      const o = this.getOrigin();
+      return o.set ? o.lat.toFixed(4) + ',' + o.lng.toFixed(4) : 'none';
+    }
+
+    /** Road distance shown for a school: exact (from the routing service) when fetched, else the estimate. */
+    roadKmFor(s) {
+      if (s.lat === null || s.lat === undefined) return null;
+      const ex = this._exact && this._exact.key === this.originKey() ? this._exact.map.get(s.udise) : undefined;
+      return ex !== undefined ? { km: ex, exact: true } : { km: this.calculateDistanceToSchool(s.lat, s.lng), exact: false };
+    }
+
+    /** One request to the free OSRM routing service for the schools currently on screen (sends coordinates, so it is opt-in). */
+    async fetchExactDistances() {
+      const list = this.getFilteredSchools().filter(x => x.lat !== null && x.lat !== undefined).slice(0, Math.min(this.cardLimit || 60, 99));
+      if (!list.length) return;
+      const o = this.getOrigin();
+      if (!o.set) { this.noteMsg = 'Set your base location first: exact road distances start from it.'; this.updateSchoolListUI(); return; }
+      this.noteMsg = 'Getting exact road distances...';
+      this.renderModal();
+      try {
+        const coords = [o].concat(list).map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
+        const res = await fetch('https://router.project-osrm.org/table/v1/driving/' + coords + '?sources=0&annotations=distance');
+        const data = await res.json();
+        if (data.code !== 'Ok') throw new Error(data.code || 'no route');
+        const map = new Map();
+        list.forEach((sch, i) => { const m = data.distances[0][i + 1]; if (m !== null && m !== undefined) map.set(sch.udise, Math.round(m / 100) / 10); });
+        this._exact = { key: this.originKey(), map };
+        this.noteMsg = 'Exact road distances loaded for ' + map.size + ' schools (km, driving).';
+      } catch (e) {
+        this.noteMsg = 'Could not reach the road-distance service. Showing estimates instead.';
+      }
+      this.renderModal();
+    }
+
+    /** Fetches exact driving km, in batches, for every school of the chosen district from the saved base. Runs once per district + base. */
+    async autoExact() {
+      const o = this.getOrigin();
+      const dist = this.selectedDistrict;
+      if (!o.set || !dist || dist === 'ALL' || !this.schools) return;
+      const key = this.originKey();
+      const run = key + '|' + dist;
+      if (this._autoRun === run) return;
+      this._autoRun = run;
+      if (!this._exact || this._exact.key !== key) this._exact = { key, map: new Map() };
+      const map = this._exact.map;
+      const todo = this.schools.filter(s => s.district && s.district.toUpperCase() === dist.toUpperCase() && s.lat !== null && s.lat !== undefined && !map.has(s.udise));
+      const total = todo.length;
+      for (let i = 0; i < total; i += 99) {
+        if (this._autoRun !== run) return;           // the district or base changed: stop
+        const chunk = todo.slice(i, i + 99);
+        try {
+          const coords = [o].concat(chunk).map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';');
+          const data = await (await fetch('https://router.project-osrm.org/table/v1/driving/' + coords + '?sources=0&annotations=distance')).json();
+          if (data.code !== 'Ok') throw new Error(data.code || 'no route');
+          chunk.forEach((sch, j) => { const m = data.distances[0][j + 1]; if (m !== null && m !== undefined) map.set(sch.udise, Math.round(m / 100) / 10); });
+        } catch (e) {
+          this._autoRun = null;
+          this.noteMsg = 'Exact road distances could not be loaded fully (' + map.size + ' of ' + total + '). Showing estimates for the rest.';
+          this.updateSchoolListUI();
+          return;
+        }
+        this.noteMsg = 'Exact road distances: ' + Math.min(i + 99, total) + ' of ' + total + ' schools...';
+        this.updateSchoolListUI();
+        await new Promise(r => setTimeout(r, 400));
+      }
+      this.noteMsg = 'Exact road distances loaded for all ' + total + ' schools in ' + dist + ' (driving km from your base).';
+      this.updateSchoolListUI();
+    }
+
+    handleSortChange(val) {
+      this.noteMsg = '';
+      this.sortBy = val || 'name';
+      this.cardLimit = 60;
+      this.renderModal();
+    }
+
+    /** Finds "lat, lng" in plain text or in a Google Maps link (@lat,lng or /dir/lat,lng/). */
+    parseLatLng(text) {
+      const m = String(text || '').match(/(-?\d{1,2}\.\d{3,})\s*[,/ ]\s*(-?\d{2,3}\.\d{3,})/);
+      if (!m) return null;
+      const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+      return lat > 7.9 && lat < 13.7 && lng > 76.1 && lng < 80.5 ? { lat, lng } : null;
+    }
+
+    applyTypedLocation() {
+      const inp = document.getElementById('geoLocInput');
+      const p = this.parseLatLng(inp ? inp.value : '');
+      if (!p) { this.noteMsg = 'Could not read that. Paste coordinates like 10.8658, 79.7966 (Google Maps: right-click your spot and click the numbers to copy).'; this.renderModal(); return; }
+      const save = document.getElementById('geoLocSave');
+      if (save && save.checked && !save.disabled) { this.saveBase(p).then(() => { this.noteMsg = 'Saved as your base location.'; this.renderModal(); }).catch(e => { this.noteMsg = e.message; this.renderModal(); }); this.origin = null; }
+      else this.origin = { ...p, label: 'your typed location' };
+      this.showLocInput = false;
+      this.sortBy = 'near';
+      this.cardLimit = 60;
+      this.noteMsg = '';
+      this.renderModal();
+    }
+
+    forgetSavedLocation() {
+      this.saveBase(null).then(() => this.renderModal()).catch(() => {});   // clear the saved base: a new one is asked for next
+      this.origin = null;
+      this.noteMsg = '';
+      this.renderModal();
+    }
+
+    handleOriginChange(val) {
+      this.cardLimit = 60;
+      if (val !== 'gps') this.stopGps();
+      if (val === 'type') { this.showLocInput = !this.showLocInput; this.renderModal(); return; }
+      if (val === 'gps') return this.useMyGps();
+      this.origin = null;   // 'home' = My base (the saved location of the engineer)
+      this.noteMsg = '';
+      this.gpsStatus = '';
+      this.renderModal();
+    }
+
+    useMyGps() {
+      this.stopGps();
+      this.pendingGps = null;
+      if (!window.isSecureContext) { this.gpsStatus = 'GPS only works on a secure page (https or localhost).'; return this.renderModal(); }
+      if (!navigator.geolocation) { this.gpsStatus = 'This browser cannot give a GPS location.'; return this.renderModal(); }
+      const NEED_M = 100;            // accept only a fix at least this precise
+      const GOOD_M = 25;             // stop waiting as soon as it is this precise
+      let best = null;
+      this.gpsStatus = 'Finding your exact location... please wait a few seconds (allow it if the browser asks).';
+      this.renderModal();
+      const finish = () => {
+        this.stopGps();
+        if (!best) { this.gpsStatus = 'Your location is not available. Turn on Location, or use Type location.'; return this.renderModal(); }
+        if (best.acc <= NEED_M) {
+          this.gpsStatus = '';
+          this.origin = { lat: best.lat, lng: best.lng, acc: best.acc, label: 'your current GPS location' };
+          this.sortBy = 'near';
+        } else {
+          this.pendingGps = best.acc > 5000 ? null : best;   // a 5 km+ guess is useless, never offer it
+          this.gpsStatus = best.acc > 5000
+            ? 'This PC cannot find your real position (it only knows your city, about ' + Math.round(best.acc / 1000) + ' km). Turn on Windows Settings > Privacy & security > Location (Location services ON), connect to Wi-Fi, then press My GPS again. Or use My base / Type location.'
+            :  'Not exact: this device only knows your position to about ' + Math.round(best.acc) + ' m (PCs and laptops guess from Wi-Fi). Use your phone, or choose Type location.';
+        }
+        this.renderModal();
+      };
+      this._gpsTimer = setTimeout(finish, 20000);
+      this._gpsWatch = navigator.geolocation.watchPosition(
+        (pos) => {
+          const acc = pos.coords.accuracy || 99999;
+          if (!best || acc < best.acc) best = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc };
+          if (acc <= GOOD_M) finish();
+        },
+        (err) => {
+          this.stopGps();
+          this.gpsStatus = err.code === 1
+            ? 'Location is blocked. Click the lock icon next to the address bar, set Location to Allow, then press My GPS again.'
+            : 'Your location is not available right now. Check that Location is turned on.';
+          this.renderModal();
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 }
+      );
+    }
+
+    stopGps() {
+      if (this._gpsWatch !== undefined && this._gpsWatch !== null && navigator.geolocation) navigator.geolocation.clearWatch(this._gpsWatch);
+      if (this._gpsTimer) clearTimeout(this._gpsTimer);
+      this._gpsWatch = null; this._gpsTimer = null;
+    }
+
+    useInexactGps() {
+      const b = this.pendingGps;
+      if (!b) return;
+      this.origin = { lat: b.lat, lng: b.lng, acc: b.acc, label: 'your current GPS location' };
+      this.pendingGps = null; this.gpsStatus = ''; this.sortBy = 'near';
+      this.renderModal();
+    }
+
+    setOriginFromSchool(udise) {
+      this.noteMsg = '';
+      const s = this.schools.find(x => x.udise === udise);
+      if (!s || s.lat === null) return;
+      this.origin = { lat: s.lat, lng: s.lng, label: s.schoolName };
+      this.sortBy = 'near';
+      this.cardLimit = 60;
+      this.renderModal();
+    }
+
+    distanceSummaryText(list) {
+      const pts = list.filter(x => x.lat !== null && x.lat !== undefined);
+      if (!pts.length) return '';
+      const d = pts.map(x => this.calculateDistanceToSchool(x.lat, x.lng));
+      const avg = Math.round(d.reduce((a, b) => a + b, 0) / d.length);
+      return 'Distance from ' + this.getOrigin().label + ': nearest ' + Math.min(...d) + ' km, farthest ' + Math.max(...d) + ' km, average ' + avg + ' km (road estimate)';
+    }
+
+    showMoreCards() {
+      this.cardLimit += 120;
+      this.updateSchoolListUI();
     }
 
     /**
@@ -287,7 +596,7 @@
       const blk = this.selectedBlock || 'ALL';
       const cat = this.selectedCategory || 'ALL';
 
-      return this.schools.filter(s => {
+      const list = this.schools.filter(s => {
         // District filter
         if (dist !== 'ALL' && (!s.district || s.district.toUpperCase() !== dist.toUpperCase())) {
           return false;
@@ -314,12 +623,30 @@
         }
         return true;
       });
+      if (this.noAiOnly && window.aiDirectory) {
+        const doc = window.aiDirectory.forDistrict(this.selectedDistrict);
+        if (doc) { const keep = list.filter(x => !(doc.bySchool.get(x.udise) || []).some(e => e.ai.phone)); list.length = 0; keep.forEach(x => list.push(x)); }
+      }
+      if ((this.sortBy === 'near' || this.sortBy === 'far') && this.getOrigin().set) {
+        const withGps = list.filter(x => x.lat !== null && x.lat !== undefined);
+        const dist = new Map(withGps.map(x => [x.udise, this.straightKm(x.lat, x.lng)]));
+        withGps.sort((x, y) => this.sortBy === 'near' ? dist.get(x.udise) - dist.get(y.udise) : dist.get(y.udise) - dist.get(x.udise));
+        return withGps;
+      }
+      if (this.sortBy === 'name' || this.sortBy === 'near' || this.sortBy === 'far') list.sort((x, y) => String(x.schoolName).localeCompare(String(y.schoolName)));   // A-Z (also while there is no base to measure from)
+      return list;
     }
 
     /**
      * Get available blocks for current district selection
      */
     getAvailableBlocks() {
+      if (this.usingDb) {
+        const set = new Set();
+        const d = this.selectedDistrict;
+        this.schools.forEach(s => { if (s.block && (d === 'ALL' || s.district === d)) set.add(s.block.trim()); });
+        return Array.from(set).sort();
+      }
       if (this.selectedDistrict === 'ALL') {
         const blocks = new Set();
         this.schools.forEach(s => { if (s.block) blocks.add(s.block.trim()); });
@@ -340,6 +667,7 @@
     // ═══════════════════════════════════════════════════════
 
     openModal(prefillSearch = '') {
+      this.migrateLocalBase();
       if (prefillSearch) {
         this.searchQuery = prefillSearch;
       }
@@ -378,7 +706,11 @@
     handleDistrictChange(val) {
       this.selectedDistrict = val || 'ALL';
       this.selectedBlock = 'ALL'; // Reset block
+      this.cardLimit = 60;
+      if (this.selectedDistrict !== 'ALL') this.sortBy = 'near'; // picking a district shows nearest schools first
+      this.loadAiForSelection();
       this.renderModal(); // Re-render to refresh block dropdown
+      this._autoRun = null; this.autoExact();
     }
 
     handleBlockChange(val) {
@@ -388,7 +720,8 @@
 
     handleCategoryChange(val) {
       this.selectedCategory = val || 'ALL';
-      this.updateSchoolListUI();
+      this.cardLimit = 60;
+      this.renderModal();
     }
 
     clearFilters() {
@@ -450,7 +783,7 @@
                    `👤 *AI / Contact:* ${s.aiName || 'Instructor'} (${s.aiPhone || 'N/A'})\n` +
                    `🌐 *GPS Coords:* ${s.lat}, ${s.lng}\n` +
                    `🗺️ *Google Maps:* ${mapLink}\n` +
-                   `📚 *StackSchools:* ${stackUrl}\n` +
+                   `📍 *GPS Pin:* ${stackUrl}\n` +
                    `────────────────────\n` +
                    `_KS Smart Solutions Field Support Operations_`;
 
@@ -791,7 +1124,7 @@
         'Latitude': s.lat,
         'Longitude': s.lng,
         'Google Maps Navigation Link': `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`,
-        'StackSchools URL': (typeof window.getStackSchoolsDirectUrl === 'function') 
+        'Map URL': (typeof window.getStackSchoolsDirectUrl === 'function') 
           ? window.getStackSchoolsDirectUrl(s.udise, s.schoolName)
           : `https://stackschools.com/schools/${s.udise}`
       }));
@@ -803,7 +1136,7 @@
         XLSX.writeFile(wb, `TN_Schools_UDISE_Map_Directory_${this.selectedDistrict}_${new Date().toISOString().split('T')[0]}.xlsx`);
       } else {
         // Fallback CSV
-        let csv = 'S.No,UDISE Code,School Name,Category,District,Block,AI Instructor,AI Mobile,Latitude,Longitude,Google Maps Link,StackSchools URL\n';
+        let csv = 'S.No,UDISE Code,School Name,Category,District,Block,AI Instructor,AI Mobile,Latitude,Longitude,Google Maps Link,Map URL\n';
         rows.forEach(r => {
           csv += `"${r['S.No']}","${r['UDISE Code']}","${r['School Name']}","${r['Category']}","${r['District']}","${r['Block']}","${r['AI Instructor']}","${r['AI Mobile']}","${r['Latitude']}","${r['Longitude']}","${r['Google Maps Navigation Link']}","${r['StackSchools URL']}"\n`;
         });
@@ -821,327 +1154,669 @@
     // HTML RENDERING OF THE GEO-DIRECTORY MODAL
     // ═══════════════════════════════════════════════════════
 
-    renderSchoolCardsHtml(filteredSchools) {
-      if (!filteredSchools || filteredSchools.length === 0) {
-        return `
-          <div style="padding: 3rem 1.5rem; text-align: center; color: var(--text-muted, #64748b);">
-            <i class="fas fa-school-circle-xmark" style="font-size: 2.75rem; color: #94a3b8; margin-bottom: 0.75rem; display: block;"></i>
-            <div style="font-weight: 800; font-size: 1.05rem; color: var(--text-primary, #0f172a); margin-bottom: 0.35rem;">No Matching Tamil Nadu Schools Found</div>
-            <div style="font-size: 0.82rem; margin-bottom: 1.25rem;">Try adjusting your search query, or select "All Districts" or "All Blocks".</div>
-            <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
-              <button type="button" onclick="window.tnGeoDirectory.clearFilters()" class="btn btn-sm btn-primary" style="font-weight: 700; border-radius: 8px;">
-                <i class="fas fa-rotate-left"></i> Reset All Filters
-              </button>
-              <button type="button" onclick="window.tnGeoDirectory.switchTab('extractor')" class="btn btn-sm btn-outline" style="font-weight: 700; border-radius: 8px;">
-                <i class="fas fa-cloud-arrow-up"></i> Import from StackSchools.com
-              </button>
-            </div>
-          </div>
-        `;
+    /** Default the district to the signed-in user's own district the first time the finder opens. */
+    applyDefaultDistrict() {
+      if (this._districtDefaulted || this.selectedDistrict !== 'ALL' || !this.usingDb) return;
+      this._districtDefaulted = true;
+      const u = window.authStore && window.authStore.currentUser;
+      const mine = ((u && u.district) || '').toUpperCase().trim();
+      if (!mine) return;
+      const hit = this.districts.find(d => d === mine) || this.districts.find(d => d.includes(mine) || mine.includes(d));
+      if (hit) { this.selectedDistrict = hit; this.sortBy = 'near'; }
+    }
+
+    /** Fetch the AI contacts for the selected district, then refresh the list. */
+    loadAiForSelection() {
+      if (!window.aiDirectory || this.selectedDistrict === 'ALL') return;
+      Promise.all([window.aiDirectory.ensure(this.selectedDistrict), window.hmDirectory ? window.hmDirectory.ensure(this.selectedDistrict) : null]).then(() => {
+        if (document.getElementById('geoSchoolGrid')) this.updateSchoolListUI();
+      });
+    }
+
+    // ============ VISIT PLAN FOR ONE AI ============
+    tripAi() {
+      const doc = window.aiDirectory && window.aiDirectory.forDistrict(this.selectedDistrict);
+      return doc && this.trip ? doc.ais.find(a => this.aiKey(a) === this.trip.key) : null;
+    }
+
+    openTrip(key) {
+      this.trip = { key, picked: null, exact: null };
+      this.view = 'trip';
+      this.noteMsg = '';
+      this.renderModal();
+    }
+
+    openTripForSchool(id, hub) {
+      this.selectedBlock = 'ALL';
+      this.openTrip(id + '|' + hub);
+    }
+
+    closeTrip() { this.trip = null; this.view = 'ai'; this.noteMsg = ''; this.renderModal(); }
+
+    /** Schools of an AI in visiting order (nearest next, starting from the start point), with leg distances. */
+    tripStops() {
+      const ai = this.tripAi();
+      if (!ai || !window.schoolDb) return null;
+      const udises = [...new Set([ai.hub, ...ai.spokes, ...(ai.assigned || []).map(x => x.udise)].filter(Boolean))];
+      const schools = udises.map(u => window.schoolDb.get(u)).filter(Boolean);
+      const withGps = schools.filter(x => x.lat !== null && x.lat !== undefined);
+      const o = this.getOrigin();
+      if (!o.set) return null;
+      let here = { lat: o.lat, lng: o.lng };
+      const left = withGps.slice();
+      const order = [];
+      while (left.length) {
+        let bi = 0, bd = Infinity;
+        left.forEach((x, i) => { const d = window.schoolDb.haversine(here.lat, here.lng, x.lat, x.lng); if (d < bd) { bd = d; bi = i; } });
+        const x = left.splice(bi, 1)[0];
+        order.push({ school: x, legKm: bd * this.roadFactor() });
+        here = { lat: x.lat, lng: x.lng };
       }
+      // exact road legs (when fetched) replace the estimates
+      if (this.trip.exact && this.trip.exact.key === this.originKey() + '|' + order.map(x => x.school.udise).join(',') && this.trip.exact.legs.length === order.length + 1) {
+        order.forEach((x, i) => { x.legKm = this.trip.exact.legs[i]; x.exact = true; });
+        order.backKm = this.trip.exact.legs[order.length];
+      } else {
+        order.backKm = order.length ? window.schoolDb.haversine(here.lat, here.lng, o.lat, o.lng) * this.roadFactor() : 0;
+      }
+      const openByUdise = new Map();
+      for (const c of (window.appStore ? window.appStore.calls : [])) {
+        if (c.status === 'Completed' || c.status === 'Cancelled') continue;
+        (openByUdise.get(String(c.udise)) || openByUdise.set(String(c.udise), []).get(String(c.udise))).push(c);
+      }
+      order.forEach(x => { x.tickets = openByUdise.get(x.school.udise) || []; });
+      return { ai, order, noGps: schools.length - withGps.length, total: order.reduce((n, x) => n + x.legKm, 0), back: order.backKm };
+    }
 
-      return filteredSchools.map((s, idx) => {
-        const catColor = { 'PUPS': '#d97706', 'PUMS': '#2563eb', 'GHSS': '#8b5cf6', 'HSS': '#059669', 'GHS': '#0ea5e9' }[s.category] || '#64748b';
-        const distKm = this.calculateDistanceToSchool(s.lat, s.lng);
-        const mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`;
-        const stackUrl = (typeof window.getStackSchoolsDirectUrl === 'function') 
-          ? window.getStackSchoolsDirectUrl(s.udise, s.schoolName)
-          : `https://stackschools.com/schools/${s.udise}`;
+    toggleTripPick(udise) {
+      const t = this.tripStops();
+      if (!t) return;
+      if (!this.trip.picked) this.trip.picked = new Set(t.order.filter(x => x.tickets.length).map(x => x.school.udise));
+      if (this.trip.picked.has(udise)) this.trip.picked.delete(udise); else this.trip.picked.add(udise);
+      this.updateSchoolListUI();
+    }
 
-        return `
-          <div class="geo-school-card" style="background: var(--bg-card, #ffffff); border: 1.5px solid var(--border-color, #e2e8f0); border-radius: 12px; padding: 1.1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem; box-shadow: var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.05)); transition: transform 0.2s cubic-bezier(0.16,1,0.3,1), box-shadow 0.2s ease;">
-            
-            <!-- Card Header: Title, UDISE & Category -->
-            <div>
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.35rem;">
-                <div>
-                  <div style="font-weight: 800; font-size: 0.92rem; color: var(--text-primary, #0f172a); line-height: 1.3;">
-                    ${s.schoolName}
-                  </div>
-                  <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem; flex-wrap: wrap;">
-                    <span style="font-family: monospace; font-size: 0.78rem; font-weight: 800; color: #2563eb; background: rgba(37,99,235,0.08); padding: 0.12rem 0.45rem; border-radius: 6px; border: 1px solid rgba(37,99,235,0.2);" title="UDISE Code">
-                      UDISE: ${s.udise}
-                    </span>
-                    <span style="background: rgba(${catColor === '#d97706' ? '217,119,6' : catColor === '#2563eb' ? '37,99,235' : catColor === '#8b5cf6' ? '139,92,246' : '5,150,105'},0.1); color: ${catColor}; font-size: 0.72rem; font-weight: 800; padding: 0.12rem 0.45rem; border-radius: 6px;">
-                      ${s.category}
-                    </span>
-                    <span style="background: var(--bg-main, #f1f5f9); color: var(--text-secondary, #475569); font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 6px;">
-                      ${s.labCount || 1} Lab(s)
-                    </span>
-                  </div>
-                </div>
+    tripPicked(t) {
+      if (!this.trip.picked) this.trip.picked = new Set(t.order.filter(x => x.tickets.length).map(x => x.school.udise));
+      return this.trip.picked;
+    }
 
-                <!-- Live Distance Badge -->
-                <span class="badge" style="background: linear-gradient(135deg, rgba(37,99,235,0.1), rgba(16,185,129,0.15)); color: #1e40af; font-size: 0.72rem; font-weight: 800; padding: 0.22rem 0.55rem; border-radius: 8px; border: 1px solid rgba(37,99,235,0.25); white-space: nowrap;">
-                  🚗 ~${distKm} km
-                </span>
-              </div>
+    /** Hands the open tickets of the chosen schools to the route planner, in visiting order. */
+    addTripToRoutePlanner() {
+      const t = this.tripStops();
+      if (!t) return;
+      const picked = this.tripPicked(t);
+      const calls = [];
+      t.order.forEach(x => { if (picked.has(x.school.udise)) x.tickets.forEach(c => calls.push(c)); });
+      if (!calls.length) { this.noteMsg = 'Tick at least one school that has an open ticket.'; this.updateSchoolListUI(); return; }
+      window.selectedRouteCalls = calls;
+      this.closeModal();
+      if (typeof window.openRoutePlannerModal === 'function') window.openRoutePlannerModal();
+    }
 
-              <!-- Location & AI Contact Details -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px solid var(--border-color, #f1f5f9); font-size: 0.75rem;">
-                <div>
-                  <div style="color: var(--text-muted, #64748b); font-size: 0.68rem; font-weight: 700; text-transform: uppercase;">Location / Block</div>
-                  <div style="font-weight: 700; color: var(--text-primary, #0f172a); display: flex; align-items: center; gap: 0.3rem; margin-top: 2px;">
-                    <i class="fas fa-location-dot" style="color: #ef4444; font-size: 0.75rem;"></i>
-                    ${s.district} ${s.block ? '• ' + s.block : ''}
-                  </div>
-                  <div style="font-size: 0.68rem; color: var(--text-muted); font-family: monospace; margin-top: 2px;">
-                    🌐 ${s.lat.toFixed(4)}°, ${s.lng.toFixed(4)}°
-                  </div>
-                </div>
+    openTripInMaps() {
+      const t = this.tripStops();
+      if (!t || !t.order.length) return;
+      const o = this.getOrigin();
+      const pts = t.order.slice(0, 10).map(x => x.school.lat + ',' + x.school.lng);
+      const dest = pts.pop();
+      const url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + o.lat + ',' + o.lng + '&destination=' + dest + (pts.length ? '&waypoints=' + pts.join('|') : '');
+      window.open(url, '_blank');
+    }
 
-                <div>
-                  <div style="color: var(--text-muted, #64748b); font-size: 0.68rem; font-weight: 700; text-transform: uppercase;">School AI / Contact</div>
-                  <div style="font-weight: 700; color: var(--text-primary, #0f172a); margin-top: 2px;">
-                    ${s.aiName ? s.aiName : '<span style="color:var(--text-muted); font-weight:normal;">AI Unassigned</span>'}
-                  </div>
-                  ${s.aiPhone ? `
-                    <a href="tel:${s.aiPhone}" style="color: #059669; font-weight: 700; font-size: 0.72rem; text-decoration: none; display: flex; align-items: center; gap: 0.25rem; margin-top: 2px;">
-                      <i class="fas fa-phone-volume"></i> 📞 ${s.aiPhone}
-                    </a>
-                  ` : '<span style="font-size:0.68rem; color:var(--text-muted);">No phone listed</span>'}
-                </div>
-              </div>
-            </div>
+    /** One request to the free OSRM service: real driving distance of every leg, including the way back (opt-in). */
+    async fetchTripExact() {
+      const t = this.tripStops();
+      if (!t || !t.order.length) return;
+      const o = this.getOrigin();
+      const pts = [{ lat: o.lat, lng: o.lng }].concat(t.order.map(x => x.school), [{ lat: o.lat, lng: o.lng }]);
+      this.noteMsg = 'Getting exact road distances...';
+      this.updateSchoolListUI();
+      try {
+        const res = await fetch('https://router.project-osrm.org/route/v1/driving/' + pts.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';') + '?overview=false');
+        const data = await res.json();
+        if (data.code !== 'Ok' || !data.routes[0]) throw new Error(data.code || 'no route');
+        this.trip.exact = { key: this.originKey() + '|' + t.order.map(x => x.school.udise).join(','), legs: data.routes[0].legs.map(l => Math.round(l.distance / 100) / 10) };
+        this.noteMsg = 'Exact road distances loaded.';
+      } catch (e) {
+        this.noteMsg = 'Could not reach the road-distance service. Showing estimates instead.';
+      }
+      this.updateSchoolListUI();
+    }
 
-            <!-- Action Toolbar (1-Click GPS Navigation, Call, Tickets, WhatsApp) -->
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; padding-top: 0.65rem; border-top: 1px solid var(--border-color, #f1f5f9); flex-wrap: wrap;">
-              
-              <!-- Left: Google Maps Directions & StackSchools -->
-              <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                <button type="button" onclick="window.tnGeoDirectory.openGoogleMapsNavigation(${s.lat}, ${s.lng}, '${s.schoolName.replace(/'/g, "\\'")}')" class="btn btn-sm btn-primary" style="font-size: 0.75rem; font-weight: 700; padding: 0.32rem 0.7rem; border-radius: 7px; background: linear-gradient(135deg, #185adb, #1e40af); color: #ffffff; display: flex; align-items: center; gap: 0.35rem; cursor: pointer; border: none; box-shadow: 0 2px 4px rgba(24,90,219,0.2);" title="Open direct turn-by-turn navigation in Google Maps">
-                  <i class="fas fa-diamond-turn-right"></i> Navigate Maps
-                </button>
-                <a href="${stackUrl}" target="_blank" class="btn btn-xs btn-outline" style="font-size: 0.7rem; font-weight: 700; padding: 0.32rem 0.55rem; border-radius: 7px; text-decoration: none; color: #475569; display: flex; align-items: center; gap: 0.25rem;" title="View on StackSchools.com">
-                  <i class="fas fa-arrow-up-right-from-square"></i> StackSchools
-                </a>
-              </div>
-
-              <!-- Right: Quick Field Actions -->
-              <div style="display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap;">
-                <button type="button" onclick="window.tnGeoDirectory.copySchoolLocationSlip('${s.udise}')" class="btn btn-xs btn-outline" style="font-size: 0.7rem; font-weight: 700; padding: 0.32rem 0.55rem; border-radius: 7px; color: #2563eb;" title="Copy WhatsApp location slip">
-                  <i class="fab fa-whatsapp"></i> Slip
-                </button>
-                <button type="button" onclick="window.tnGeoDirectory.createCallTicketFromSchool('${s.udise}')" class="btn btn-xs btn-outline" style="font-size: 0.7rem; font-weight: 700; padding: 0.32rem 0.55rem; border-radius: 7px; color: #10b981; border-color: rgba(16,185,129,0.3);" title="Create new support call ticket for this school">
-                  <i class="fas fa-plus"></i> Call
-                </button>
-                <button type="button" onclick="window.tnGeoDirectory.addSchoolToRoutePlanner('${s.udise}')" class="btn btn-xs btn-outline" style="font-size: 0.7rem; font-weight: 700; padding: 0.32rem 0.55rem; border-radius: 7px; color: #d97706; border-color: rgba(217,119,6,0.3);" title="Add school to Daily Route Planner">
-                  <i class="fas fa-route"></i> Route
-                </button>
-              </div>
-
-            </div>
-
-          </div>
-        `;
+    tripHtml() {
+      const t = this.tripStops();
+      if (!t) return this.getOrigin().set ? '<div class="gd-empty"><i class="fas fa-route"></i><div class="gd-empty-t">Loading...</div></div>'
+        : '<div class="gd-empty"><i class="fas fa-location-crosshairs"></i><div class="gd-empty-t">Set your base location first</div><div class="gd-empty-s">A visit plan is ordered from your base. Go back, press Change under the district box, and save your base location.</div></div>';
+      const picked = this.tripPicked(t);
+      const pickedCount = t.order.filter(x => picked.has(x.school.udise)).reduce((n, x) => n + x.tickets.length, 0);
+      const flash = this.noteMsg ? '<div style="padding:.5rem .75rem;margin:.3rem 0;border-radius:8px;background:#eff6ff;color:#1e40af;font-weight:700;font-size:.82rem">' + this.noteMsg + '</div>' : '';
+      if (!t.order.length) return flash + '<div class="gd-empty"><i class="fas fa-location-crosshairs"></i><div class="gd-empty-t">None of this AI\'s schools has a GPS location</div></div>';
+      const rows = t.order.map((x, i) => {
+        const sc = x.school, u = sc.udise, n = x.tickets.length;
+        const tk = n ? '<div class="gd-sub" style="color:#b45309;font-weight:700"><i class="fas fa-ticket"></i> ' + n + ' open ticket' + (n > 1 ? 's' : '') + ': ' + String(x.tickets[0].issue || '').slice(0, 60) + (n > 1 ? ' (+' + (n - 1) + ' more)' : '') + '</div>'
+                   : '<div class="gd-sub">No open ticket</div>';
+        return '<div class="gd-row">' +
+          '<div class="gd-dist"><b>' + (i + 1) + '</b><span>stop</span></div>' +
+          '<div class="gd-main"><div class="gd-name">' + sc.schoolName + '</div><div class="gd-sub">' + (sc.block || '') + ' &middot; ' + (sc.type === 'HTL' ? 'Hi-Tech Lab' : 'Smart Board') + ' &middot; ' + u + '</div>' + tk + '</div>' +
+          '<div style="text-align:right;font-size:.8rem;font-weight:800;color:#1e40af;min-width:70px">' + (Math.round(x.legKm * 10) / 10) + ' km<div style="font-size:.66rem;font-weight:600;color:var(--text-muted,#64748b)">' + (x.exact ? 'road' : 'est.') + (i === 0 ? ' from start' : ' from previous') + '</div></div>' +
+          (n ? '<label style="display:flex;align-items:center;gap:.3rem;font-size:.78rem;font-weight:700"><input type="checkbox" style="height:auto" ' + (picked.has(u) ? 'checked' : '') + ' onchange="window.tnGeoDirectory.toggleTripPick(\'' + u + '\')"> Include</label>'
+               : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.createCallTicketFromSchool(\'' + u + '\')"><i class="fas fa-plus"></i> Add call</button>') +
+          '</div>';
       }).join('');
+      const note = t.noGps ? '<div class="gd-note" style="padding:.4rem .6rem">' + t.noGps + ' school(s) have no GPS and are not in this plan.</div>' : '';
+      return flash + rows + note +
+        '<div style="display:flex;gap:.5rem;flex-wrap:wrap;padding:.8rem .25rem">' +
+        '<button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.addTripToRoutePlanner()"><i class="fas fa-route"></i> Add ' + pickedCount + ' ticket' + (pickedCount === 1 ? '' : 's') + ' to Route Planner</button>' +
+        '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openTripInMaps()"><i class="fas fa-diamond-turn-right"></i> Open in Google Maps</button>' +
+        '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.fetchTripExact()"><i class="fas fa-road"></i> Exact road distances</button></div>';
+    }
+
+    tripSummaryHtml() {
+      const t = this.tripStops();
+      if (!t) return '';
+      const total = Math.round((t.total + t.back) * 10) / 10;
+      return '<strong>' + t.ai.name + '</strong> &middot; ' + t.order.length + ' schools &middot; about <strong>' + total + ' km</strong> for the whole round trip (' + (Math.round(t.total * 10) / 10) + ' km out, ' + (Math.round(t.back * 10) / 10) + ' km back) from ' + this.getOrigin().label + (t.order.every(x => x.exact) ? ' (road distances)' : ' (estimate - roads are often longer; press Exact road distances)');
+    }
+
+    setAiFilter(v) { this.aiFilter = v; this.cardLimit = 60; this.renderModal(); }
+    setNoAiOnly(v) { this.noAiOnly = !!v; this.cardLimit = 60; this.renderModal(); }
+
+    // ============ HM / LOCATION CORRECTIONS AND REPORTS ============
+    openDataForm(kind, udise) { this.dataForm = { kind, udise }; this.aiFormError = ''; this.updateSchoolListUI(); }
+    closeDataForm() { this.dataForm = null; this.aiFormError = ''; this.updateSchoolListUI(); }
+
+    async submitDataForm() {
+      const f = this.dataForm;
+      if (!f) return;
+      const v = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const s = this.schools.find(x => x.udise === f.udise);
+      try {
+        if (f.kind === 'hm-fix') {
+          await window.hmDirectory.saveFix(this.selectedDistrict, f.udise, { phone: v('dfPhone'), name: v('dfName'), note: v('dfNote') });
+        } else if (f.kind === 'hm-report') {
+          const hm = window.hmDirectory.hmFor(f.udise);
+          await window.aiDirectory.reportProblem(this.selectedDistrict, { id: 'HM', hub: f.udise, name: (hm && hm.name) || (s && s.schoolName) || 'HM' }, { kind: 'hm', note: v('dfNote'), suggestedPhone: v('dfPhone') });
+          this.noteMsg = 'Thank you. The Reporting Head has been told.';
+        } else {
+          const p = this.parseLatLng(v('dfPlace'));
+          if (f.kind === 'gps-fix') {
+            if (!p) throw new Error('Paste the correct location as coordinates, e.g. 10.8658, 79.7966, or a Google Maps link.');
+            await window.schoolDb.saveGpsFix(f.udise, p.lat, p.lng, v('dfNote'));
+          } else {
+            if (!v('dfNote') && !p) throw new Error('Please say what is wrong, or paste the correct location.');
+            await window.aiDirectory.reportProblem(this.selectedDistrict, { id: 'GPS', hub: f.udise, name: (s && s.schoolName) || 'School' }, { kind: 'gps', note: v('dfNote'), suggestedLat: p ? p.lat : undefined, suggestedLng: p ? p.lng : undefined });
+            this.noteMsg = 'Thank you. The Reporting Head has been told.';
+          }
+        }
+        this.dataForm = null; this.aiFormError = '';
+      } catch (e) { this.aiFormError = e.message; }
+      this.updateSchoolListUI();
+    }
+
+    async removeGpsFix(udise) {
+      try { await window.schoolDb.saveGpsFix(udise, null, null, ''); } catch (e) { /* list refreshes below */ }
+      this.updateSchoolListUI();
+    }
+
+    dataFormHtml(s) {
+      const f = this.dataForm;
+      if (!f || f.udise !== s.udise) return '';
+      const inp = 'height:38px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);padding:0 .6rem;font-size:.85rem;min-width:0;flex:1 1 150px';
+      const hm = window.hmDirectory ? window.hmDirectory.hmFor(s.udise) : null;
+      const titles = { 'hm-fix': 'Correct the headmaster', 'hm-report': 'Report a wrong or missing headmaster number', 'gps-fix': 'Correct this school\'s location', 'gps-report': 'Report a wrong location' };
+      let fields = '';
+      if (f.kind === 'hm-fix') fields = '<input id="dfPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="Phone (10 digits, empty = remove)" value="' + (hm ? hm.phone : '') + '" style="' + inp + '"><input id="dfName" type="text" placeholder="Headmaster name" value="' + (hm && hm.name ? hm.name.replace(/"/g, '&quot;') : '') + '" style="' + inp + '">';
+      if (f.kind === 'hm-report') fields = '<input id="dfPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="Correct phone, if you know it" style="' + inp + '">';
+      if (f.kind === 'gps-fix' || f.kind === 'gps-report') fields = '<input id="dfPlace" type="text" placeholder="' + (f.kind === 'gps-fix' ? 'Correct location: paste coordinates or a Google Maps link' : 'Correct location, if you know it (coordinates or Google Maps link)') + '" style="' + inp + ';flex:1 1 100%">';
+      const note = '<input id="dfNote" type="text" maxlength="200" placeholder="' + (f.kind.endsWith('fix') ? 'Note (optional): why it changed' : 'What is wrong?') + '" style="' + inp + ';flex:none;width:100%">';
+      return '<div style="width:100%;display:flex;flex-direction:column;gap:.45rem;padding:.6rem;border-radius:10px;background:#f1f5f9;margin-top:.3rem">' +
+        '<div style="font-weight:800;font-size:.85rem">' + titles[f.kind] + '</div>' +
+        (f.kind.startsWith('gps') && s.lat !== null && s.lat !== undefined ? '<div style="font-size:.75rem;color:var(--text-muted,#64748b)">Now: ' + s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) + ' (<a href="' + (window.getSchoolMapUrl ? window.getSchoolMapUrl(s.udise, s.schoolName) : '#') + '" target="_blank" rel="noopener">see on map</a>)</div>' : '') +
+        '<div style="display:flex;gap:.4rem;flex-wrap:wrap">' + fields + '</div>' + note +
+        (this.aiFormError ? '<div style="color:#b91c1c;font-weight:700;font-size:.8rem">' + this.aiFormError + '</div>' : '') +
+        '<div style="display:flex;gap:.4rem"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.submitDataForm()">' + (f.kind.endsWith('fix') ? 'Save' : 'Send report') + '</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.closeDataForm()">Cancel</button></div></div>';
+    }
+
+    openAssignForm(udise) { this.assignFor = udise; this.aiFormError = ''; this.updateSchoolListUI(); }
+    closeAssignForm() { this.assignFor = null; this.aiFormError = ''; this.updateSchoolListUI(); }
+
+    async submitAssign(udise) {
+      const doc = window.aiDirectory.forDistrict(this.selectedDistrict);
+      const el = document.getElementById('assignAiInput');
+      const text = el ? el.value.trim() : '';
+      const ai = doc && doc.ais.find(a => this.aiLabel(a) === text);
+      if (!ai) { this.aiFormError = 'Pick an AI from the list that appears when you type.'; return this.updateSchoolListUI(); }
+      try { await window.aiDirectory.assignSchool(doc.district, udise, ai); this.assignFor = null; this.aiFormError = ''; }
+      catch (e) { this.aiFormError = e.message; }
+      this.updateSchoolListUI();
+    }
+
+    async removeAssign(udise) {
+      const doc = window.aiDirectory.forDistrict(this.selectedDistrict);
+      if (!doc) return;
+      try { await window.aiDirectory.assignSchool(doc.district, udise, null); } catch (e) { /* ignored: list refreshes below */ }
+      this.updateSchoolListUI();
+    }
+
+    async reportNoAi(udise) {
+      const doc = window.aiDirectory.forDistrict(this.selectedDistrict);
+      const s = this.schools.find(x => x.udise === udise);
+      if (!doc || !s) return;
+      try { await window.aiDirectory.reportProblem(doc.district, { id: '-', hub: udise, name: s.schoolName }, { note: 'No AI is assigned to this school (' + s.schoolName + ')' }); this.noteMsg = 'Thank you. The Reporting Head has been told.'; }
+      catch (e) { this.noteMsg = e.message; }
+      this.updateSchoolListUI();
+    }
+
+    aiLabel(a) { return a.name + ' (' + (a.hubName || 'hub school') + ', ' + (a.block || '') + ')'; }
+
+    assignFormHtml(udise) {
+      if (this.assignFor !== udise) return '';
+      const doc = window.aiDirectory.forDistrict(this.selectedDistrict);
+      const options = doc ? doc.ais.map(a => '<option value="' + this.aiLabel(a).replace(/"/g, '&quot;') + '"></option>').join('') : '';
+      return '<div style="width:100%;display:flex;flex-direction:column;gap:.45rem;padding:.6rem;border-radius:10px;background:#f1f5f9;margin-top:.3rem">' +
+        '<div style="font-weight:800;font-size:.85rem">Which AI looks after this school?</div>' +
+        '<input id="assignAiInput" list="assignAiList" autocomplete="off" placeholder="Type the AI name, then pick from the list" style="height:38px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);padding:0 .6rem;font-size:.85rem"><datalist id="assignAiList">' + options + '</datalist>' +
+        (this.aiFormError ? '<div style="color:#b91c1c;font-weight:700;font-size:.8rem">' + this.aiFormError + '</div>' : '') +
+        '<div style="display:flex;gap:.4rem"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.submitAssign(\'' + udise + '\')">Assign</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.closeAssignForm()">Cancel</button></div></div>';
+    }
+
+    toggleOptions() {
+      this.showOptions = !this.showOptions;
+      this.renderModal();
+    }
+
+    setView(v) {
+      this.trip = null;
+      this.view = v === 'ai' ? 'ai' : 'schools';
+      this.cardLimit = 60;
+      this.loadAiForSelection();
+      this.renderModal();
+    }
+
+    aiButtons(phone) {
+      return '<a class="gd-btn gd-primary" href="' + window.aiDirectory.telUrl(phone) + '"><i class="fas fa-phone"></i> Call</a>' +
+             '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.aiDirectory.whatsappUrl(phone) + '"><i class="fab fa-whatsapp"></i></a>';
+    }
+
+    toggleRowExtra(idx) {
+      const el = document.getElementById('gdExtra' + idx);
+      if (el) el.classList.toggle('open');
+    }
+
+    navigateToSchool(udise) {
+      const s = this.schools.find(x => x.udise === udise);
+      if (s) this.openGoogleMapsNavigation(s.lat, s.lng, s.schoolName);
+    }
+
+    /** Shown above the school list while no base location exists. */
+    baseBannerHtml() {
+      if (this.getOrigin().set) return '';
+      const head = window.authStore && window.authStore.isReportingHead();
+      const box = 'padding:.75rem .85rem;margin:.3rem 0 .6rem;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;display:flex;flex-direction:column;gap:.45rem';
+      const inp = 'height:38px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);padding:0 .6rem;font-size:.85rem;min-width:0;flex:1 1 200px';
+      if (head) {
+        const list = this.baseEngineers();
+        return '<div style="' + box + '"><div style="font-weight:800">No field engineer base location for this district</div>' +
+          '<div style="font-size:.8rem;color:#92400e">Distances are measured from a field engineer\'s saved location on the map. Choose an engineer below, or save a base location for the engineer on the App Settings tab (Engineer accounts).</div>' +
+          (list.length ? '<select id="geoBaseEngineer" onchange="window.tnGeoDirectory.setBaseEngineer(this.value)" style="' + inp + '"><option value="">Choose an engineer...</option>' + list.map(u => '<option value="' + u.id + '">' + u.name + (u.district ? ' - ' + u.district : '') + '</option>').join('') + '</select>' : '<div style="font-size:.8rem;font-weight:700">No engineer has saved a base location yet.</div>') + '</div>';
+      }
+      return '<div style="' + box + '"><div style="font-weight:800">Set your base location</div>' +
+        '<div style="font-size:.8rem;color:#92400e">Distances are measured from your own location on the map: where you start your work. Pick it on the map (works on a PC too), or paste it from Google Maps.</div>' +
+        (this.noteMsg ? '<div style="color:#b91c1c;font-weight:700;font-size:.8rem">' + this.noteMsg + '</div>' : '') +
+        '<div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick my spot on the map</button></div>' +
+        '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><input id="geoBaseInput" placeholder="e.g. 10.8658, 79.7966" style="' + inp + '" onkeydown="if(event.key===\'Enter\')window.tnGeoDirectory.saveBaseFromInput()"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.saveBaseFromInput()">Save as my base</button></div></div>';
+    }
+
+    renderSchoolCardsHtml(filteredSchools) {
+      return this.baseBannerHtml() + this.renderSchoolCardsHtmlInner(filteredSchools);
+    }
+
+    renderSchoolCardsHtmlInner(filteredSchools) {
+      const needsDistrict = this.selectedDistrict === 'ALL' && !(this.searchQuery || '').trim();
+      if (needsDistrict) {
+        return `<div class="gd-empty"><i class="fas fa-hand-pointer"></i><div class="gd-empty-t">Choose a district to see school distances</div><div class="gd-empty-s">Pick a district in the box above. Schools appear nearest first, with the distance in km.</div></div>`;
+      }
+      if (!filteredSchools || filteredSchools.length === 0) {
+        return `<div class="gd-empty"><i class="fas fa-school-circle-xmark"></i><div class="gd-empty-t">No schools match</div><div class="gd-empty-s">Try another district, block or search word.</div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.clearFilters()">Clear filters</button></div>`;
+      }
+      const LIMIT = this.cardLimit || 60;
+      const rows = filteredSchools.slice(0, LIMIT).map((s, idx) => {
+        const hasGps = s.lat !== null && s.lat !== undefined;
+        const rk = this.roadKmFor(s);
+        const road = rk ? rk.km : null;
+        const sk = hasGps ? this.straightKm(s.lat, s.lng) : null;
+        const straight = sk === null ? null : Math.round(sk * 10) / 10;
+        const type = s.category === 'HTL' ? 'Hi-Tech Lab' : s.category === 'SB' ? 'Smart Board' : (s.category || '');
+        const u = s.udise;
+        const aiList = window.aiDirectory ? window.aiDirectory.aiFor(u) : [];
+        const mainAi = aiList.find(x => x.ai.phone) || aiList[0];
+        const aiLine = mainAi
+          ? '<div class="gd-sub" style="color:#047857;font-weight:700"><i class="fas fa-user-tie"></i> AI: ' + mainAi.ai.name + (mainAi.role === 'spoke' ? ' (visits from ' + (mainAi.ai.hubName || 'hub school') + ')' : mainAi.role === 'assigned' ? ' (assigned)' : '') + (mainAi.ai.phone ? '' : ' - no phone on file') + '</div>'
+          : '';
+        const aiExtra = aiList.filter(x => x.ai.phone).map(x => '<div class="gd-note" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;width:100%"><strong>' + x.ai.name + '</strong> ' + (x.role === 'hub' ? '(AI at this school)' : '(AI from ' + (x.ai.hubName || 'hub school') + ')') + ' ' + window.aiDirectory.telUrl(x.ai.phone).slice(7) + ' ' + this.aiButtons(x.ai.phone) + '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openTripForSchool(\'' + x.ai.id + '\', \'' + x.ai.hub + '\')"><i class="fas fa-route"></i> Plan this AI\'s visits</button></div>').join('');
+        const head = window.authStore && window.authStore.isReportingHead();
+        const docLoaded = window.aiDirectory && window.aiDirectory.forDistrict(s.district);
+        const noAiBtn = docLoaded && !aiList.some(x => x.ai.phone)
+          ? (head ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openAssignForm(\'' + u + '\')"><i class="fas fa-user-plus"></i> Assign AI</button>'
+                  : '<button type="button" class="gd-btn" title="Tell the Reporting Head this school has no AI" onclick="window.tnGeoDirectory.reportNoAi(\'' + u + '\')"><i class="fas fa-flag"></i> No AI</button>')
+          : '';
+        const hmInfo = window.hmDirectory ? window.hmDirectory.hmFor(u) : null;
+        const hmMsg = hmInfo ? window.hmDirectory.visitMessage({ schoolName: s.schoolName }) : '';
+        const callHm = hmInfo ? '<a class="gd-btn" href="' + window.hmDirectory.telUrl(hmInfo.phone) + '" title="Call the headmaster' + (hmInfo.name ? ': ' + hmInfo.name : '') + '"><i class="fas fa-user-graduate"></i> HM</a>' : '';
+        const hmExtra = hmInfo ? '<div class="gd-note" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;width:100%"><strong>HM: ' + (hmInfo.name || 'Headmaster') + '</strong> ' + hmInfo.phone +
+          ' <a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hmInfo.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
+          '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hmInfo.phone, hmMsg) + '"><i class="fab fa-whatsapp"></i></a></div>' : '';
+        const headUser = window.authStore && window.authStore.isReportingHead();
+        const dbRec = window.schoolDb ? window.schoolDb.get(u) : null;
+        const gpsTag = dbRec && dbRec.gpsFix ? '<div class="gd-sub" style="color:#6d28d9">Location corrected by ' + dbRec.gpsFix.byName + (dbRec.gpsFix.note ? ' - ' + dbRec.gpsFix.note : '') + '</div>' : '';
+        const hmFixed = hmInfo && hmInfo.fixed ? '<div class="gd-note" style="width:100%;color:#6d28d9">Headmaster number updated by ' + hmInfo.fixed.byName + (hmInfo.fixed.note ? ' - ' + hmInfo.fixed.note : '') + '</div>' : '';
+        const dataBtns = '<div class="gd-note" style="display:flex;gap:.4rem;flex-wrap:wrap;width:100%">' +
+          (hmInfo ? (headUser ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-pen"></i> Correct HM</button>' : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Wrong HM number</button>')
+                    : (window.hmDirectory && window.hmDirectory.docs.size ? (headUser ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add HM number</button>' : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i> HM number missing</button>') : '')) +
+          (headUser ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'gps-fix\', \'' + u + '\')"><i class="fas fa-location-crosshairs"></i> Correct location</button>' + (dbRec && dbRec.gpsFix ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.removeGpsFix(\'' + u + '\')">Undo location correction</button>' : '')
+                    : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'gps-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Wrong location</button>') +
+          '</div>';
+        const callAi = mainAi && mainAi.ai.phone ? '<a class="gd-btn" href="' + window.aiDirectory.telUrl(mainAi.ai.phone) + '" title="Call the AI: ' + mainAi.ai.name + '"><i class="fas fa-phone"></i> AI</a>' : '';
+        return `
+        <div class="gd-row">
+          <div class="gd-dist">${hasGps ? (road === null ? `<span>no base</span>` : `<b>${road}</b><span>${rk.exact ? 'km road' : 'km est.'}</span>`) : `<span>no GPS</span>`}</div>
+          <div class="gd-main">
+            <div class="gd-name">${s.schoolName}</div>
+            <div class="gd-sub">${s.block || s.district} &middot; ${type} &middot; ${u}</div>
+            ${aiLine}
+            ${gpsTag}
+          </div>
+          ${callAi}
+          ${callHm}
+          ${noAiBtn}
+          ${this.assignFormHtml(u)}
+          ${this.dataFormHtml(s)}
+          ${hasGps ? `<button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.navigateToSchool('${u}')"><i class="fas fa-diamond-turn-right"></i> Navigate</button>` : ''}
+          <button type="button" class="gd-btn gd-icon" title="More actions" onclick="window.tnGeoDirectory.toggleRowExtra(${idx})"><i class="fas fa-ellipsis-vertical"></i></button>
+          <div class="gd-extra" id="gdExtra${idx}">
+            ${aiExtra}
+            ${hmExtra}
+            ${hmFixed}
+            ${dataBtns}
+            ${hasGps ? `<div class="gd-note">${straight === null ? '' : straight + ' km in a straight line &middot; '}GPS ${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</div>
+            <button type="button" class="gd-btn" onclick="window.tnGeoDirectory.setOriginFromSchool('${u}')"><i class="fas fa-flag-checkered"></i> Measure from here</button>
+            <a class="gd-btn" target="_blank" rel="noopener" href="${window.getSchoolMapUrl ? window.getSchoolMapUrl(u, s.schoolName) : '#'}"><i class="fas fa-location-dot"></i> Map pin</a>` : '<div class="gd-note">GPS is not available for this school.</div>'}
+            <button type="button" class="gd-btn" onclick="window.tnGeoDirectory.createCallTicketFromSchool('${u}')"><i class="fas fa-plus"></i> Add call</button>
+            <button type="button" class="gd-btn" onclick="window.tnGeoDirectory.addSchoolToRoutePlanner('${u}')"><i class="fas fa-route"></i> Add to route</button>
+            <button type="button" class="gd-btn" onclick="window.tnGeoDirectory.copySchoolLocationSlip('${u}')"><i class="fab fa-whatsapp"></i> Copy location</button>
+          </div>
+        </div>`;
+      }).join('');
+      const more = filteredSchools.length - LIMIT;
+      return rows + (more > 0
+        ? `<div class="gd-more-row"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.showMoreCards()">Show 120 more (${more} left)</button></div>`
+        : '');
+    }
+
+    /** AIs of the selected district, filtered by block and the search box. */
+    getFilteredAis() {
+      const doc = window.aiDirectory && window.aiDirectory.forDistrict(this.selectedDistrict);
+      if (!doc) return null;
+      const q = (this.searchQuery || '').trim().toLowerCase();
+      const blk = (this.selectedBlock || 'ALL').toLowerCase();
+      return doc.ais.filter(a => {
+        if (blk !== 'all' && (a.block || '').toLowerCase() !== blk) return false;
+        if (this.aiFilter === 'nophone' && a.phone) return false;
+        if (!q) return true;
+        return a.name.toLowerCase().includes(q) || (a.phone || '').includes(q) || (a.hubName || '').toLowerCase().includes(q) || a.hub.includes(q);
+      });
+    }
+
+    aiKey(a) { return a.id + '|' + a.hub; }
+
+    openAiForm(key, mode) {
+      this.aiForm = { key, mode };
+      this.aiFormError = '';
+      this.updateSchoolListUI();
+    }
+
+    closeAiForm() { this.aiForm = null; this.aiFormError = ''; this.updateSchoolListUI(); }
+
+    async submitAiForm() {
+      const f = this.aiForm;
+      const doc = window.aiDirectory.forDistrict(this.selectedDistrict);
+      const ai = doc && doc.ais.find(a => this.aiKey(a) === f.key);
+      if (!ai) return;
+      const v = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      try {
+        if (f.mode === 'fix') {
+          await window.aiDirectory.saveFix(doc.district, ai, { phone: v('aiFormPhone'), name: v('aiFormName') || ai.name, note: v('aiFormNote') });
+        } else {
+          await window.aiDirectory.reportProblem(doc.district, ai, { note: v('aiFormNote'), suggestedPhone: v('aiFormPhone') });
+          this.noteMsg = 'Thank you. The Reporting Head has been told.';
+        }
+        this.aiForm = null; this.aiFormError = '';
+      } catch (e) {
+        this.aiFormError = e.message;
+      }
+      this.updateSchoolListUI();
+    }
+
+    aiFormHtml(a) {
+      const f = this.aiForm;
+      if (!f || f.key !== this.aiKey(a)) return '';
+      const fix = f.mode === 'fix';
+      const inp = 'height:38px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);padding:0 .6rem;font-size:.85rem;min-width:0;flex:1 1 150px';
+      return '<div style="width:100%;display:flex;flex-direction:column;gap:.45rem;padding:.6rem;border-radius:10px;background:#f1f5f9;margin-top:.3rem">' +
+        '<div style="font-weight:800;font-size:.85rem">' + (fix ? 'Correct this AI' : 'Report a wrong or missing number') + '</div>' +
+        '<div style="display:flex;gap:.4rem;flex-wrap:wrap">' +
+          '<input id="aiFormPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="' + (fix ? 'Phone (10 digits, empty = remove)' : 'Correct phone, if you know it') + '" value="' + (fix ? (a.phone || '') : '') + '" style="' + inp + '">' +
+          (fix ? '<input id="aiFormName" type="text" placeholder="AI name" value="' + a.name.replace(/"/g, '&quot;') + '" style="' + inp + '">' : '') +
+        '</div>' +
+        '<input id="aiFormNote" type="text" maxlength="200" placeholder="' + (fix ? 'Note (optional): why it changed' : 'What is wrong? e.g. switched off, not the AI') + '" style="' + inp + ';flex:none;width:100%">' +
+        (this.aiFormError ? '<div style="color:#b91c1c;font-weight:700;font-size:.8rem">' + this.aiFormError + '</div>' : '') +
+        '<div style="display:flex;gap:.4rem"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.submitAiForm()">' + (fix ? 'Save' : 'Send report') + '</button>' +
+        '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.closeAiForm()">Cancel</button></div></div>';
+    }
+
+    renderAiRowsHtml() {
+      if (this.selectedDistrict === 'ALL') {
+        return '<div class="gd-empty"><i class="fas fa-hand-pointer"></i><div class="gd-empty-t">Choose a district to see its AI contacts</div></div>';
+      }
+      const list = this.getFilteredAis();
+      if (list === null) {
+        const denied = window.aiDirectory && window.aiDirectory.denied.size > 0;
+        return '<div class="gd-empty"><i class="fas fa-user-lock"></i><div class="gd-empty-t">' + (denied ? 'AI contacts are shown for your own district only' : 'Loading AI contacts...') + '</div><div class="gd-empty-s">' + (denied ? 'Choose your district, or ask the Reporting Head for another district.' : 'One moment.') + '</div></div>';
+      }
+      if (!list.length) return '<div class="gd-empty"><i class="fas fa-user-slash"></i><div class="gd-empty-t">No AI matches</div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.clearFilters()">Clear filters</button></div>';
+      const LIMIT = this.cardLimit || 60;
+      const flash = this.noteMsg ? '<div style="padding:.5rem .75rem;margin:.3rem 0;border-radius:8px;background:#ecfdf5;color:#047857;font-weight:700;font-size:.82rem">' + this.noteMsg + '</div>' : '';
+      const rows = flash + list.slice(0, LIMIT).map((a, idx) => {
+        const assignedRows = (a.assigned || []).map(x => { const sc = window.schoolDb && window.schoolDb.get(x.udise); return '<div class="gd-note" style="width:100%">' + (sc ? sc.schoolName + ' &middot; ' + (sc.block || '') : 'School') + ' &middot; ' + x.udise + ' <em>(assigned by ' + x.byName + ')</em>' + (window.authStore && window.authStore.isReportingHead() ? ' <a href="#" onclick="window.tnGeoDirectory.removeAssign(\'' + x.udise + '\');return false;" style="font-weight:700">remove</a>' : '') + '</div>'; }).join('');
+        const spokeRows = a.spokes.map(u => { const sc = window.schoolDb && window.schoolDb.get(u); return '<div class="gd-note" style="width:100%">' + (sc ? sc.schoolName + ' &middot; ' + (sc.block || '') : 'School') + ' &middot; ' + u + '</div>'; }).join('');
+        return '<div class="gd-row">' +
+          '<div class="gd-dist"><i class="fas fa-user-tie" style="font-size:1.3rem;color:#1e40af"></i></div>' +
+          '<div class="gd-main"><div class="gd-name">' + a.name + '</div>' +
+          '<div class="gd-sub">' + (a.hubName || 'Hub school') + ' &middot; ' + (a.block || '') + ' &middot; ' + (a.spokes.length ? 'also covers ' + a.spokes.length + ' school' + (a.spokes.length > 1 ? 's' : '') : 'this school only') + '</div>' +
+          (a.phone ? '<div class="gd-sub" style="font-family:monospace;font-weight:700">' + a.phone + '</div>' : '<div class="gd-sub" style="color:#b45309;font-weight:700">No phone number on file</div>') +
+          (a.fixed ? '<div class="gd-sub" style="color:#6d28d9">Updated by ' + a.fixed.byName + ' on ' + new Date(a.fixed.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + (a.fixed.note ? ' - ' + a.fixed.note : '') + '</div>' : '') + '</div>' +
+          (a.phone ? this.aiButtons(a.phone) : '') +
+          '<button type="button" class="gd-btn gd-icon" title="Plan this AI\'s visits" onclick="window.tnGeoDirectory.openTrip(\'' + this.aiKey(a) + '\')"><i class="fas fa-route"></i></button>' +
+          (window.authStore && window.authStore.isReportingHead()
+            ? '<button type="button" class="gd-btn gd-icon" title="Correct this number" onclick="window.tnGeoDirectory.openAiForm(\'' + this.aiKey(a) + '\', \'fix\')"><i class="fas fa-pen"></i></button>'
+            : '<button type="button" class="gd-btn gd-icon" title="Report a wrong or missing number" onclick="window.tnGeoDirectory.openAiForm(\'' + this.aiKey(a) + '\', \'report\')"><i class="fas fa-flag"></i></button>') +
+          ((a.spokes.length || (a.assigned || []).length) ? '<button type="button" class="gd-btn gd-icon" title="Schools covered" onclick="window.tnGeoDirectory.toggleRowExtra(\'ai' + idx + '\')"><i class="fas fa-ellipsis-vertical"></i></button>' : '') +
+          this.aiFormHtml(a) +
+          '<div class="gd-extra" id="gdExtraai' + idx + '"><div class="gd-note"><strong>Schools covered</strong></div>' + spokeRows + assignedRows + '</div></div>';
+      }).join('');
+      const more = list.length - LIMIT;
+      return rows + (more > 0 ? '<div class="gd-more-row"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.showMoreCards()">Show 120 more (' + more + ' left)</button></div>' : '');
     }
 
     updateSchoolListUI() {
       const grid = document.getElementById('geoSchoolGrid');
       const badge = document.getElementById('geoTotalCountBadge');
+      if (this.view === 'trip') {
+        if (grid) grid.innerHTML = this.tripHtml();
+        if (badge) badge.innerHTML = this.tripSummaryHtml();
+        return;
+      }
+      if (this.view === 'ai') {
+        const list = this.getFilteredAis();
+        if (grid) grid.innerHTML = this.renderAiRowsHtml();
+        if (badge) badge.innerHTML = list ? '<strong>' + list.length + '</strong> AIs &middot; <strong>' + list.filter(a => a.phone).length + '</strong> with a phone number' : 'AI contacts';
+        return;
+      }
       const filtered = this.getFilteredSchools();
+      if (grid) grid.innerHTML = this.renderSchoolCardsHtml(filtered);
+      if (badge) badge.innerHTML = this.summaryHtml(filtered);
+    }
 
-      if (grid) {
-        grid.innerHTML = this.renderSchoolCardsHtml(filtered);
-      }
-      if (badge) {
-        badge.innerHTML = `Showing <strong>${filtered.length}</strong> / ${this.schools.length} Tamil Nadu Schools`;
-      }
+    summaryHtml(list) {
+      const needsDistrict = this.selectedDistrict === 'ALL' && !(this.searchQuery || '').trim();
+      if (needsDistrict) return 'Pick a district to begin';
+      const pts = list.filter(x => x.lat !== null && x.lat !== undefined);
+      if (!pts.length) return '<strong>' + list.length + '</strong> schools';
+      if (!this.getOrigin().set) return '<strong>' + list.length + '</strong> schools &middot; set your base location to see distances';
+      const d = pts.map(x => this.roadKmFor(x).km);
+      const avg = Math.round(d.reduce((a, b) => a + b, 0) / d.length);
+      return '<strong>' + list.length + '</strong> schools &middot; nearest <strong>' + Math.min(...d) + ' km</strong> &middot; farthest <strong>' + Math.max(...d) + ' km</strong> &middot; average ' + avg + ' km';
     }
 
     renderModal() {
-      let modal = document.getElementById('tnSchoolGeoModalOverlay');
+      setTimeout(() => this.autoExact(), 0);   // exact road km for the district once a base is known (guarded: runs once)
+      let modal =document.getElementById('tnSchoolGeoModalOverlay');
       if (!modal) {
         modal = document.createElement('div');
         modal.id = 'tnSchoolGeoModalOverlay';
         modal.className = 'modal-overlay geo-directory-overlay';
-        modal.style.cssText = 'position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 105000; display: flex; align-items: center; justify-content: center; padding: 1rem; backdrop-filter: blur(4px);';
+        modal.style.cssText = 'position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 105000; display: flex; align-items: center; justify-content: center;';
         document.body.appendChild(modal);
       }
+      this.applyDefaultDistrict();
+      this.loadAiForSelection();
 
-      const availableBlocks = this.getAvailableBlocks();
-      const filteredSchools = this.getFilteredSchools();
-      const cardsHtml = this.renderSchoolCardsHtml(filteredSchools);
+      const blocks = this.getAvailableBlocks();
+      const filtered = this.getFilteredSchools();
+      const origin = this.getOrigin();
+      const isHeadUser = !!(window.authStore && window.authStore.isReportingHead());
+      const usingGps = this.origin && this.origin.label === 'your current GPS location';
+      const seg = (val, cur, label, fn) => `<button type="button" class="gd-seg ${val === cur ? 'on' : ''}" onclick="window.tnGeoDirectory.${fn}('${val}')">${label}</button>`;
 
-      let bodyContentHtml = '';
-
-      if (this.activeTab === 'browse') {
-        bodyContentHtml = `
-          <!-- Toolbar & Filters -->
-          <div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0); display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
-            
-            <!-- Search Bar -->
-            <div style="flex: 1 1 260px; min-width: 220px; position: relative;">
-              <i class="fas fa-search" style="position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--text-muted, #64748b); font-size: 0.85rem; pointer-events: none;"></i>
-              <input type="text" 
-                     id="geoSearchInput" 
-                     value="${this.searchQuery || ''}" 
-                     oninput="window.tnGeoDirectory.handleSearch(this.value)" 
-                     placeholder="Search any school name, 11-digit UDISE, district, block, AI name, phone..." 
-                     style="padding-left: 2.35rem; padding-right: 2rem; border-radius: 8px; font-size: 0.85rem; height: 38px; width: 100%; border: 1.5px solid var(--border-color, #cbd5e1); background: #ffffff; box-sizing: border-box; outline: none; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-              ${this.searchQuery ? `<button type="button" onclick="window.tnGeoDirectory.handleSearch(''); document.getElementById('geoSearchInput').value='';" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;" title="Clear search"><i class="fas fa-times-circle"></i></button>` : ''}
-            </div>
-
-            <!-- District Filter (All 38) -->
-            <select id="geoDistrictFilter" 
-                    onchange="window.tnGeoDirectory.handleDistrictChange(this.value)" 
-                    style="flex: 0 1 180px; min-width: 155px; border-radius: 8px; font-size: 0.82rem; height: 38px; font-weight: 700; border: 1.5px solid var(--border-color, #cbd5e1); background: #ffffff; cursor: pointer; padding: 0 0.5rem;">
-              <option value="ALL" ${this.selectedDistrict === 'ALL' ? 'selected' : ''}>All 38 Districts</option>
+      const aiOff = window.appSettings && !window.appSettings.contactsOn('ai');
+      if (aiOff && (this.view === 'ai' || this.view === 'trip')) { this.view = 'schools'; this.trip = null; }
+      const aiView = this.view === 'ai';
+      const tripView = this.view === 'trip';
+      const expanded = this.showOptions || !!this.gpsStatus || !!this.showLocInput || !!this.pendingGps;
+      const sortLabel = { near: 'Nearest first', far: 'Farthest first', name: 'A-Z' }[this.sortBy] || 'Nearest first';
+      const typeLabel = { ALL: 'All types', HTL: 'Hi-Tech Lab', SB: 'Smart Board' }[this.selectedCategory] || 'All types';
+      const aiList = aiView ? this.getFilteredAis() : null;
+      modal.innerHTML = `
+      <style>
+        .gd-card{background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);width:900px;max-width:100vw;height:88vh;max-height:100dvh;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 25px 50px -12px rgba(0,0,0,.45)}
+        @media (max-width:700px){.gd-card{width:100vw;height:100dvh;border-radius:0}}
+        .gd-head{display:flex;align-items:center;gap:.6rem;padding:.8rem 1rem;background:linear-gradient(135deg,#185adb,#1e40af);color:#fff}
+        .gd-head{gap:.5rem}
+        .gd-head h2{margin:0;font-size:1rem;font-weight:800;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .gd-head .gd-seg{padding:.35rem .55rem}
+        .gd-stack.gd-collapsed{display:none}
+        .gd-exact-row{display:flex}
+        @media (max-width:700px){.gd-head{padding:.6rem .75rem}.gd-head .fa-ruler-combined{display:none}.gd-head .gd-seg{font-size:.72rem;padding:.3rem .45rem}.gd-head h2{font-size:.95rem}}
+        .gd-x{background:rgba(255,255,255,.2);border:0;color:#fff;width:34px;height:34px;border-radius:8px;font-size:1.1rem;cursor:pointer}
+        .gd-controls{padding:.7rem 1rem;display:flex;flex-direction:column;gap:.55rem;border-bottom:1px solid var(--border-color,#e2e8f0);background:var(--bg-main,#f8fafc)}
+        .gd-line{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+        .gd-controls select,.gd-controls input{height:42px;border-radius:9px;border:1.5px solid var(--border-color,#cbd5e1);background:#fff;color:#0f172a;font-size:.9rem;padding:0 .7rem;min-width:0}
+        #geoDistrictFilter{flex:2 1 200px;font-weight:800;border-color:#2563eb}
+        #geoBlockFilter{flex:1 1 140px}
+        #geoSearchInput{flex:1 1 100%}
+        .gd-lbl{font-size:.74rem;font-weight:700;color:var(--text-muted,#64748b);text-transform:uppercase;letter-spacing:.03em}
+        .gd-segs{display:inline-flex;border:1.5px solid var(--border-color,#cbd5e1);border-radius:9px;overflow:hidden}
+        .gd-seg{border:0;background:#fff;color:#334155;padding:.4rem .7rem;font-size:.8rem;font-weight:700;cursor:pointer}
+        .gd-seg.on{background:#2563eb;color:#fff}
+        .gd-sum{padding:.5rem 1rem;font-size:.82rem;color:#1e40af;background:#eff6ff;border-bottom:1px solid #dbeafe}
+        .gd-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+        .gd-list{flex:none;padding:.5rem .75rem}
+        .gd-row{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.65rem .5rem;border-bottom:1px solid var(--border-color,#e2e8f0)}
+        .gd-dist{width:62px;text-align:center;flex:none;line-height:1.05}
+        .gd-dist b{display:block;font-size:1.45rem;font-weight:800;color:#1e40af}
+        .gd-dist span{font-size:.7rem;color:var(--text-muted,#64748b);font-weight:700}
+        .gd-main{flex:1 1 150px;min-width:0}
+        .gd-name{font-weight:800;font-size:.9rem;overflow-wrap:anywhere}
+        .gd-sub{font-size:.74rem;color:var(--text-muted,#64748b);margin-top:2px}
+        .gd-btn{display:inline-flex;align-items:center;gap:.35rem;border:1.5px solid var(--border-color,#cbd5e1);background:#fff;color:#1e293b;border-radius:8px;padding:.45rem .7rem;font-size:.78rem;font-weight:700;cursor:pointer;text-decoration:none}
+        .gd-primary{background:#2563eb;border-color:#2563eb;color:#fff}
+        .gd-icon{padding:.45rem .6rem}
+        .gd-extra{display:none;width:100%;flex-wrap:wrap;gap:.4rem;padding:.4rem 0 .2rem 70px}
+        .gd-extra.open{display:flex}
+        .gd-note{width:100%;font-size:.74rem;color:var(--text-muted,#64748b)}
+        .gd-empty{text-align:center;padding:2.5rem 1rem;color:var(--text-muted,#64748b)}
+        .gd-empty i{font-size:2.2rem;color:#94a3b8;display:block;margin-bottom:.6rem}
+        .gd-empty-t{font-weight:800;color:var(--text-primary,#0f172a);font-size:1rem;margin-bottom:.3rem}
+        .gd-more-row{text-align:center;padding:.8rem}
+        .gd-stack{display:flex;flex-direction:column;gap:.55rem}
+        .gd-card.ai .gd-only-schools{display:none}
+        .gd-card.trip .gd-controls,.gd-card.trip .gd-only-schools{display:none}
+      </style>
+      <div class="gd-card ${aiView ? 'ai' : ''} ${tripView ? 'trip' : ''}">
+        <div class="gd-head">
+          <i class="fas fa-ruler-combined" style="font-size:1.3rem"></i>
+          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : 'Distance Finder'}</h2>
+          ${tripView ? '<button type="button" class="gd-seg on" onclick="window.tnGeoDirectory.closeTrip()"><i class="fas fa-arrow-left"></i> Back</button>' : ''}
+          <span class="gd-segs" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.4);${tripView ? 'display:none' : ''}">
+            <button type="button" class="gd-seg ${aiView ? '' : 'on'}" onclick="window.tnGeoDirectory.setView('schools')">Distances</button>
+            <button type="button" class="gd-seg ${aiView ? 'on' : ''}" style="${aiOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('ai')">AI contacts</button>
+          </span>
+          <button type="button" class="gd-x" onclick="window.tnGeoDirectory.closeModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="gd-body">
+        <div class="gd-controls">
+          <div class="gd-line">
+            <select id="geoDistrictFilter" onchange="window.tnGeoDirectory.handleDistrictChange(this.value)">
+              <option value="ALL" ${this.selectedDistrict === 'ALL' ? 'selected' : ''}>1. Choose a district...</option>
               ${this.districts.map(d => `<option value="${d}" ${this.selectedDistrict === d ? 'selected' : ''}>${d}</option>`).join('')}
             </select>
-
-            <!-- Block Filter (Cascading) -->
-            <select id="geoBlockFilter" 
-                    onchange="window.tnGeoDirectory.handleBlockChange(this.value)" 
-                    style="flex: 0 1 160px; min-width: 135px; border-radius: 8px; font-size: 0.82rem; height: 38px; font-weight: 700; border: 1.5px solid var(--border-color, #cbd5e1); background: #ffffff; cursor: pointer; padding: 0 0.5rem;">
-              <option value="ALL" ${this.selectedBlock === 'ALL' ? 'selected' : ''}>All Blocks${availableBlocks.length > 0 ? ' (' + availableBlocks.length + ')' : ''}</option>
-              ${availableBlocks.map(b => `<option value="${b}" ${this.selectedBlock.toLowerCase() === b.toLowerCase() ? 'selected' : ''}>${b}</option>`).join('')}
+            <select id="geoBlockFilter" onchange="window.tnGeoDirectory.handleBlockChange(this.value)">
+              <option value="ALL">All blocks${blocks.length ? ' (' + blocks.length + ')' : ''}</option>
+              ${blocks.map(b => `<option value="${b}" ${this.selectedBlock.toLowerCase() === b.toLowerCase() ? 'selected' : ''}>${b}</option>`).join('')}
             </select>
-
-            <!-- Category Filter -->
-            <select id="geoCategoryFilter" 
-                    onchange="window.tnGeoDirectory.handleCategoryChange(this.value)" 
-                    style="flex: 0 1 125px; min-width: 110px; border-radius: 8px; font-size: 0.82rem; height: 38px; font-weight: 700; border: 1.5px solid var(--border-color, #cbd5e1); background: #ffffff; cursor: pointer; padding: 0 0.5rem;">
-              <option value="ALL" ${this.selectedCategory === 'ALL' ? 'selected' : ''}>All Types</option>
-              <option value="PUMS" ${this.selectedCategory === 'PUMS' ? 'selected' : ''}>PUMS</option>
-              <option value="PUPS" ${this.selectedCategory === 'PUPS' ? 'selected' : ''}>PUPS</option>
-              <option value="GHS" ${this.selectedCategory === 'GHS' ? 'selected' : ''}>GHS</option>
-              <option value="GHSS" ${this.selectedCategory === 'GHSS' ? 'selected' : ''}>GHSS</option>
-              <option value="HSS" ${this.selectedCategory === 'HSS' ? 'selected' : ''}>HSS</option>
-            </select>
-
-            <!-- Export Button -->
-            <button type="button" onclick="window.tnGeoDirectory.exportToExcel()" class="btn btn-sm btn-outline" style="font-weight: 700; border-radius: 8px; cursor: pointer; font-size: 0.78rem; height: 38px; display: inline-flex; align-items: center; gap: 0.35rem; color: #107c41; border-color: rgba(16,124,65,0.4); padding: 0 0.85rem;" title="Export filtered school list with Google Maps links">
-              <i class="fas fa-file-excel"></i> Export (.xlsx)
-            </button>
-
+            <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone or school (optional)' : 'Search school name or UDISE (optional)'}">
           </div>
-
-          <!-- Counter Bar -->
-          <div style="padding: 0.45rem 1.25rem; background: #ffffff; border-bottom: 1px solid var(--border-color, #e2e8f0); display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-muted, #64748b);">
-            <div id="geoTotalCountBadge">
-              Showing <strong>${filteredSchools.length}</strong> / ${this.schools.length} Tamil Nadu Schools
-            </div>
-            <div style="font-size: 0.72rem; color: #2563eb; font-weight: 600;">
-              <i class="fas fa-satellite"></i> 1-Tap Google Maps GPS Directions Ready
-            </div>
+          ${aiView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All AIs</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No phone number</button></span><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.aiDirectory.exportGapsCsv(window.tnGeoDirectory.selectedDistrict)" title="Download what is missing in this district"><i class="fas fa-download"></i> Gaps list</button></div>` : ''}
+          ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
+          <div class="gd-stack gd-only-schools ${expanded ? '' : 'gd-collapsed'}">
+          <div class="gd-line">
+            <span class="gd-lbl">Schools</span>
+            <span class="gd-segs"><button type="button" class="gd-seg ${this.noAiOnly ? '' : 'on'}" onclick="window.tnGeoDirectory.setNoAiOnly(false)">All</button><button type="button" class="gd-seg ${this.noAiOnly ? 'on' : ''}" onclick="window.tnGeoDirectory.setNoAiOnly(true)">Without an AI</button></span>
           </div>
-
-          <!-- Schools Grid -->
-          <div id="geoSchoolGrid" style="padding: 1.15rem; overflow-y: auto; max-height: calc(85vh - 210px); display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem;">
-            ${cardsHtml}
+          <div class="gd-line">
+            <span class="gd-lbl">Distance from</span>
+            <span class="gd-segs">
+              <button type="button" class="gd-seg ${!this.origin ? 'on' : ''}" onclick="window.tnGeoDirectory.handleOriginChange('home')">${isHeadUser ? 'Engineer base' : 'My base'}</button>
+              <button type="button" class="gd-seg ${usingGps ? 'on' : ''}" onclick="window.tnGeoDirectory.handleOriginChange('gps')">My GPS</button>
+              ${this.origin && !usingGps ? '<button type="button" class="gd-seg on" title="Click My base to go back">' + (this.origin.label === 'your typed location' ? 'Typed location' : this.origin.label === 'the spot picked on the map' ? 'Map spot' : 'Chosen school') + '</button>' : ''}
+              <button type="button" class="gd-seg" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick on map</button>
+              <button type="button" class="gd-seg ${this.showLocInput ? 'on' : ''}" onclick="window.tnGeoDirectory.handleOriginChange('type')">Type location</button>
+            </span>
+            <span class="gd-lbl" style="margin-left:.4rem">Order</span>
+            <span class="gd-segs">
+              ${seg('near', this.sortBy, 'Nearest', 'handleSortChange')}${seg('far', this.sortBy, 'Farthest', 'handleSortChange')}${seg('name', this.sortBy, 'A-Z', 'handleSortChange')}
+            </span>
+            <span class="gd-segs">
+              ${seg('ALL', this.selectedCategory, 'All', 'handleCategoryChange')}${seg('HTL', this.selectedCategory, 'Hi-Tech Lab', 'handleCategoryChange')}${seg('SB', this.selectedCategory, 'Smart Board', 'handleCategoryChange')}
+            </span>
+            <button type="button" class="gd-btn" style="margin-left:auto" onclick="window.tnGeoDirectory.exportToExcel()" title="Download this list as Excel"><i class="fas fa-file-excel"></i></button>
           </div>
-        `;
-      } else if (this.activeTab === 'extractor') {
-        bodyContentHtml = `
-          <div style="padding: 1.5rem; overflow-y: auto; max-height: calc(85vh - 160px); display: flex; flex-direction: column; gap: 1.25rem;">
-            
-            <!-- StackSchools Extractor Banner -->
-            <div style="background: linear-gradient(135deg, rgba(37,99,235,0.06), rgba(59,130,246,0.12)); border: 1.5px solid rgba(37,99,235,0.25); border-radius: 12px; padding: 1.25rem;">
-              <div style="display: flex; align-items: flex-start; gap: 0.85rem;">
-                <div style="font-size: 1.75rem; color: #2563eb;"><i class="fas fa-bolt-lightning"></i></div>
-                <div style="flex: 1;">
-                  <div style="font-weight: 800; font-size: 1rem; color: #1e40af;">Direct StackSchools.com URL Extractor</div>
-                  <div style="font-size: 0.78rem; color: var(--text-secondary, #475569); margin-top: 0.25rem;">
-                    Paste any school link from <code>stackschools.com/schools/...</code> or enter an 11-digit UDISE code to automatically extract school name, category, district, block, and GPS coordinates!
-                  </div>
-                  <div style="display: flex; gap: 0.5rem; margin-top: 0.85rem;">
-                    <input type="text" id="stackUrlInput" placeholder="e.g. https://stackschools.com/schools/33190400501/pums-vilunthamavadi-west" style="flex: 1; padding: 0.55rem 0.85rem; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); font-size: 0.85rem; font-family: monospace;">
-                    <button type="button" onclick="window.tnGeoDirectory.extractFromStackSchoolsUrl(document.getElementById('stackUrlInput').value)" class="btn btn-sm btn-primary" style="font-weight: 700; padding: 0 1.25rem; border-radius: 8px; cursor: pointer;">
-                      <i class="fas fa-download"></i> Extract School
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Drag and drop File Box -->
-            <div id="geoDropzone" 
-                 onclick="document.getElementById('geoFileInput').click()" 
-                 ondragover="event.preventDefault(); this.style.borderColor='#2563eb'; this.style.background='rgba(37,99,235,0.08)';"
-                 ondragleave="this.style.borderColor='#94a3b8'; this.style.background='var(--bg-main)';"
-                 ondrop="event.preventDefault(); this.style.borderColor='#94a3b8'; this.style.background='var(--bg-main)'; if(event.dataTransfer.files.length) window.tnGeoDirectory.handleFileUpload(event.dataTransfer.files[0]);"
-                 style="border: 2px dashed #94a3b8; border-radius: 12px; padding: 1.5rem; text-align: center; background: var(--bg-main, #f8fafc); cursor: pointer; transition: all 0.2s ease;">
-              <i class="fas fa-file-excel" style="font-size: 2.2rem; color: #107c41; margin-bottom: 0.5rem; display: block;"></i>
-              <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-primary, #0f172a);">Upload StackSchools / EMIS Spreadsheet (.xlsx, .xls, .csv)</div>
-              <div style="font-size: 0.75rem; color: var(--text-muted, #64748b); margin-top: 2px;">Drag & Drop files here or click to browse</div>
-              <input type="file" id="geoFileInput" accept=".xlsx,.xls,.csv,.txt" style="display: none;" onchange="if(this.files.length) window.tnGeoDirectory.handleFileUpload(this.files[0]);">
-            </div>
-
-            <!-- Paste Table / CSV -->
-            <div>
-              <label style="font-size: 0.75rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.35rem; display: block;">
-                Or Paste StackSchools Table Cells / CSV / Tab-Delimited Data:
-              </label>
-              <textarea id="bulkGeoTextData" rows="6" placeholder="UDISE,School Name,Category,District,Block,AI Name,AI Phone,Latitude,Longitude
-33190600201,PUMS EXAMPLE SCHOOL,PUMS,NAGAPATTINAM,Vedaranyam,K. Teacher,9876543210,10.3750,79.8500
-33120100501,GHSS COIMBATORE,GHSS,COIMBATORE,Coimbatore South,C. Karthik,9842110001,10.9980,76.9610" style="width: 100%; padding: 0.75rem; border: 1.5px solid var(--border-color, #cbd5e1); border-radius: 8px; font-family: monospace; font-size: 0.78rem; resize: vertical; box-sizing: border-box;"></textarea>
-              <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
-                <button type="button" onclick="window.tnGeoDirectory.importFromText(document.getElementById('bulkGeoTextData').value)" class="btn btn-sm btn-primary" style="font-weight: 700; border-radius: 8px; padding: 0.45rem 1.25rem;">
-                  <i class="fas fa-file-import"></i> Batch Import to 38-District Database
-                </button>
-              </div>
-            </div>
-
+          ${!this.origin && isHeadUser && this.baseEngineers().length ? `<div class="gd-line"><span class="gd-lbl">Engineer</span><select id="geoBaseEngineerOpt" onchange="window.tnGeoDirectory.setBaseEngineer(this.value)" style="flex:1 1 220px;font-weight:700"><option value="">The engineer of the chosen district</option>${this.baseEngineers().map(u => '<option value="' + u.id + '"' + (this.headEngineerId === u.id ? ' selected' : '') + '>' + u.name + (u.district ? ' - ' + u.district : '') + '</option>').join('')}</select></div>` : ''}
+          ${this.showLocInput ? `<div class="gd-line"><input type="text" id="geoLocInput" placeholder="Paste your location, e.g. 10.8658, 79.7966" style="flex:1 1 220px" onkeydown="if(event.key==='Enter')window.tnGeoDirectory.applyTypedLocation()"><label style="font-size:.78rem;font-weight:700;display:flex;align-items:center;gap:.3rem"><input type="checkbox" id="geoLocSave" ${isHeadUser ? 'disabled' : 'checked'} style="height:auto"> ${isHeadUser ? 'One-off (the Reporting Head has no base)' : 'Save as my base'}</label><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.applyTypedLocation()">Use this</button></div>` : ''}
+          <div class="gd-lbl" style="text-transform:none;letter-spacing:0">${origin.set ? 'Measuring from: <strong style="color:#1e40af">' + origin.label + '</strong> <span style="font-family:monospace">(' + origin.lat.toFixed(4) + ', ' + origin.lng.toFixed(4) + (origin.acc ? ', accurate to about ' + Math.round(origin.acc) + ' m' : '') + ')</span> <a href="https://www.google.com/maps/search/?api=1&query=' + origin.lat + ',' + origin.lng + '" target="_blank" rel="noopener" style="font-weight:700">check on map</a>' + (origin.label === 'your base' ? ' <a href="#" onclick="window.tnGeoDirectory.pickBaseOnMap();return false;" style="font-weight:700;margin-left:.4rem">change base</a>' : '') : '<strong style="color:#b45309">' + origin.label + '</strong>'}</div>
+          ${this.gpsStatus ? `<div style="font-size:.8rem;font-weight:700;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:.45rem .6rem">${this.gpsStatus}${this.pendingGps ? ' <button type="button" class="gd-btn" style="margin-top:.35rem" onclick="window.tnGeoDirectory.useInexactGps()">Use it anyway (about ' + Math.round(this.pendingGps.acc) + ' m)</button>' : ''}</div>` : ''}
+          <div class="gd-line"><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=false;window.tnGeoDirectory.gpsStatus='';window.tnGeoDirectory.pendingGps=null;window.tnGeoDirectory.showLocInput=false;window.tnGeoDirectory.renderModal()">Done</button></div>
           </div>
-        `;
-      }
-
-      modal.innerHTML = `
-        <div style="background: var(--bg-card, #ffffff); border-radius: 16px; width: 920px; max-width: 96vw; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid var(--border-color, #e2e8f0); animation: modalSpringIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
-          
-          <!-- Royal Blue Banner Header (Exact Match with App Theme) -->
-          <div style="display: flex; align-items: center; justify-content: space-between; padding: 1.15rem 1.5rem; background: linear-gradient(135deg, #185adb 0%, #1e40af 100%); color: #ffffff; flex-wrap: wrap; gap: 0.75rem;">
-            <div style="display: flex; align-items: center; gap: 0.85rem;">
-              <div style="font-size: 1.6rem; color: #ffffff; background: rgba(255,255,255,0.15); width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
-                <i class="fas fa-map-location-dot"></i>
-              </div>
-              <div>
-                <div style="font-size: 1.2rem; font-weight: 800; color: #ffffff; letter-spacing: -0.01em; line-height: 1.2;">
-                  Tamil Nadu Schools Geo-Directory & Map Navigator
-                </div>
-                <div style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.85); margin-top: 0.2rem;">
-                  All 38 Districts • UDISE Lookup • Google Maps GPS Directions • StackSchools.com Integration
-                </div>
-              </div>
-            </div>
-
-            <!-- Tab Switcher & Close -->
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <div style="display: flex; background: rgba(0,0,0,0.2); padding: 3px; border-radius: 8px;">
-                <button type="button" onclick="window.tnGeoDirectory.switchTab('browse')" style="padding: 0.35rem 0.75rem; border-radius: 6px; border: none; font-size: 0.78rem; font-weight: 700; cursor: pointer; background: ${this.activeTab === 'browse' ? '#ffffff' : 'transparent'}; color: ${this.activeTab === 'browse' ? '#1e40af' : '#ffffff'};">
-                  <i class="fas fa-list"></i> Directory
-                </button>
-                <button type="button" onclick="window.tnGeoDirectory.switchTab('extractor')" style="padding: 0.35rem 0.75rem; border-radius: 6px; border: none; font-size: 0.78rem; font-weight: 700; cursor: pointer; background: ${this.activeTab === 'extractor' ? '#ffffff' : 'transparent'}; color: ${this.activeTab === 'extractor' ? '#1e40af' : '#ffffff'};">
-                  <i class="fas fa-cloud-arrow-up"></i> StackSchools Extractor
-                </button>
-              </div>
-              <button type="button" onclick="window.tnGeoDirectory.closeModal()" style="background: rgba(255,255,255,0.2); border: none; color: #ffffff; width: 32px; height: 32px; border-radius: 8px; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-                ✕
-              </button>
-            </div>
-          </div>
-
-          <!-- Body Content -->
-          <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-card, #ffffff);">
-            ${bodyContentHtml}
-          </div>
-
-          <!-- Footer Bar -->
-          <div style="padding: 0.75rem 1.25rem; background: var(--bg-main, #f8fafc); border-top: 1px solid var(--border-color, #e2e8f0); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.75rem; color: var(--text-muted, #64748b);">
-            <div>
-              <i class="fas fa-shield-halved" style="color: #10b981;"></i> KS Smart Solutions • Statewide AI Field Coordination Engine
-            </div>
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <button type="button" onclick="window.tnGeoDirectory.closeModal()" class="btn btn-sm btn-outline" style="border-radius: 7px; font-size: 0.75rem; padding: 0.3rem 0.85rem;">
-                Close
-              </button>
-            </div>
-          </div>
-
         </div>
-      `;
+        <div class="gd-sum" id="geoTotalCountBadge">${tripView ? this.tripSummaryHtml() : aiView ? (aiList ? '<strong>' + aiList.length + '</strong> AIs &middot; <strong>' + aiList.filter(a => a.phone).length + '</strong> with a phone number' : 'AI contacts') : this.summaryHtml(filtered)}</div>
+        <div class="gd-only-schools gd-exact-row" style="align-items:center;gap:.6rem;flex-wrap:wrap;padding:.4rem 1rem;border-bottom:1px solid var(--border-color,#e2e8f0);font-size:.76rem;color:var(--text-muted,#64748b)">
+          <button type="button" class="gd-btn" onclick="window.tnGeoDirectory.fetchExactDistances()"><i class="fas fa-road"></i> Get exact road distances</button>
+          <span>${this.noteMsg || 'Numbers marked "est." are straight line x ' + this.roadFactor() + '. Exact distances come from a road-routing service.'}</span>
+        </div>
+        <div class="gd-list" id="geoSchoolGrid">${tripView ? this.tripHtml() : aiView ? this.renderAiRowsHtml() : this.renderSchoolCardsHtml(filtered)}</div>
+        </div>
+      </div>`;
     }
   }
 
@@ -1150,6 +1825,7 @@
 
   // Global helper to open Geo-Directory
   window.openTnSchoolGeoDirectory = function(prefill) {
+    if (window.appSettings && !window.appSettings.featureOn('distanceFinder')) { alert('The distance finder has been switched off by the Reporting Head.'); return; }
     if (window.tnGeoDirectory) {
       window.tnGeoDirectory.openModal(prefill);
     }

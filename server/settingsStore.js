@@ -1,0 +1,60 @@
+/**
+ * Settings values, rules and storage (no HTTP here, so auth.js can use it without an import cycle).
+ * KV key: app_settings -> { values, updatedAt, updatedBy, history[] }
+ */
+
+export const DEFAULTS = {
+  distance: { roadFactor: 1.35, ratePerKm: 5, dailyTarget: 3 },
+  contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersOtherDistricts: false },
+  features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true },
+  accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
+};
+
+const bool = (v) => typeof v === "boolean" && (v ? "T" : "F");
+const int = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max && v;
+
+const RULES = {
+  distance: {
+    roadFactor: (v) => typeof v === "number" && v >= 1 && v <= 2.5 && Math.round(v * 100) / 100,
+    ratePerKm: (v) => typeof v === "number" && v >= 0 && v <= 100 && Math.round(v * 100) / 100,
+    dailyTarget: int(1, 50),
+  },
+  contacts: { engineersSeeAi: bool, engineersSeeHm: bool, engineersCanReport: bool, engineersOtherDistricts: bool },
+  features: { routePlanner: bool, distanceFinder: bool, aiContacts: bool, hmContacts: bool },
+  accounts: {
+    allowSignup: bool,
+    sessionMinutes: int(5, 480),       // sign out after this many idle minutes
+    tokenHours: int(1, 72),            // longest a login stays valid, however active
+    minPasswordLength: int(8, 20),
+    maxFailedLogins: int(3, 30),       // wrong passwords allowed per account per 15 minutes
+  },
+};
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+/** Current settings = defaults overlaid with what the Reporting Head saved. */
+export async function getSettings(env) {
+  const out = clone(DEFAULTS);
+  try {
+    const doc = await env.CALLS_KV.get("app_settings", { type: "json" });
+    if (doc && doc.values) for (const g of Object.keys(out)) Object.assign(out[g], doc.values[g] || {});
+    return { values: out, updatedAt: (doc && doc.updatedAt) || null, updatedBy: (doc && doc.updatedBy) || null, history: (doc && doc.history) || [] };
+  } catch (e) {
+    return { values: out, updatedAt: null, updatedBy: null, history: [] };
+  }
+}
+
+/** Validates a partial change; returns { clean, errors }. */
+export function validateChange(change) {
+  const clean = {}, errors = [];
+  for (const [group, fields] of Object.entries(change || {})) {
+    if (!RULES[group] || typeof fields !== "object" || !fields) { errors.push("Unknown group: " + group); continue; }
+    for (const [key, val] of Object.entries(fields)) {
+      const rule = RULES[group][key];
+      if (!rule) { errors.push("Unknown setting: " + group + "." + key); continue; }
+      if (rule(val) === false) { errors.push("Invalid value for " + group + "." + key); continue; }
+      (clean[group] = clean[group] || {})[key] = typeof val === "string" ? val.replace(/[<>]/g, "").trim() : val;
+    }
+  }
+  return { clean, errors };
+}

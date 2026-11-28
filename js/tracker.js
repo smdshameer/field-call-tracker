@@ -530,38 +530,24 @@ class FieldCallTracker {
 
       if (tabHeadBtn) {
         tabHeadBtn.addEventListener('click', () => {
-          try {
-            window.authStore.login('reportinghead@kssmart.co', 'admin123');
-            this.updateUserProfileUI();
-            closeAuthFn();
-            alert('👔 Logged in as Reporting Head (Master Multi-District Admin)');
-          } catch (err) {
-            alert(err.message);
-          }
+          alert('Please sign in with your Reporting Head email and password.');
         });
       }
     }
 
     if (demoEngineerBtn) {
       demoEngineerBtn.addEventListener('click', () => {
-        try {
-          window.authStore.login('mohamadshameer@kssmart.co', 'ks123');
-          this.updateUserProfileUI();
-          closeAuthFn();
-          alert('👷 Logged in as Field Engineer: Mohamad Shameer');
-        } catch (err) {
-          alert(err.message);
-        }
+        alert('Demo login is disabled. Please sign in with your own email and password.');
       });
     }
 
     if (loginForm) {
-      loginForm.addEventListener('submit', (e) => {
+      loginForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = document.getElementById('loginEmail').value;
         const pass = document.getElementById('loginPassword').value;
         try {
-          const user = window.authStore.login(email, pass);
+          const user = await window.authStore.login(email, pass);
           this.updateUserProfileUI();
           if (typeof window.updateUserHeaderUI === 'function') window.updateUserHeaderUI();
           if (user.homeBaseLocation) {
@@ -578,7 +564,7 @@ class FieldCallTracker {
     }
 
     if (signupForm) {
-      signupForm.addEventListener('submit', (e) => {
+      signupForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = document.getElementById('signupName').value;
         const email = document.getElementById('signupEmail').value;
@@ -589,7 +575,7 @@ class FieldCallTracker {
         const pass = document.getElementById('signupPassword').value;
 
         try {
-          const user = window.authStore.signup(name, email, contact, empId, district, pass, 'FIELD_ENGINEER', homeBase);
+          const user = await window.authStore.signup(name, email, contact, empId, district, pass, 'FIELD_ENGINEER', homeBase);
           this.updateUserProfileUI();
           if (typeof window.updateUserHeaderUI === 'function') window.updateUserHeaderUI();
           if (homeBase) {
@@ -741,6 +727,15 @@ class FieldCallTracker {
       };
 
       setT('editDrawerTitle', `Call #${call.id} - ${call.schoolName}`);
+      const aiBox = document.getElementById('editAiBlock');
+      if (aiBox) {
+        const fill = () => { aiBox.innerHTML = (window.aiDirectory ? window.aiDirectory.chip(call, true) : '') + (window.hmDirectory ? window.hmDirectory.chip(call, true) : ''); };
+        fill();
+        if (!aiBox.innerHTML) {
+          Promise.all([window.aiDirectory ? window.aiDirectory.loadForCalls([call]) : false, window.hmDirectory ? window.hmDirectory.loadForCalls([call]) : false])
+            .then((r) => { if (r.some(Boolean)) fill(); });
+        }
+      }
       setV('editStatus', call.status || 'Not Started');
       const distNum = (call.distanceKm !== null && call.distanceKm !== undefined && call.distanceKm !== '' && !isNaN(parseFloat(call.distanceKm))) ? parseFloat(call.distanceKm) : null;
       setV('editDistanceKm', distNum !== null ? distNum : '');
@@ -749,6 +744,7 @@ class FieldCallTracker {
       const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
       const conveyance = (distNum !== null && distNum >= 0) ? `₹${Math.round(distNum * rate)}` : '';
       setV('editConveyanceCost', conveyance);
+      if (window.ticketDistance) window.ticketDistance.fill(call, distNum);   // prefill from the engineer's base and the school's GPS
 
       const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
       setV('editDateClosed', defaultDateClosed);
@@ -1297,8 +1293,9 @@ class FieldCallTracker {
               ${todayBadgeHTML}
             </div>
             <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
-              UDISE: <a href="${window.getStackSchoolsDirectUrl ? window.getStackSchoolsDirectUrl(c.udise, c.schoolName) : 'https://stackschools.com/'}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open direct school profile on StackSchools.com">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a>
+              UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a>
             </div>
+            ${window.aiDirectory ? window.aiDirectory.chip(c) : ''}
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.2rem;">
               ${hmBadgeHTML}
               ${sitePhotoBadgeHTML}
@@ -1326,6 +1323,13 @@ class FieldCallTracker {
     }).join('');
 
     this.tableBody.innerHTML = rowsHTML;
+
+    // AI contacts load after login; draw the rows again once when they arrive
+    if (window.aiDirectory && !this._aiLoading) {
+      this._aiLoading = true;
+      Promise.all([window.aiDirectory.loadForCalls(filteredCalls), window.hmDirectory ? window.hmDirectory.loadForCalls(filteredCalls) : false])
+        .then((r) => { this._aiLoading = false; if (r.some(Boolean)) this.render(); }).catch(() => { this._aiLoading = false; });
+    }
 
     // Attach Event Listeners to Edit Buttons
     const editBtns = this.tableBody.querySelectorAll('.edit-btn');

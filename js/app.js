@@ -111,6 +111,7 @@ class AppStore {
 
   async fetchCloudCalls(force = false) {
     if (this._isSyncing) return;
+    if (!window.authStore || !window.authStore.getToken()) return; // not signed in: no cloud access
     this._isSyncing = true;
 
     const controller = new AbortController();
@@ -118,7 +119,7 @@ class AppStore {
 
     try {
       const url = force ? `/api/calls?t=${Date.now()}` : `/api/calls?v=${this.version}&t=${Date.now()}`;
-      const res = await fetch(url, {
+      const res = await window.authStore.authFetch(url, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store' },
         signal: controller.signal
@@ -164,12 +165,13 @@ class AppStore {
   }
 
   async _pushToCloudNow() {
+    if (!window.authStore || !window.authStore.getToken()) return;
     try {
       const payload = {
         calls: this.calls,
         timestamp: Date.now()
       };
-      const res = await fetch('/api/calls', {
+      const res = await window.authStore.authFetch('/api/calls', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)

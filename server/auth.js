@@ -1,0 +1,422 @@
+/**
+ * Server-side auth for the Field Call Tracker Worker.
+ *
+ * Secrets / bindings (wrangler secret put ...):
+ *   AUTH_SECRET     HMAC key for session tokens and OTP hashes (required)
+ *   SEED_SECRET     one-time bootstrap secret for /api/admin/seed
+ *   RESEND_API_KEY  email delivery for OTP
+ *   AUTH_ENFORCE    "1" turns on protection of /api/calls, /api/users, /api/send-otp.
+ *                   Unset = legacy open behaviour (so the old client keeps working
+ *                   until the client is switched over).
+ *   (self-signup, timeouts, password length and lockout are Settings controlled by the Reporting Head)
+ *   ALLOWED_ORIGIN  optional extra allowed CORS origin (same-origin is always allowed)
+ *
+ * KV (CALLS_KV): auth_users_v1, central_db_v2, otp:<userId>, rl:<bucket>
+ */
+
+import { getSettings } from "./settingsStore.js";
+
+const USERS_KEY = "auth_users_v1";
+const CALLS_KEY = "central_db_v2";
+const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
+const PBKDF2_ITERATIONS = 100000; // Workers' maximum
+const enc = new TextEncoder();
+
+// ---------- generic helpers ----------
+function corsHeaders(request, env, enforce) {
+  if (!enforce) return { "Access-Control-Allow-Origin": "*" };
+  const origin = request.headers.get("Origin");
+  const self = new URL(request.url).origin;
+  const h = { "Vary": "Origin" };
+  if (origin && (origin === self || (env.ALLOWED_ORIGIN && origin === env.ALLOWED_ORIGIN))) {
+    h["Access-Control-Allow-Origin"] = origin;
+  }
+  return h;
+}
+
+export function json(request, env, data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...corsHeaders(request, env, env.AUTH_ENFORCE === "1")
+    }
+  });
+}
+
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64url = (buf) => b64(buf).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s) => unb64(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+
+async function hmacKey(env, usage) {
+  if (!env.AUTH_SECRET) throw new Error("AUTH_SECRET is not configured");
+  return crypto.subtle.importKey("raw", enc.encode(env.AUTH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, usage);
+}
+
+// ---------- passwords ----------
+export async function hashPassword(password, saltBytes) {
+  const salt = saltBytes || crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS }, key, 256);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${b64(salt)}$${b64(bits)}`;
+}
+
+export async function verifyPassword(password, stored) {
+  if (typeof stored !== "string") return false;
+  const [scheme, iters, salt, hash] = stored.split("$");
+  if (scheme !== "pbkdf2" || parseInt(iters, 10) !== PBKDF2_ITERATIONS) return false;
+  const again = await hashPassword(password, unb64(salt));
+  return timingSafeEqual(again.split("$")[3], hash);
+}
+
+export function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+// ---------- tokens ----------
+export async function signToken(env, user, hours) {
+  const ttl = hours ? hours * 60 * 60 * 1000 : TOKEN_TTL_MS;
+  const payload = { uid: user.id, role: user.role, district: user.district || "", exp: Date.now() + ttl };
+  const body = b64url(enc.encode(JSON.stringify(payload)));
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env, ["sign"]), enc.encode(body));
+  return `${body}.${b64url(sig)}`;
+}
+
+export async function verifyToken(env, token) {
+  try {
+    const [body, sig] = (token || "").split(".");
+    if (!body || !sig) return null;
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey(env, ["verify"]), unb64url(sig), enc.encode(body));
+    if (!ok) return null;
+    const payload = JSON.parse(new TextDecoder().decode(unb64url(body)));
+    return payload.exp > Date.now() ? payload : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Accounts the Reporting Head has switched off are refused at once (the list is re-read at most every 15 seconds).
+let disabledCache = { at: 0, ids: new Set() };
+export function forgetDisabledCache() { disabledCache = { at: 0, ids: new Set() }; }
+async function disabledIds(env) {
+  if (Date.now() - disabledCache.at < 15000) return disabledCache.ids;
+  const users = (await env.CALLS_KV.get(USERS_KEY, { type: "json" })) || [];
+  disabledCache = { at: Date.now(), ids: new Set(users.filter((u) => u.disabled).map((u) => u.id)) };
+  return disabledCache.ids;
+}
+
+export async function authenticate(request, env) {
+  const h = request.headers.get("Authorization") || "";
+  const m = h.match(/^Bearer (.+)$/);
+  const payload = m ? await verifyToken(env, m[1]) : null;
+  if (payload && (await disabledIds(env)).has(payload.uid)) return null;
+  return payload;
+}
+
+// ---------- storage ----------
+async function loadUsers(env) {
+  return (await env.CALLS_KV.get(USERS_KEY, { type: "json" })) || [];
+}
+const saveUsers = (env, users) => { forgetDisabledCache(); return env.CALLS_KV.put(USERS_KEY, JSON.stringify(users)); };
+
+/** "lat,lng" inside Tamil Nadu, normalised to 6 decimals; "" clears it; null = invalid. */
+export function cleanGps(v) {
+  const t = String(v == null ? "" : v).trim();
+  if (t === "") return "";
+  const m = t.match(/^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{2,3}(?:\.\d+)?)$/);
+  if (!m) return null;
+  const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+  if (!(lat > 7.9 && lat < 13.7 && lng > 76.1 && lng < 80.5)) return null;
+  return (Math.round(lat * 1e6) / 1e6) + "," + (Math.round(lng * 1e6) / 1e6);
+}
+
+const digits = (s) => String(s || "").replace(/\D/g, "");
+function findUser(users, identifier) {
+  const id = String(identifier || "").trim().toLowerCase();
+  if (!id) return null;
+  return users.find((u) =>
+    (u.email && u.email.toLowerCase() === id) ||
+    (u.empId && String(u.empId).toLowerCase() === id) ||
+    (digits(id).length >= 10 && (digits(u.contactNo) === digits(id) || digits(u.alternatePhone) === digits(id)))
+  ) || null;
+}
+
+function publicUser(u) {
+  const { passHash, ...rest } = u;
+  return rest;
+}
+
+const SELF_EDITABLE = ["name", "contactNo", "alternatePhone", "designation", "companyName", "projectName",
+  "reportingHeadName", "reportingHeadPhone", "homeBaseLocation", "homeGps", "homePincode", "vehicleType",
+  "vehicleNo", "conveyanceRate", "dailyTargetGoal", "gmapsApiKey"];
+
+// ---------- rate limiting (KV, best effort) ----------
+async function rateLimited(env, bucket, max, windowSec) {
+  const key = `rl:${bucket}`;
+  const n = parseInt((await env.CALLS_KV.get(key)) || "0", 10);
+  if (n >= max) return true;
+  await env.CALLS_KV.put(key, String(n + 1), { expirationTtl: Math.max(60, windowSec) });
+  return false;
+}
+const clientIp = (request) => request.headers.get("CF-Connecting-IP") || "unknown";
+
+/** Failed-attempt counters: read-only check + explicit increment (successful logins never count). */
+async function attemptsExceeded(env, bucket, max) {
+  return parseInt((await env.CALLS_KV.get("rl:" + bucket)) || "0", 10) >= max;
+}
+async function recordFailure(env, bucket, windowSec) {
+  const key = "rl:" + bucket;
+  const n = parseInt((await env.CALLS_KV.get(key)) || "0", 10);
+  await env.CALLS_KV.put(key, String(n + 1), { expirationTtl: Math.max(60, windowSec) });
+}
+
+// ---------- OTP ----------
+async function otpHash(env, userId, otp) {
+  const sig = await crypto.subtle.sign("HMAC", await hmacKey(env, ["sign"]), enc.encode(`otp:${userId}:${otp}`));
+  return b64url(sig);
+}
+
+async function sendOtpEmail(env, user, otp) {
+  if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY is not configured");
+  const name = String(user.name || "").replace(/[<>&"]/g, "");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: "KS Smart Portal <onboarding@resend.dev>",
+      to: [user.email],
+      subject: "KS Smart Solutions - Password Reset Code",
+      html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto">
+        <h2>Password reset code</h2><p>Hello ${name},</p>
+        <p style="font-size:32px;font-weight:800;letter-spacing:8px">${otp}</p>
+        <p>Valid for 10 minutes. If you did not request this, ignore this email.</p></div>`
+    })
+  });
+  if (!res.ok) throw new Error("Email delivery failed");
+}
+
+// ---------- calls merge ----------
+function mergeCallsForEngineer(existing, submitted, district) {
+  const mine = (c) => String(c.district || "").toLowerCase() === String(district).toLowerCase();
+  return existing.filter((c) => !mine(c)).concat(submitted.filter(mine));
+}
+
+// ---------- router ----------
+/** Returns a Response if this module handles the request, otherwise null. */
+export async function handleAuthRoutes(request, env, url) {
+  const enforce = env.AUTH_ENFORCE === "1";
+  const p = url.pathname;
+  const m = request.method;
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed"];
+  const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
+
+  if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...corsHeaders(request, env, true),
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization"
+      }
+    });
+  }
+  if (!newRoutes.includes(p) && !(enforce && guarded.includes(p))) return null;
+
+  const J = (data, status) => json(request, env, data, status);
+  if (!env.CALLS_KV) return J({ success: false, error: "Storage not configured" }, 500);
+  if (!env.AUTH_SECRET) return J({ success: false, error: "Auth not configured" }, 500);
+
+  try {
+    // ----- bootstrap: create initial users once -----
+    if (p === "/api/admin/seed" && m === "POST") {
+      if (!env.SEED_SECRET || !timingSafeEqual(request.headers.get("X-Seed-Secret") || "", env.SEED_SECRET)) {
+        return J({ success: false, error: "Forbidden" }, 403);
+      }
+      if ((await loadUsers(env)).length > 0) return J({ success: false, error: "Already seeded" }, 409);
+      const body = await request.json();
+      const out = [];
+      for (const u of body.users || []) {
+        if (!u.password || String(u.password).length < 8) return J({ success: false, error: "Password min 8 chars" }, 400);
+        const { password, ...rest } = u;
+        out.push({ ...rest, id: rest.id || "user_" + crypto.randomUUID(), passHash: await hashPassword(String(password)) });
+      }
+      if (!out.some((u) => u.role === "REPORTING_HEAD")) return J({ success: false, error: "Need a REPORTING_HEAD" }, 400);
+      await saveUsers(env, out);
+      return J({ success: true, count: out.length });
+    }
+
+    // ----- login -----
+    if (p === "/api/login" && m === "POST") {
+      const { identifier, password } = await request.json();
+      const ip = clientIp(request);
+      const acc = (await getSettings(env)).values.accounts;
+      if (await attemptsExceeded(env, `login:${ip}`, Math.max(30, acc.maxFailedLogins * 3))) return J({ success: false, error: "Too many attempts. Try later." }, 429);
+      const users = await loadUsers(env);
+      const user = findUser(users, identifier);
+      if (user && (await attemptsExceeded(env, `loginacct:${user.id}`, acc.maxFailedLogins))) {
+        return J({ success: false, error: "Too many attempts. Try later." }, 429);
+      }
+      // Always hash once so unknown users and wrong passwords cost the same.
+      const ok = user ? await verifyPassword(String(password || ""), user.passHash)
+                      : (await hashPassword("x"), false);
+      if (!ok) {
+        await recordFailure(env, `login:${ip}`, 900);
+        if (user) await recordFailure(env, `loginacct:${user.id}`, 900);
+        return J({ success: false, error: "Invalid credentials" }, 401);
+      }
+      if (user.disabled) return J({ success: false, error: "This account has been switched off. Please ask your Reporting Head." }, 403);
+      return J({ success: true, token: await signToken(env, user, acc.tokenHours), user: publicUser(user) });
+    }
+
+    // ----- public self-signup (a Setting, off by default); always a FIELD_ENGINEER -----
+    if (p === "/api/signup" && m === "POST") {
+      const acc = (await getSettings(env)).values.accounts;
+      if (!acc.allowSignup) return J({ success: false, error: "Signup is disabled. Ask your Reporting Head to create your account." }, 403);
+      if (await rateLimited(env, `signup:${clientIp(request)}`, 5, 3600)) return J({ success: false, error: "Too many requests" }, 429);
+      const b = await request.json();
+      const email = String(b.email || "").trim().toLowerCase();
+      const empId = String(b.empId || "").trim();
+      const phone = String(b.contactNo || "").trim();
+      if (!String(b.name || "").trim() || !email || !empId || !phone || !String(b.district || "").trim()) {
+        return J({ success: false, error: "All fields are required" }, 400);
+      }
+      if (!b.password || String(b.password).length < acc.minPasswordLength) return J({ success: false, error: "Password must be at least " + acc.minPasswordLength + " characters" }, 400);
+      const users = await loadUsers(env);
+      if (users.some((u) => (u.email || "").toLowerCase() === email || String(u.empId) === empId || (digits(phone) && digits(u.contactNo) === digits(phone)))) {
+        return J({ success: false, error: "Account already exists" }, 409);
+      }
+      const district = String(b.district).trim();
+      const user = {
+        id: "user_" + crypto.randomUUID(), name: String(b.name).trim(), email, contactNo: phone, empId, district,
+        homeBaseLocation: String(b.homeBaseLocation || "").trim() || district + " Base", homePincode: "",
+        designation: "Field Service Engineer", role: "FIELD_ENGINEER", passHash: await hashPassword(String(b.password))
+      };
+      users.push(user);
+      await saveUsers(env, users);
+      return J({ success: true, token: await signToken(env, user, acc.tokenHours), user: publicUser(user) });
+    }
+
+    if (p === "/api/me" && (m === "GET" || m === "POST")) {
+      const s = await authenticate(request, env);
+      if (!s) return J({ success: false, error: "Unauthorized" }, 401);
+      const users = await loadUsers(env);
+      const user = users.find((u) => u.id === s.uid);
+      if (!user) return J({ success: false, error: "Unauthorized" }, 401);
+      if (m === "POST") {
+        const b = await request.json();
+        if (b.homeGps !== undefined) {
+          const g = cleanGps(b.homeGps);
+          if (g === null) return J({ success: false, error: "Base location must be coordinates inside Tamil Nadu, like 10.8658, 79.7966" }, 400);
+          b.homeGps = g;
+        }
+        for (const k of SELF_EDITABLE) if (b[k] !== undefined) user[k] = typeof b[k] === "string" ? b[k].trim() : b[k];
+        await saveUsers(env, users);
+      }
+      return J({ success: true, user: publicUser(user) });
+    }
+
+    // ----- OTP request: generic response, email only to the address on file -----
+    if (p === "/api/send-otp" && m === "POST") {
+      const { identifier } = await request.json();
+      const generic = { success: true, message: "If the account exists, a code was emailed to the address on file." };
+      if (await rateLimited(env, `otpip:${clientIp(request)}`, 10, 3600)) return J({ success: false, error: "Too many requests" }, 429);
+      const user = findUser(await loadUsers(env), identifier);
+      if (user && user.email && !(await rateLimited(env, `otpacct:${user.id}`, 3, 3600))) {
+        const otp = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        await env.CALLS_KV.put(`otp:${user.id}`, JSON.stringify({ h: await otpHash(env, user.id, otp), tries: 0 }), { expirationTtl: 600 });
+        await sendOtpEmail(env, user, otp);
+      }
+      return J(generic);
+    }
+
+    if (p === "/api/reset-password" && m === "POST") {
+      const { identifier, otp, newPassword } = await request.json();
+      if (await rateLimited(env, `resetip:${clientIp(request)}`, 20, 3600)) return J({ success: false, error: "Too many requests" }, 429);
+      const minLen = (await getSettings(env)).values.accounts.minPasswordLength;
+      if (!newPassword || String(newPassword).length < minLen) return J({ success: false, error: "Password must be at least " + minLen + " characters" }, 400);
+      const users = await loadUsers(env);
+      const user = findUser(users, identifier);
+      const bad = () => J({ success: false, error: "Invalid or expired code" }, 400);
+      if (!user) return bad();
+      const rec = await env.CALLS_KV.get(`otp:${user.id}`, { type: "json" });
+      if (!rec) return bad();
+      if (rec.tries >= 5) { await env.CALLS_KV.delete(`otp:${user.id}`); return bad(); }
+      const good = timingSafeEqual(await otpHash(env, user.id, digits(otp)), rec.h);
+      if (!good) {
+        await env.CALLS_KV.put(`otp:${user.id}`, JSON.stringify({ ...rec, tries: rec.tries + 1 }), { expirationTtl: 600 });
+        return bad();
+      }
+      user.passHash = await hashPassword(String(newPassword));
+      await saveUsers(env, users);
+      await env.CALLS_KV.delete(`otp:${user.id}`);
+      return J({ success: true });
+    }
+
+    // ----- everything below needs a valid token (only reached when enforced) -----
+    const session = await authenticate(request, env);
+    if (!session) return J({ success: false, error: "Unauthorized" }, 401);
+    const isHead = session.role === "REPORTING_HEAD";
+
+    if (p === "/api/users") {
+      if (!isHead) return J({ success: false, error: "Forbidden" }, 403);
+      const users = await loadUsers(env);
+      if (m === "GET") return J({ success: true, users: users.map(publicUser) });
+      if (m === "POST") {
+        const body = await request.json();
+        const incoming = Array.isArray(body) ? body : body.users || [];
+        const byId = new Map(users.map((u) => [u.id, u]));
+        const next = [];
+        const minLen = (await getSettings(env)).values.accounts.minPasswordLength;
+        for (const u of incoming) {
+          const { password, passHash, ...rest } = u;
+          if (rest.homeGps !== undefined) {
+            const g = cleanGps(rest.homeGps);
+            if (g === null) return J({ success: false, error: "Base location must be coordinates inside Tamil Nadu, like 10.8658, 79.7966" }, 400);
+            rest.homeGps = g;
+          }
+          const prev = byId.get(rest.id);
+          let hash = prev && prev.passHash;
+          if (password) {
+            if (String(password).length < minLen) return J({ success: false, error: "Password must be at least " + minLen + " characters" }, 400);
+            hash = await hashPassword(String(password));
+          }
+          if (!hash) return J({ success: false, error: "New users need a password" }, 400);
+          next.push({ ...rest, id: rest.id || "user_" + crypto.randomUUID(), passHash: hash });
+        }
+        if (!next.some((u) => u.id === session.uid && u.role === "REPORTING_HEAD")) {
+          return J({ success: false, error: "Cannot remove or demote yourself" }, 400);
+        }
+        await saveUsers(env, next);
+        return J({ success: true, count: next.length });
+      }
+    }
+
+    if (p === "/api/calls") {
+      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
+      if (m === "GET") {
+        const v = parseInt(url.searchParams.get("v") || "-1", 10);
+        if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version });
+        const calls = isHead ? db.calls : db.calls.filter((c) => String(c.district || "").toLowerCase() === session.district.toLowerCase());
+        return J({ success: true, modified: true, version: db.version, calls, updatedAt: db.updatedAt });
+      }
+      if (m === "POST") {
+        const body = await request.json();
+        const submitted = Array.isArray(body) ? body : body.calls || [];
+        const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district);
+        const next = { version: (db.version || 1) + 1, calls, updatedAt: Date.now() };
+        await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
+        return J({ success: true, version: next.version, count: calls.length, updatedAt: next.updatedAt });
+      }
+    }
+
+    return J({ success: false, error: "Method not allowed" }, 405);
+  } catch (e) {
+    return J({ success: false, error: "Server error" }, 500);
+  }
+}

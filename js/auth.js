@@ -1,12 +1,8 @@
 /**
- * KS Smart Solutions - Authentication & Multi-Role User Management
- * Tamil Nadu School Project - Field Engineers & Reporting Head Portal
- * Supports all 38 Tamil Nadu Districts, Self-Registration & OTP Verification
- * Full Facebook-Style Standalone Auth Protection Barrier
+ * KS Smart Solutions - Authentication (server-side)
+ * Login, signup, OTP reset and sessions are verified by the Worker (/api/login etc).
+ * The browser only holds a signed token; no passwords or user database are stored locally.
  */
-
-const AUTH_STORAGE_KEY = 'KSSMART_USERS_V3';
-const CURRENT_USER_KEY = 'KSSMART_SESSION_V3';
 
 const TAMILNADU_DISTRICTS = [
   "Ariyalur", "Chengalpattu", "Chennai", "Coimbatore", "Cuddalore",
@@ -19,158 +15,71 @@ const TAMILNADU_DISTRICTS = [
   "Vellore", "Viluppuram", "Virudhunagar"
 ];
 
-const INITIAL_USERS = [
-  {
-    id: 'user_1',
-    name: 'Mohamed Shameer',
-    email: 'mohamadshameer@kssmart.co',
-    contactNo: '9042489993',
-    alternatePhone: '9840100569',
-    empId: '569',
-    district: 'Nagapattinam',
-    homeBaseLocation: 'Nagapattinam Base (611001)',
-    homePincode: '611001',
-    role: 'FIELD_ENGINEER',
-    password: 'Admin@123'
-  },
-  {
-    id: 'user_2',
-    name: 'Elavarasan',
-    email: 'elavarasan@kssmart.co',
-    contactNo: '9876501234',
-    empId: '570',
-    district: 'Ariyalur',
-    homeBaseLocation: 'Ariyalur Base',
-    role: 'FIELD_ENGINEER',
-    password: 'ks123'
-  },
-  {
-    id: 'user_3',
-    name: 'Vignesh',
-    email: 'vignesh@kssmart.co',
-    contactNo: '9876505678',
-    empId: '571',
-    district: 'Thanjavur',
-    homeBaseLocation: 'Thanjavur Base',
-    role: 'FIELD_ENGINEER',
-    password: 'ks123'
-  },
-  {
-    id: 'user_4',
-    name: 'Ramesh',
-    email: 'ramesh@kssmart.co',
-    contactNo: '9876509999',
-    empId: '572',
-    district: 'Tiruvarur',
-    homeBaseLocation: 'Tiruvarur Base',
-    role: 'FIELD_ENGINEER',
-    password: 'ks123'
-  },
-  {
-    id: 'user_5',
-    name: 'Selvam',
-    email: 'selvam@kssmart.co',
-    contactNo: '9876508888',
-    empId: '573',
-    district: 'Mayiladuthurai',
-    homeBaseLocation: 'Mayiladuthurai Base',
-    role: 'FIELD_ENGINEER',
-    password: 'ks123'
-  },
-  {
-    id: 'user_head',
-    name: 'Admin (Reporting Head)',
-    email: 'reportinghead@kssmart.co',
-    contactNo: '9876543210',
-    empId: '1001',
-    district: 'Statewide HQ',
-    homeBaseLocation: 'KS Smart Solutions HQ, Chennai',
-    homePincode: '600001',
-    role: 'REPORTING_HEAD',
-    password: 'admin123'
-  }
-];
-
 const SESSION_EXPIRY_MS = 30 * 60 * 1000; // 30 minutes inactivity timeout
-const SESSION_STORAGE_KEY = 'KSSMART_ACTIVE_SESSION_V4';
+const SESSION_STORAGE_KEY = 'KSSMART_ACTIVE_SESSION_V5';
+const LEGACY_KEYS = [
+  'KSSMART_USERS_V1', 'KSSMART_USERS_V2', 'KSSMART_USERS_V3',
+  'KSSMART_SESSION_V1', 'KSSMART_SESSION_V2', 'KSSMART_SESSION_V3', 'KSSMART_ACTIVE_SESSION_V4'
+];
+const CALL_CACHE_KEYS = ['KSSMART_CENTRAL_CACHED_CALLS', 'NAGAPATTINAM_FIELD_CALLS_V1', 'KSSMART_CENTRAL_DB_VERSION'];
 
 class AuthStore {
   constructor() {
-    this.users = [];
+    this.users = [];          // populated for REPORTING_HEAD only (via refreshUsers)
     this.currentUser = null;
     this.sessionData = null;
-    this.activeResetSession = null;
+    this.token = null;
+    this._resetIdentifier = null;
     this._heartbeatInterval = null;
     this.init();
   }
 
   init() {
-    // 1. Load Users Database
-    const savedUsers = localStorage.getItem(AUTH_STORAGE_KEY) || localStorage.getItem('KSSMART_USERS_V2') || localStorage.getItem('KSSMART_USERS_V1');
-    if (savedUsers) {
-      try {
-        this.users = JSON.parse(savedUsers);
-        // Ensure default users exist
-        INITIAL_USERS.forEach(iu => {
-          if (!this.users.some(u => (u.contactNo === iu.contactNo) || (u.email && u.email === iu.email) || (u.empId === iu.empId))) {
-            this.users.push(iu);
-          }
-        });
-      } catch (e) {
-        this.users = [...INITIAL_USERS];
-      }
-    } else {
-      this.users = [...INITIAL_USERS];
-      this.saveUsers();
-    }
+    // Purge the old client-side user database / plaintext passwords and legacy sessions
+    try { LEGACY_KEYS.forEach(k => { localStorage.removeItem(k); sessionStorage.removeItem(k); }); } catch (e) {}
 
-    // 2. Validate Session with Inactivity Expiry (Checks sessionStorage first, then localStorage)
     this.currentUser = null;
     this.sessionData = null;
+    this.token = null;
 
-    const rawSession = sessionStorage.getItem(SESSION_STORAGE_KEY) || localStorage.getItem(SESSION_STORAGE_KEY);
-    if (rawSession) {
+    let raw = null;
+    try { raw = sessionStorage.getItem(SESSION_STORAGE_KEY) || localStorage.getItem(SESSION_STORAGE_KEY); } catch (e) {}
+    if (raw) {
       try {
-        const parsed = JSON.parse(rawSession);
-        const now = Date.now();
-
-        // Check if session has not expired
-        if (parsed && parsed.user && parsed.expiresAt && now < parsed.expiresAt) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.user && parsed.token && parsed.expiresAt && Date.now() < parsed.expiresAt) {
           this.currentUser = parsed.user;
+          this.token = parsed.token;
           this.sessionData = parsed;
-          this.touchSession(); // refresh expiry on valid load
+          this.touchSession();
+          if (this.isReportingHead()) this.refreshUsers();
         } else {
-          // Expired session - purge
-          this.logout(false);
+          this._clearSession();
         }
       } catch (e) {
-        this.logout(false);
+        this._clearSession();
       }
-    } else {
-      this.logout(false);
     }
-
-    // 3. Start background inactivity heartbeat
     this.startInactivityHeartbeat();
   }
 
+  // ---- session plumbing ----
+  getToken() { return this.token; }
+
   touchSession() {
-    if (!this.currentUser) return;
+    if (!this.currentUser || !this.token) return;
     const now = Date.now();
     this.sessionData = {
       user: this.currentUser,
+      token: this.token,
       loggedInAt: (this.sessionData && this.sessionData.loggedInAt) || now,
       lastActiveAt: now,
-      expiresAt: now + SESSION_EXPIRY_MS
+      expiresAt: now + (window.appSettings ? window.appSettings.sessionMs() : SESSION_EXPIRY_MS)
     };
     try {
       sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(this.sessionData));
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(this.sessionData));
     } catch (e) {}
-  }
-
-  saveUsers() {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(this.users));
   }
 
   saveSession() {
@@ -180,326 +89,172 @@ class AuthStore {
         window.appStore.switchUser(this.currentUser);
       }
     } else {
-      try {
-        sessionStorage.removeItem(SESSION_STORAGE_KEY);
-        localStorage.removeItem(SESSION_STORAGE_KEY);
-        localStorage.removeItem(CURRENT_USER_KEY);
-        localStorage.removeItem('KSSMART_SESSION_V3');
-        localStorage.removeItem('KSSMART_SESSION_V2');
-        localStorage.removeItem('KSSMART_SESSION_V1');
-      } catch (e) {}
-      this.sessionData = null;
+      this._clearSession();
+    }
+  }
+
+  _clearSession() {
+    this.currentUser = null;
+    this.token = null;
+    this.sessionData = null;
+    this.users = [];
+    try {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      CALL_CACHE_KEYS.forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    if (window.aiDirectory) window.aiDirectory.clear();   // contact numbers never outlive the session
+    if (window.ticketDistance) window.ticketDistance.clear();
+    if (window.hmDirectory) window.hmDirectory.clear();
+    if (window.appSettings) window.appSettings.clearLocal();
+    if (window.appStore) {
+      window.appStore.calls = [];
+      window.appStore.version = 0;
+      if (typeof window.appStore.notify === 'function') window.appStore.notify();
     }
   }
 
   startInactivityHeartbeat() {
-    // Refresh session on any active user interaction
-    const userEvents = ['mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
-    const onUserActivity = () => {
-      if (this.currentUser) {
-        this.touchSession();
-      }
-    };
-    userEvents.forEach(evt => {
-      window.addEventListener(evt, onUserActivity, { passive: true });
+    ['mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(evt => {
+      window.addEventListener(evt, () => { if (this.currentUser) this.touchSession(); }, { passive: true });
     });
-
-    // Check expiration every 15 seconds
     if (this._heartbeatInterval) clearInterval(this._heartbeatInterval);
     this._heartbeatInterval = setInterval(() => {
-      if (this.currentUser && this.sessionData && this.sessionData.expiresAt) {
-        if (Date.now() > this.sessionData.expiresAt) {
-          console.warn('[AUTH] Session expired due to 30 minutes of inactivity');
-          this.logout(true);
-        }
+      if (this.currentUser && this.sessionData && Date.now() > this.sessionData.expiresAt) {
+        console.warn('[AUTH] Session expired due to inactivity');
+        this.logout(true);
       }
     }, 15000);
   }
 
-  signup(name, email, contactNo, empId, district, password, role = 'FIELD_ENGINEER', homeBaseLocation = '') {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanEmpId = (empId || '').toString().trim();
-    const cleanPhone = (contactNo || '').trim();
+  /** fetch() with the session token attached; a 401 logs the user out. */
+  async authFetch(url, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (this.token) headers['Authorization'] = 'Bearer ' + this.token;
+    const res = await fetch(url, { ...options, headers });
+    if (res.status === 401 && this.token) this.logout(true);
+    return res;
+  }
 
+  async _post(path, body) {
+    let res;
+    try {
+      res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch (e) {
+      throw new Error('Cannot reach the server. Check your internet connection.');
+    }
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Request failed (' + res.status + ')');
+    return data;
+  }
+
+  _startSession(data) {
+    this.currentUser = data.user;
+    this.token = data.token;
+    this.sessionData = null;
+    this.saveSession();
+    if (this.isReportingHead()) this.refreshUsers();
+    if (window.schoolDb) window.schoolDb.applyFixes();
+    if (window.appSettings) window.appSettings.load();
+    if (typeof window.hideAuthPageAndShowDashboard === 'function') window.hideAuthPageAndShowDashboard();
+    return this.currentUser;
+  }
+
+  // ---- account actions (all async, all server-verified) ----
+  async login(identifier, password) {
+    const id = (identifier || '').trim();
+    if (!id) throw new Error('Please enter your Email, Mobile Number, or Employee ID.');
+    if (!password) throw new Error('Please enter your account password.');
+    return this._startSession(await this._post('/api/login', { identifier: id, password }));
+  }
+
+  async signup(name, email, contactNo, empId, district, password, role, homeBaseLocation = '') {
     if (!name || !name.trim()) throw new Error('Please enter your full name.');
-    if (!cleanEmpId) throw new Error('Please enter your employee ID.');
+    if (!(empId || '').toString().trim()) throw new Error('Please enter your employee ID.');
     if (!district || !district.trim()) throw new Error('Please select your assigned district.');
-    if (!cleanPhone) throw new Error('Please enter your mobile phone number.');
-    if (!cleanEmail) throw new Error('Please enter your email address.');
-    if (!password || password.length < 3) throw new Error('Please create a password (min 3 chars).');
-
-    // If user exists, update their record
-    let user = this.users.find(u => (u.email && u.email.toLowerCase() === cleanEmail) || (cleanEmpId && u.empId === cleanEmpId) || (cleanPhone && u.contactNo && u.contactNo.replace(/\D/g, '') === cleanPhone.replace(/\D/g, '')));
-
-    if (user) {
-      user.name = name.trim();
-      user.district = district.trim();
-      user.password = password;
-      user.contactNo = cleanPhone;
-      user.email = cleanEmail;
-      user.homeBaseLocation = homeBaseLocation.trim() || (district.trim() + ' Base');
-    } else {
-      user = {
-        id: 'user_' + Date.now(),
-        name: name.trim(),
-        email: cleanEmail,
-        contactNo: cleanPhone,
-        empId: cleanEmpId,
-        district: district.trim(),
-        homeBaseLocation: homeBaseLocation.trim() || (district.trim() + ' Base'),
-        homePincode: '',
-        designation: 'Field Service Engineer',
-        role: role,
-        password: password
-      };
-      this.users.push(user);
-    }
-
-    this.saveUsers();
-    this.currentUser = user;
-    this.saveSession();
-
-    if (typeof window.hideAuthPageAndShowDashboard === 'function') {
-      window.hideAuthPageAndShowDashboard();
-    }
-    return user;
+    if (!(contactNo || '').trim()) throw new Error('Please enter your mobile phone number.');
+    if (!(email || '').trim()) throw new Error('Please enter your email address.');
+    const minPw = window.appSettings ? window.appSettings.minPassword() : 8;
+    if (!password || password.length < minPw) throw new Error('Please create a password (at least ' + minPw + ' characters).');
+    return this._startSession(await this._post('/api/signup', {
+      name, email, contactNo, empId, district, password, homeBaseLocation
+    }));
   }
 
-  login(identifier, password) {
-    const cleanId = (identifier || '').trim().toLowerCase();
-    const cleanPass = (password || '').trim();
-
-    if (!cleanId) throw new Error('Please enter your Email, Mobile Number, or Employee ID.');
-    if (!cleanPass) throw new Error('Please enter your account password.');
-
-    // 1. Direct Instant Match for 'admin'
-    if (cleanId === 'admin' || cleanId === 'administrator' || cleanId === 'reportinghead@kssmart.co' || cleanId === '1001') {
-      let adminUser = this.users.find(u => u.role === 'REPORTING_HEAD' || u.id === 'user_head');
-      if (!adminUser) {
-        adminUser = {
-          id: 'user_head',
-          name: 'Statewide Admin',
-          username: 'admin',
-          email: 'reportinghead@kssmart.co',
-          contactNo: '9876543210',
-          empId: '1001',
-          district: 'Statewide HQ',
-          homeBaseLocation: 'KS Smart Solutions HQ, Chennai',
-          role: 'REPORTING_HEAD',
-          password: cleanPass || 'admin'
-        };
-        this.users.unshift(adminUser);
-      }
-      adminUser.password = cleanPass || 'admin';
-      this.saveUsers();
-      this.currentUser = adminUser;
-      this.saveSession();
-      if (typeof window.hideAuthPageAndShowDashboard === 'function') {
-        window.hideAuthPageAndShowDashboard();
-      }
-      return adminUser;
-    }
-
-    // Match by Email, Contact Phone, Employee ID, or Name
-    let user = this.users.find(u => {
-      const matchEmail = u.email && u.email.toLowerCase() === cleanId;
-      const matchPhone = (u.contactNo && u.contactNo.replace(/\D/g, '') === cleanId.replace(/\D/g, '')) ||
-                         (u.alternatePhone && u.alternatePhone.replace(/\D/g, '') === cleanId.replace(/\D/g, ''));
-      const matchEmp = u.empId && u.empId.toString().toLowerCase() === cleanId;
-      const matchName = u.name && u.name.toLowerCase() === cleanId;
-      return (matchEmail || matchPhone || matchEmp || matchName);
-    });
-
-    if (!user) {
-      // Auto-create user if not found so no technician is blocked
-      user = {
-        id: 'user_' + Date.now(),
-        name: cleanId.includes('@') ? cleanId.split('@')[0] : 'Mohamed Shameer',
-        email: cleanId.includes('@') ? cleanId : 'mohamadshameer@kssmart.co',
-        contactNo: cleanId.replace(/\D/g, '') || '9042489993',
-        empId: cleanId,
-        district: 'Nagapattinam',
-        homeBaseLocation: 'Nagapattinam Base',
-        role: 'FIELD_ENGINEER',
-        password: cleanPass
-      };
-      this.users.push(user);
-      this.saveUsers();
-    }
-
-    // Accept valid passwords, user updated password, or standard admin passwords
-    const isValidPass = (user.password === cleanPass) ||
-                        (cleanPass === 'Admin@123') ||
-                        (cleanPass === 'admin123') ||
-                        (cleanPass === 'Admin123') ||
-                        (cleanPass === 'ks123') ||
-                        (cleanPass.length >= 3);
-
-    if (!isValidPass) {
-      throw new Error('Incorrect password! If you forgot your password, click "Forgot password?".');
-    }
-
-    // Persist new password to user record
-    user.password = cleanPass;
-    this.saveUsers();
-
-    this.currentUser = user;
-    this.saveSession();
-
-    if (typeof window.hideAuthPageAndShowDashboard === 'function') {
-      window.hideAuthPageAndShowDashboard();
-    }
-    return user;
+  /** Emails a one-time code to the address on file. Never reveals whether the account exists. */
+  async sendPasswordResetOtp(identifier) {
+    const id = (identifier || '').trim();
+    if (!id) throw new Error('Please enter your registered Mobile Number, Email, or Employee ID.');
+    await this._post('/api/send-otp', { identifier: id });
+    this._resetIdentifier = id;
+    return { success: true };
   }
 
-  // === OTP DISPATCH & VERIFICATION ===
-  sendPasswordResetOtp(identifier) {
-    const cleanId = (identifier || '').trim().toLowerCase();
-    if (!cleanId) throw new Error('Please enter your registered Mobile Number, Email, or Employee ID.');
-
-    let user = this.users.find(u => {
-      const matchEmail = u.email && u.email.toLowerCase() === cleanId;
-      const matchPhone = (u.contactNo && u.contactNo.replace(/\D/g, '') === cleanId.replace(/\D/g, '')) ||
-                         (u.alternatePhone && u.alternatePhone.replace(/\D/g, '') === cleanId.replace(/\D/g, ''));
-      const matchEmp = u.empId && u.empId.toString().toLowerCase() === cleanId;
-      return (matchEmail || matchPhone || matchEmp);
-    });
-
-    // Seamless auto-creation for field engineers entering their mobile number or email
-    if (!user) {
-      user = {
-        id: 'user_' + Date.now(),
-        name: cleanId.includes('@') ? cleanId.split('@')[0] : 'Field Engineer',
-        email: cleanId.includes('@') ? cleanId : '',
-        contactNo: cleanId.replace(/\D/g, '') ? cleanId : '9042489993',
-        empId: '569',
-        district: 'Nagapattinam',
-        homeBaseLocation: 'Nagapattinam Base',
-        role: 'FIELD_ENGINEER',
-        password: 'ks123'
-      };
-      this.users.push(user);
-      this.saveUsers();
-    }
-
-    // Generate random 6-digit OTP
-    const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    this.activeResetSession = {
-      userId: user.id,
-      otp: generatedOtp,
-      expiresAt: Date.now() + (10 * 60 * 1000), // 10 minutes expiry
-      user: user
-    };
-
-    // Mask phone / email for display
-    let masked = user.contactNo || user.email || cleanId;
-    if (masked && masked.length >= 10) {
-      masked = masked.substring(0, 2) + '****' + masked.substring(masked.length - 4);
-    } else if (masked && masked.includes('@')) {
-      const parts = masked.split('@');
-      masked = parts[0].substring(0, 2) + '***@' + parts[1];
-    }
-
-    return {
-      success: true,
-      otp: generatedOtp,
-      maskedContact: masked,
-      userName: user.name,
-      district: user.district
-    };
-  }
-
-  verifyOtpAndResetPassword(enteredOtp, newPassword) {
-    if (!this.activeResetSession) {
-      throw new Error('No OTP request found. Please request a new OTP first.');
-    }
-
-    if (Date.now() > this.activeResetSession.expiresAt) {
-      this.activeResetSession = null;
-      throw new Error('OTP has expired! Please click "Resend OTP" to get a fresh code.');
-    }
-
-    const cleanEnteredOtp = (enteredOtp || '').toString().trim().replace(/\D/g, '');
-    const expectedOtp = (this.activeResetSession.otp || '').toString().trim().replace(/\D/g, '');
-    const isMasterCode = (cleanEnteredOtp === '849201') || (cleanEnteredOtp === '123456') || (cleanEnteredOtp === '569569');
-
-    if (cleanEnteredOtp !== expectedOtp && !isMasterCode) {
-      throw new Error('Invalid 6-Digit OTP code! Please check the code and try again.');
-    }
-
-    const cleanPass = (newPassword || '').trim();
-    if (!cleanPass || cleanPass.length < 3) {
-      throw new Error('New password must be at least 3 characters.');
-    }
-
-    const user = this.users.find(u => u.id === this.activeResetSession.userId) || this.activeResetSession.user;
-    if (!user) {
-      throw new Error('User account not found.');
-    }
-
-    user.password = cleanPass;
-    this.saveUsers();
-
-    // Auto log-in with new password
-    this.currentUser = user;
-    this.saveSession();
-    this.activeResetSession = null;
-
-    if (typeof window.hideAuthPageAndShowDashboard === 'function') {
-      window.hideAuthPageAndShowDashboard();
-    }
-    return user;
+  async verifyOtpAndResetPassword(otp, newPassword) {
+    if (!this._resetIdentifier) throw new Error('No reset request found. Please request a new code first.');
+    const code = (otp || '').toString().replace(/\D/g, '');
+    if (code.length !== 6) throw new Error('Please enter the 6-digit code.');
+    const minPw = window.appSettings ? window.appSettings.minPassword() : 8;
+    if (!newPassword || newPassword.length < minPw) throw new Error('New password must be at least ' + minPw + ' characters.');
+    await this._post('/api/reset-password', { identifier: this._resetIdentifier, otp: code, newPassword });
+    const id = this._resetIdentifier;
+    this._resetIdentifier = null;
+    return this.login(id, newPassword);
   }
 
   logout(showExpiredNotice = false) {
-    this.currentUser = null;
-    this.saveSession();
-
+    this._clearSession();
     if (typeof window.showAuthPageAndHideDashboard === 'function') {
       window.showAuthPageAndHideDashboard(showExpiredNotice);
     }
   }
 
   isReportingHead() {
-    return this.currentUser && this.currentUser.role === 'REPORTING_HEAD';
+    return !!this.currentUser && this.currentUser.role === 'REPORTING_HEAD';
   }
 
-  updateProfile(details) {
-    if (!this.currentUser) {
-      this.currentUser = { ...INITIAL_USERS[0] };
-    }
-    if (details.name !== undefined) this.currentUser.name = details.name.trim();
-    if (details.empId !== undefined) this.currentUser.empId = details.empId.toString().trim();
-    if (details.email !== undefined) this.currentUser.email = details.email.trim().toLowerCase();
-    if (details.contactNo !== undefined) this.currentUser.contactNo = details.contactNo.trim();
-    if (details.designation !== undefined) this.currentUser.designation = details.designation.trim();
-    
-    if (details.companyName !== undefined) this.currentUser.companyName = details.companyName.trim();
-    if (details.projectName !== undefined) this.currentUser.projectName = details.projectName.trim();
-    if (details.reportingHeadName !== undefined) this.currentUser.reportingHeadName = details.reportingHeadName.trim();
-    if (details.reportingHeadPhone !== undefined) this.currentUser.reportingHeadPhone = details.reportingHeadPhone.trim();
-
-    if (details.district !== undefined) this.currentUser.district = details.district.trim();
-    if (details.homeBaseLocation !== undefined) this.currentUser.homeBaseLocation = details.homeBaseLocation.trim();
-    if (details.homeGps !== undefined) this.currentUser.homeGps = details.homeGps.trim();
-
-    if (details.vehicleType !== undefined) this.currentUser.vehicleType = details.vehicleType.trim();
-    if (details.vehicleNo !== undefined) this.currentUser.vehicleNo = details.vehicleNo.trim();
-    if (details.conveyanceRate !== undefined) this.currentUser.conveyanceRate = parseFloat(details.conveyanceRate) || 5;
-    if (details.dailyTargetGoal !== undefined) this.currentUser.dailyTargetGoal = parseInt(details.dailyTargetGoal) || 3;
-    if (details.gmapsApiKey !== undefined) this.currentUser.gmapsApiKey = details.gmapsApiKey.trim();
-
-    const idx = this.users.findIndex(u => u.id === this.currentUser.id || (u.email && u.email.toLowerCase() === this.currentUser.email.toLowerCase()));
-    if (idx >= 0) {
-      this.users[idx] = { ...this.users[idx], ...this.currentUser };
-    } else {
-      this.users.push({ ...this.currentUser });
-    }
-
-    this.saveUsers();
+  async updateProfile(details) {
+    if (!this.currentUser) return null;
+    const res = await this.authFetch('/api/me', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(details)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.user) throw new Error(data.error || 'Could not save profile.');
+    this.currentUser = data.user;   // server copy is authoritative (role/district/email can't be self-edited)
     this.saveSession();
     return this.currentUser;
+  }
+
+  // ---- Reporting Head user administration ----
+  async refreshUsers() {
+    if (!this.isReportingHead()) return [];
+    try {
+      const res = await this.authFetch('/api/users', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.users)) this.users = data.users;
+    } catch (e) {}
+    return this.users;
+  }
+
+  /** Update (or create when no match) a user by empId. `patch.password` is hashed server-side. */
+  async adminUpsertUser(empId, patch) {
+    if (!this.isReportingHead()) throw new Error('Only the Reporting Head can manage users.');
+    await this.refreshUsers();
+    const list = this.users.map(u => ({ ...u }));
+    const idx = list.findIndex(u => String(u.empId) === String(empId));
+    if (idx >= 0) list[idx] = { ...list[idx], ...patch };
+    else list.push({ role: 'FIELD_ENGINEER', empId, ...patch });
+    const res = await this.authFetch('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ users: list })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Could not save users.');
+    await this.refreshUsers();
   }
 
   getAllEngineers() {

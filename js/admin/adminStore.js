@@ -372,66 +372,39 @@
       return this.resetEngineerPin(empId, newPin);
     }
 
-    // Sync credential change to auth.js user database
+    // Auth sync: credentials/users live on the server now (hashed); only the Reporting Head can change them.
+    _authSyncFail(what, err) {
+      console.warn('[AdminStore] Failed to sync ' + what + ' to server:', err);
+      alert('⚠️ Could not update login for ' + what + ': ' + (err && err.message ? err.message : err));
+    }
+
     _syncCredentialToAuth(empId, newPassword) {
-      try {
-        if (window.authStore && Array.isArray(window.authStore.users)) {
-          const authUser = window.authStore.users.find(u => u.empId === empId);
-          if (authUser) {
-            authUser.password = newPassword;
-            window.authStore.saveUsers();
-            console.log('[AdminStore] Credential synced to authStore for empId:', empId);
-          } else {
-            console.warn('[AdminStore] No matching auth user found for empId:', empId);
-          }
-        }
-      } catch (err) {
-        console.warn('[AdminStore] Failed to sync credential to auth:', err);
-      }
+      if (!window.authStore) return;
+      window.authStore.adminUpsertUser(empId, { password: newPassword })
+        .catch((err) => this._authSyncFail('empId ' + empId, err));
     }
 
-    // Sync new engineer to auth.js user database
     _syncEngineerToAuth(eng, password) {
-      try {
-        if (window.authStore && Array.isArray(window.authStore.users)) {
-          const existing = window.authStore.users.find(u => u.empId === eng.empId);
-          if (!existing) {
-            window.authStore.users.push({
-              id: 'user_' + Date.now(),
-              name: eng.name,
-              email: eng.email || (eng.empId + '@kssmart.co'),
-              contactNo: eng.phone || '',
-              empId: eng.empId,
-              district: eng.baseLocation || eng.assignedDistricts[0] || 'TN',
-              homeBaseLocation: (eng.baseLocation || 'Field') + ' Base',
-              role: 'FIELD_ENGINEER',
-              password: password || eng.pin
-            });
-            window.authStore.saveUsers();
-            console.log('[AdminStore] New engineer synced to authStore:', eng.name);
-          }
-        }
-      } catch (err) {
-        console.warn('[AdminStore] Failed to sync new engineer to auth:', err);
-      }
+      if (!window.authStore) return;
+      window.authStore.adminUpsertUser(eng.empId, {
+        name: eng.name,
+        email: eng.email || (eng.empId + '@kssmart.co'),
+        contactNo: eng.phone || '',
+        district: eng.baseLocation || (eng.assignedDistricts && eng.assignedDistricts[0]) || 'TN',
+        homeBaseLocation: (eng.baseLocation || 'Field') + ' Base',
+        role: 'FIELD_ENGINEER',
+        password: password || eng.pin
+      }).catch((err) => this._authSyncFail(eng.name, err));
     }
 
-    // Sync profile updates to auth.js
     _syncEngineerProfileToAuth(eng) {
-      try {
-        if (window.authStore && Array.isArray(window.authStore.users)) {
-          const authUser = window.authStore.users.find(u => u.empId === eng.empId);
-          if (authUser) {
-            authUser.name = eng.name;
-            authUser.email = eng.email;
-            authUser.contactNo = eng.phone;
-            authUser.district = eng.baseLocation || authUser.district;
-            window.authStore.saveUsers();
-          }
-        }
-      } catch (err) {
-        console.warn('[AdminStore] Failed to sync profile to auth:', err);
-      }
+      if (!window.authStore) return;
+      window.authStore.adminUpsertUser(eng.empId, {
+        name: eng.name,
+        email: eng.email,
+        contactNo: eng.phone,
+        district: eng.baseLocation
+      }).catch((err) => this._authSyncFail(eng.name, err));
     }
 
     // ─── SCHOOL CRUD ──────────────────────────────────────

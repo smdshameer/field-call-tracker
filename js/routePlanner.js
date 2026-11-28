@@ -72,9 +72,15 @@ class RoutePlanner {
    */
   loadSavedHomeBase() {
     let saved = localStorage.getItem('fieldTracker_homeBase');
+    // the engineer's saved base location (profile, stored on the server) is the start point for every distance
+    const me = window.authStore && window.authStore.currentUser;
+    if (me && me.homeGps && /^-?[0-9.]+,-?[0-9.]+$/.test(me.homeGps)) {
+      saved = me.homeGps.replace(',', ', ');
+      localStorage.setItem('fieldTracker_homeBase', saved);
+    }
     
-    // Purge accidental Chennai coordinates saved by desktop browser IP geolocation
-    if (saved) {
+    // Purge accidental Chennai coordinates saved by desktop browser IP geolocation (never the engineer's own saved base)
+    if (saved && !(me && me.homeGps)) {
       const parts = saved.split(',');
       const lat = parseFloat(parts[0]);
       if (!isNaN(lat) && lat > 12.0) {
@@ -442,7 +448,7 @@ class RoutePlanner {
         const checkBorder = isSelected ? 'var(--primary)' : 'var(--border-color)';
         const spanDisplay = isSelected ? 'block' : 'none';
 
-        const getUrl = window.getStackSchoolsDirectUrl || ((u) => `https://stackschools.com/schools/${u}`);
+        const getUrl = window.getSchoolMapUrl || ((u) => `https://www.google.com/maps/search/?api=1&query=UDISE+${u}+Tamil+Nadu`);
 
         return `
         <div class="route-call-item" data-call-id="${c.id}" style="
@@ -590,8 +596,8 @@ class RoutePlanner {
       const safeUdise = (call.udise || '');
       actionBtns = `
         <div style="display: flex; gap: 0.3rem;">
-          <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #8b5cf6; border-color: #8b5cf6;" onclick="window.routePlanner.openStackSchools('${safeUdise}')" title="Lookup on StackSchools.com by UDISE Code">
-            <i class="fas fa-school"></i> StackSchools
+          <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #8b5cf6; border-color: #8b5cf6;" onclick="window.routePlanner.openStackSchools('${safeUdise}')" title="Open exact GPS pin (school database)">
+            <i class="fas fa-school"></i> GPS Pin
           </button>
           <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #ea4335; border-color: #ea4335;" onclick="window.routePlanner.openSingleSchoolInGoogleMaps('${safeSchool}', '${safeBlock}')" title="View school location on Google Maps">
             <i class="fab fa-google"></i> Maps
@@ -612,6 +618,8 @@ class RoutePlanner {
             ${icon} ${title}
           </div>
           <div style="font-size: 0.72rem; color: var(--text-muted);">${subtitle}</div>
+          ${call && window.aiDirectory ? window.aiDirectory.chip(call) : ''}
+          ${call && window.hmDirectory ? window.hmDirectory.chip(call) : ''}
         </div>
         <div style="flex-shrink: 0;">
           ${actionBtns}
@@ -634,11 +642,10 @@ class RoutePlanner {
   }
 
   /**
-   * Open StackSchools official direct directory page for any UDISE code
+   * Open the school's exact GPS pin (from the school database) in Google Maps
    */
   openStackSchools(udise, schoolName = '') {
-    const url = window.getStackSchoolsDirectUrl(udise, schoolName);
-    window.open(url, '_blank');
+    window.open(window.getSchoolMapUrl(udise, schoolName), '_blank');
   }
 
   /**
@@ -849,14 +856,18 @@ class RoutePlanner {
   }
 
   /**
-   * Get coordinates for a call (by UDISE lookup from StackSchools.com GPS data)
+   * Get coordinates for a call: school database (Excel GPS) first, then legacy tables
    */
   getCoordinatesForCall(call) {
     const udise = (call.udise || '').trim();
     const schoolName = (call.schoolName || '').toUpperCase();
 
-    // 1. Exact StackSchools.com GPS Coordinates (verified from stackschools.com by UDISE code)
-    const stackSchoolsGPS = {
+    // 0. Real GPS from the school database (js/schoolDb.js)
+    const dbCoords = window.schoolDb && window.schoolDb.coords(udise);
+    if (dbCoords) return dbCoords;
+
+    // 1. Hand-verified fallback coordinates (used only if the school database has no GPS)
+    const verifiedGPS = {
       '33190103139': { lat: 10.7575620, lng: 79.8412060 },  // MPS KOTTAIMEDU ST NAGAPATTINAM
       '33190102401': { lat: 10.7013830, lng: 79.8126050 },  // PUMS KURICHI (Nagapattinam block, SOUTH of town)
       '33190202401': { lat: 10.8794320, lng: 79.6700640 },  // PUMS ATHALAIYUR (Thirumarugal block, FAR WEST near Moongilkudi/Kattur)
@@ -869,25 +880,25 @@ class RoutePlanner {
     };
 
     // Match by UDISE first
-    if (udise && stackSchoolsGPS[udise]) {
-      return stackSchoolsGPS[udise];
+    if (udise && verifiedGPS[udise]) {
+      return verifiedGPS[udise];
     }
 
     // Match by school name keywords
     if (schoolName.includes('KOTTAIMEDU') || schoolName.includes('KEERAIKOLLAI')) {
-      return stackSchoolsGPS['33190103139'];
+      return verifiedGPS['33190103139'];
     }
     if (udise === '33190102401' || udise === '33190300901' || schoolName.includes('KURICHI') || schoolName.includes('KURUMANANGUDI')) {
-      return stackSchoolsGPS['33190102401'];
+      return verifiedGPS['33190102401'];
     }
     if (schoolName.includes('ATHIPULIYUR') || udise === '33190301001') {
-      return stackSchoolsGPS['33190301001'];
+      return verifiedGPS['33190301001'];
     }
     if (schoolName.includes('VADAKKALATHUR') || schoolName.includes('THEVUR') || udise === '33190301901') {
-      return stackSchoolsGPS['33190301901'];
+      return verifiedGPS['33190301901'];
     }
     if (schoolName.includes('ATHALAIYUR') || schoolName.includes('ADALAIUR')) {
-      return stackSchoolsGPS['33190202401'];
+      return verifiedGPS['33190202401'];
     }
 
     // 2. Direct UDISE coordinate match from schoolCoordinates map
@@ -1061,7 +1072,7 @@ class RoutePlanner {
     if (exactDistances[k2] !== undefined) return exactDistances[k2];
 
     const straightLine = this.haversine(coord1.lat, coord1.lng, coord2.lat, coord2.lng);
-    const est = Math.round(straightLine * 1.38 * 10) / 10;
+    const est = Math.round(straightLine * (window.appSettings ? window.appSettings.roadFactor() : 1.38) * 10) / 10;
     return est <= 0.5 ? 1.0 : est;
   }
 
@@ -1366,8 +1377,8 @@ class RoutePlanner {
             <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #ea4335; border-color: #ea4335;" onclick="window.routePlanner.openSingleSchoolInGoogleMaps('${schoolRef.schoolName.replace(/'/g, "\\'")}', '${schoolRef.block.replace(/'/g, "\\'")}')" title="View location on Google Maps">
               <i class="fab fa-google"></i> View Map
             </button>
-            <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #2563eb; border-color: #2563eb;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise}', '${schoolRef.schoolName.replace(/'/g, "\\'")}')" title="Open StackSchools directory by UDISE">
-              <i class="fas fa-school"></i> StackSchools
+            <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #2563eb; border-color: #2563eb;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise}', '${schoolRef.schoolName.replace(/'/g, "\\'")}')" title="Open exact GPS pin on Google Maps">
+              <i class="fas fa-school"></i> GPS Pin
             </button>
           </div>` : '—';
 
@@ -1396,7 +1407,7 @@ class RoutePlanner {
               <i class="fab fa-google"></i> View Map
             </button>
             <button type="button" class="btn btn-sm btn-outline" style="flex: 1; font-size: 0.72rem; padding: 0.3rem 0.5rem; color: #2563eb; border-color: #2563eb; justify-content: center;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise}', '${schoolRef.schoolName.replace(/'/g, "\\'")}')">
-              <i class="fas fa-school"></i> StackSchools
+              <i class="fas fa-school"></i> GPS Pin
             </button>
           </div>` : '';
 

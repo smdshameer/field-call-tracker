@@ -342,7 +342,7 @@ class FieldCallExporter {
     const incomplete = calls.filter(c => S(c.status) === 'Incomplete');
 
     const conveyanceRate = user ? N(user.conveyanceRate, 5) : 5;
-    const dailyTargetGoal = user ? N(user.dailyTargetGoal, 3) : 3;
+    const dailyTargetGoal = window.appSettings ? window.appSettings.dailyTarget(user) : (user ? N(user.dailyTargetGoal, 3) : 3);
 
     const totalDistance = todayCompleted.reduce((sum, c) => sum + N(c.distanceKm), 0);
     const totalConveyance = todayCompleted.reduce((sum, c) => sum + N(c.conveyanceCost || (N(c.distanceKm) * conveyanceRate)), 0);

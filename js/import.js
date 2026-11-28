@@ -104,8 +104,8 @@ class WeeklyCallImporter {
       if (typeof XLSX !== 'undefined') {
         workbook = XLSX.read(data, { type: 'array' });
         
-        let bestRows = [];
-        let maxValidUdiseCount = -1;
+        const sheetResults = [];
+        this._skipped = 0;
 
         // Multi-Sheet Smart Parser: Iterate through all sheets in the Excel workbook
         workbook.SheetNames.forEach(sheetName => {
@@ -142,13 +142,17 @@ class WeeklyCallImporter {
           // Score sheet by count of valid 11-digit UDISE codes starting with 33
           const validUdiseCount = candidateCalls.filter(c => c.udise && String(c.udise).match(/^33\d{9}$/)).length;
 
-          if (validUdiseCount > maxValidUdiseCount || (validUdiseCount === maxValidUdiseCount && candidateCalls.length > bestRows.length)) {
-            maxValidUdiseCount = validUdiseCount;
-            bestRows = candidateCalls;
-          }
+          sheetResults.push({ name: sheetName, calls: candidateCalls, valid: validUdiseCount });
         });
 
-        this.applyParsedCalls(bestRows);
+        // Every sheet that holds real tickets (valid UDISE codes) is imported; if none has any, fall back to the biggest sheet.
+        let chosen = sheetResults.filter(r => r.valid > 0);
+        if (!chosen.length) {
+          const best = sheetResults.slice().sort((a, b) => b.calls.length - a.calls.length)[0];
+          chosen = best && best.calls.length ? [best] : [];
+        }
+        this._sheetSummary = chosen.length > 1 ? chosen.map(r => r.name + ' ' + r.calls.length).join(', ') : '';
+        this.applyParsedCalls(chosen.reduce((all, r) => all.concat(r.calls), []));
       } else {
         throw new Error('Excel parser library (XLSX) is not loaded.');
       }
@@ -194,6 +198,7 @@ class WeeklyCallImporter {
     if (!Array.isArray(rows) || rows.length === 0) return [];
     
     const candidateCalls = [];
+    const nonEmptyRows = rows.filter(r => r && typeof r === 'object' && Object.values(r).some(v => String(v).trim() !== '')).length;
     rows.forEach((row, idx) => {
       if (!row || typeof row !== 'object') return;
 
@@ -204,7 +209,8 @@ class WeeklyCallImporter {
             const cleanKey = String(rowKey).toLowerCase().replace(/[^a-z0-9]/g, '');
             const targetKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
             if (cleanKey === targetKey) {
-              return String(row[rowKey]).trim();
+              const v = String(row[rowKey]).trim();
+              if (v !== '') return v;   // an empty cell must not stop us from trying the next column name
             }
           }
         }
@@ -238,20 +244,32 @@ class WeeklyCallImporter {
       const district = getVal(['district', 'districtname', 'district_name']);
       const schoolType = getVal(['schooltype', 'school_type', 'labtype']);
       const ticketId = getVal(['ticketid', 'ticketno', 'ticket_id', 'complaintno', 'id']);
-      const rawIssue = getVal([
+      let rawIssue = getVal([
         'issue', 'issuedescription', 'issue_description', 'problem', 'problemdescription', 
         'problem_description', 'complaint', 'complaintdescription', 'complaint_description',
         'description', 'remarks', 'remark', 'title', 'details', 'actiontaken', 'summary', 'reason',
-        'call_description', 'calldescription', 'ticket_description', 'ticketdescription'
+        'call_description', 'calldescription', 'ticket_description', 'ticketdescription', 'typeofissue', 'reportedissue'
       ]);
+      // CCC / O&M exports describe a call over several columns: build one clear text from them
+      const equipment = getVal(['equipment']);
+      const issueKind = getVal(['typeofissue']);
+      const reportedIssue = getVal(['reportedissue']);
+      const criticality = getVal(['criticality']);
+      const slaStatus = getVal(['slastatus']);
+      {
+        const parts = [];
+        const add = (t) => { t = String(t || '').trim(); if (t && !/^(no answer|other|fault details unspecified)$/i.test(t) && !parts.some(p => p.toLowerCase() === t.toLowerCase())) parts.push(t); };
+        add(equipment); add(issueKind); add(reportedIssue); add(rawIssue);
+        if (parts.length) rawIssue = parts.join(' - ');
+      }
 
       const downStatus = getVal(['status', 'callstatus', 'ticketstatus', 'labstatus']);
       const contactNo = getVal(['contact', 'contactno', 'phone', 'mobile', 'contact_no', 'mobile_no', 'phone_number']);
       const zone = getVal(['zone', '611001zone', 'cityzone']) || 'NO';
       const visitedBy = getVal(['visitedby', 'fieldengineer', 'technician', 'engineer', 'assigned_to']) || '';
       const rawCategory = getVal(['category', 'callcategory', 'ticketcategory', 'categorytype', 'category_type', 'call_category']);
-      const rawAge = getVal(['age', 'agedays', 'ticketage', 'days', 'age_days', 'duration']);
-      const rawDate = getVal(['ticketraisedon', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
+      const rawAge = getVal(['ageindays', 'age', 'agedays', 'ticketage', 'days', 'age_days', 'duration']);
+      const rawDate = getVal(['ticketraisedon', 'opened', 'openedon', 'opendate', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
 
       let finalAgeDays = null;
       let finalTicketRaisedOn = '';
@@ -366,9 +384,12 @@ class WeeklyCallImporter {
         const item = {
           udise: udise || '33190000000',
           schoolName: schoolName.trim(),
-          block: block || 'Nagapattinam',
-          district: district || 'Nagapattinam',
+          block: block || '',
+          district: district || '',
           issue: issueText,
+          criticality: criticality || '',
+          slaStatus: slaStatus || '',
+          equipment: equipment && equipment.toLowerCase() !== 'other' ? equipment : '',
           category: categoryText,
           contactNo: contactNo || '',
           zone611001: zone.toUpperCase().startsWith('Y') ? 'YES' : 'NO',
@@ -383,7 +404,53 @@ class WeeklyCallImporter {
       }
     });
 
+    this._skipped = (this._skipped || 0) + Math.max(0, nonEmptyRows - candidateCalls.length);
     return candidateCalls;
+  }
+
+  /** Cleans up parsed calls with the school list: fills UDISE/block/district, flags doubtful rows. */
+  refineCalls(calls, opts) {
+    opts = opts || {};
+    const db = window.schoolDb && window.schoolDb.ready ? window.schoolDb : null;
+    const user = window.authStore && window.authStore.currentUser;
+    const isHead = !!(window.authStore && window.authStore.isReportingHead());
+    const myDistrict = (user && !isHead && user.district) || 'Nagapattinam';   // the Reporting Head's own "district" is not a real one
+    const key = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const title = (t) => String(t || '').toLowerCase().replace(/(^|[\s(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+    const GENERIC = new Set(['pums', 'pups', 'ghss', 'ghs', 'school', 'govt', 'government', 'panchayat', 'union', 'middle', 'primary', 'high', 'higher', 'secondary', 'hr', 'sec', 'the', 'and', 'municipal', 'mun']);
+    const words = (t) => String(t || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2 && !GENERIC.has(w));
+    const overlap = (a, b) => { const A = new Set(words(a)), B = new Set(words(b)); if (!A.size || !B.size) return 1; let n = 0; A.forEach(w => { if (B.has(w)) n++; }); return n / Math.min(A.size, B.size); };
+
+    const seen = new Set();
+    calls.forEach(c => {
+      c.warnings = [];
+      const udise = String(c.udise || '');
+      const placeholder = !udise || udise === '33190000000';
+      let rec = db && !placeholder && /^\d{11}$/.test(udise) ? db.get(udise) : null;
+      if (!rec && db && placeholder && c.schoolName) {
+        let hits = db.list.filter(x => key(x.schoolName) === key(c.schoolName));
+        if (hits.length > 1 && c.block) hits = hits.filter(x => key(x.block) === key(c.block));
+        if (hits.length > 1 && c.district) hits = hits.filter(x => key(x.district) === key(c.district));
+        if (hits.length === 1) { rec = hits[0]; c.udise = rec.udise; c.warnings.push('UDISE filled in from the school name'); }
+        else c.warnings.push(hits.length > 1 ? 'Several schools have this name: add the UDISE' : 'No UDISE and the school was not found');
+      }
+      if (rec) {
+        if (!c.block) c.block = rec.block;
+        if (!c.district) c.district = title(rec.district);
+        if (opts.ocr) c.schoolName = rec.schoolName;                                  // the list has the correct spelling
+        else if (overlap(c.schoolName, rec.schoolName) < 0.3) c.warnings.push('School name differs from the UDISE (' + rec.schoolName + ')');
+      } else if (!placeholder) {
+        if (!/^\d{11}$/.test(udise)) c.warnings.push('UDISE is not 11 digits');
+        else if (db) c.warnings.push('UDISE is not in the school list');
+      }
+      if (!c.block) c.block = '';
+      if (!c.district) { c.district = myDistrict; c.warnings.push('District is not in the file: set to ' + myDistrict); }
+      // the same ticket twice inside the file
+      const k = (c.udise || '') + '|' + String(c.issue || '').toLowerCase().slice(0, 60);
+      if (seen.has(k)) c.isDuplicate = true;
+      seen.add(k);
+    });
+    return calls;
   }
 
   applyParsedCalls(candidateCalls) {
@@ -399,12 +466,17 @@ class WeeklyCallImporter {
       c.isDuplicate = this.isDuplicateCall(c);
       return c;
     });
+    this.refineCalls(this.parsedCalls);
 
     const newCount = this.parsedCalls.filter(c => !c.isDuplicate).length;
     const dupCount = this.parsedCalls.length - newCount;
 
     if (statusText) {
-      statusText.textContent = `✅ Found ${this.parsedCalls.length} call tickets in Excel (${newCount} New Tickets, ${dupCount} Existing Duplicates Skipped).`;
+      const warn = this.parsedCalls.filter(c => c.warnings && c.warnings.length).length;
+      statusText.textContent = `✅ Found ${this.parsedCalls.length} call tickets in Excel (${newCount} New Tickets, ${dupCount} Existing Duplicates Skipped).` +
+        (this._sheetSummary ? ' Sheets: ' + this._sheetSummary + '.' : '') +
+        (this._skipped ? ' ' + this._skipped + ' other row(s) were skipped (blank, notes, or no school/UDISE).' : '') +
+        (warn ? ' ⚠️ ' + warn + ' row(s) need a check (see the warning in the Status column).' : '');
     }
     this.renderPreviewTable();
   }
@@ -445,6 +517,8 @@ class WeeklyCallImporter {
     let currentCall = null;
 
     lines.forEach((line) => {
+      // OCR often reads digits as letters inside a UDISE code (O for 0, I/l for 1, S for 5, B for 8): repair those first
+      line = line.replace(/\b33[0-9OoIlSB]{9}\b/g, m => m.replace(/[Oo]/g, '0').replace(/[Il]/g, '1').replace(/S/g, '5').replace(/B/g, '8'));
       // Find 11-digit UDISE pattern (e.g. 33190100101)
       const udiseMatch = line.match(/\b(33\d{9})\b/);
       
@@ -455,13 +529,18 @@ class WeeklyCallImporter {
         }
 
         const udiseCode = udiseMatch[1];
-        const cleanLine = line.replace(udiseCode, '').trim();
+        const at = line.indexOf(udiseCode);
+        const left = line.slice(0, at).replace(/^\s*\d{3,6}\s+/, '').trim();     // text before the code (a ticket number is dropped)
+        const right = line.slice(at + udiseCode.length).trim();                 // text after the code
+        // table rows: "ticket  school  UDISE  block  issue"  -> school on the left, the rest is the issue
+        // list rows:  "UDISE  school" with the issue on the next line -> school on the right
+        const cleanLine = left || right;
 
         currentCall = {
           udise: udiseCode,
           schoolName: cleanLine || 'PUPS SCHOOL',
-          block: 'Nagapattinam',
-          issue: 'Assigned Call via OCR',
+          block: '',
+          issue: left && right ? 'Assigned Call via OCR ' + right : 'Assigned Call via OCR',
           category: 'HELPLINE TICKET',
           contactNo: '',
           zone611001: 'NO',
@@ -483,6 +562,10 @@ class WeeklyCallImporter {
       this.parsedCalls.push(currentCall);
     }
 
+    this.parsedCalls.forEach(c => { c.isDuplicate = this.isDuplicateCall(c); });
+    this.refineCalls(this.parsedCalls, { ocr: true });
+    // the block name read from the image is not an issue: drop it from the start of the issue text
+    this.parsedCalls.forEach(c => { if (c.block) c.issue = c.issue.replace(new RegExp('^(Assigned Call via OCR )' + c.block.replace(/[^A-Za-z0-9 ]/g, '') + '\\s*', 'i'), '$1').trim(); });
     const newCount = this.parsedCalls.filter(c => !c.isDuplicate).length;
     const dupCount = this.parsedCalls.length - newCount;
 
@@ -518,7 +601,7 @@ class WeeklyCallImporter {
           <td class="font-mono">${c.udise}</td>
           <td>${c.block}</td>
           <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.issue}</td>
-          <td>${statusBadge}</td>
+          <td>${statusBadge}${c.warnings && c.warnings.length ? '<div style="font-size: 0.68rem; color: #b45309; font-weight: 700; margin-top: 0.2rem;">⚠️ ' + c.warnings.join('; ') + '</div>' : ''}</td>
         </tr>
       `;
     });
@@ -542,7 +625,19 @@ class WeeklyCallImporter {
         return;
       }
 
-      const callsToImport = [...this.parsedCalls];
+      let callsToImport = [...this.parsedCalls];
+      const user = window.authStore && window.authStore.currentUser;
+      if (user && window.authStore && !window.authStore.isReportingHead() && user.district) {
+        const k = (t) => String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, '');
+        const mine = k(user.district);
+        const own = callsToImport.filter(c => { const d = k(c.district); return !d || d.includes(mine) || mine.includes(d); });
+        const other = callsToImport.length - own.length;
+        if (other > 0) {
+          alert('⚠️ ' + other + ' ticket(s) belong to other districts. Engineers can only save tickets of their own district (' + user.district + '), so those ' + other + ' will NOT be imported. Ask the Reporting Head to import them.');
+          callsToImport = own;
+          if (!callsToImport.length) { return; }
+        }
+      }
       let addedCount = 0;
       let updatedCount = 0;
 

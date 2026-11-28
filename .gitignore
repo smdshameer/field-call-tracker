@@ -27,3 +27,13 @@ desktop.ini
 logs/
 *.log
 scratch/
+
+# Wrangler local state
+.wrangler/
+.dev.vars
+
+# Generated reports
+reports/
+
+# Contains personal phone numbers - never commit
+private/

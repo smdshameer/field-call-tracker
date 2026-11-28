@@ -82,6 +82,8 @@
           tabContentHtml = this.renderEngineersTab();
         } else if (this.currentTab === 'schools') {
           tabContentHtml = this.renderSchoolsTab();
+        } else if (this.currentTab === 'settings') {
+          tabContentHtml = this.renderSettingsTab();
         } else if (this.currentTab === 'assets') {
           tabContentHtml = this.renderAssetsTab();
         } else if (this.currentTab === 'reports') {
@@ -105,11 +107,17 @@
             sub: 'Manage field engineers, assign 1 to 3 districts, and reset login PINs',
             actionBtn: `<button type="button" onclick="window.adminViews.openAddEngineerModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> New Engineer</button>`
           },
+          'settings': {
+            title: 'App Settings',
+            icon: 'fa-sliders',
+            sub: 'Distance and travel, contact access and which features engineers can use',
+            actionBtn: ''
+          },
           'schools': {
-            title: 'Tamil Nadu School & AI Master Directory',
-            icon: 'fa-school',
-            sub: 'UDISE codes, school categories (PUPS/PUMS/GHSS), lab counts & AI contact numbers',
-            actionBtn: `<button type="button" onclick="window.adminViews.openAddSchoolModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> New School</button>`
+            title: 'School & AI Contact Directory',
+            icon: 'fa-address-book',
+            sub: 'AI (ICT instructor) phone numbers for every district, from the department Excel files',
+            actionBtn: `<button type="button" onclick="if(window.tnGeoDirectory){window.tnGeoDirectory.view='ai';window.openTnSchoolGeoDirectory();}" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none;"><i class="fas fa-address-book"></i> Open AI contacts</button>`
           },
           'assets': {
             title: 'ICT Hi-Tech Lab Hardware Assets & Defect Logs',
@@ -191,7 +199,7 @@
     renderOverviewTab(calls, total, completed, inProgress, notStarted, criticalAging, totalDefects) {
       const store = window.adminStore || {};
       const engCount = (store.state && store.state.engineers) ? store.state.engineers.filter(e => e.status === 'Active').length : 0;
-      const schoolCount = (store.state && store.state.schoolsMaster) ? store.state.schoolsMaster.length : 0;
+      const schoolCount = (window.schoolDb && window.schoolDb.ready) ? window.schoolDb.list.length : ((store.state && store.state.schoolsMaster) ? store.state.schoolsMaster.length : 0);
       
       const districtMap = {};
       calls.forEach(c => {
@@ -589,127 +597,285 @@
       }
     }
 
+    // ═══════════════════════════════════════════════════════
+    // APP SETTINGS (Reporting Head)
+    // ═══════════════════════════════════════════════════════
+    renderSettingsTab() {
+      setTimeout(() => this.loadAccountsTable(), 80);
+      const S = window.appSettings;
+      if (!S) return '<div style="padding: 1.5rem;">Settings are not available.</div>';
+      if (!S.loaded) { S.load().then(() => { if (this.currentTab === 'settings') this.render(); }); return '<div style="padding: 1.5rem; color: var(--text-muted, #64748b);">Loading settings...</div>'; }
+      const v = S.values;
+      const districts = (window.schoolDb && window.schoolDb.ready) ? window.schoolDb.districts : [];
+      const card = (title, intro, body) => '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; margin-bottom: 1rem;">' +
+        '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">' + title + '</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">' + intro + '</div></div>' +
+        '<div style="padding: 0.4rem 1.25rem;">' + body + '</div></div>';
+      const row = (label, help, control) => '<div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.8rem 0; border-bottom: 1px solid var(--border-color, #f1f5f9);">' +
+        '<div style="flex: 1 1 260px;"><div style="font-weight: 700; font-size: 0.88rem;">' + label + '</div><div style="font-size: 0.75rem; color: var(--text-muted, #64748b); line-height: 1.4;">' + help + '</div></div>' + control + '</div>';
+      const num = (id, val, min, max, step) => '<input type="number" id="' + id + '" value="' + val + '" min="' + min + '" max="' + max + '" step="' + step + '" style="width: 110px; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem; font-weight: 700;">';
+      const sw = (id, on) => '<label style="display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; font-size: 0.85rem; cursor: pointer;"><input type="checkbox" id="' + id + '" ' + (on ? 'checked' : '') + ' style="width: 20px; height: 20px; cursor: pointer;"> <span>On</span></label>';
+      const aiOn = v.features.aiContacts && v.contacts.engineersSeeAi;
+      const hmOn = v.features.hmContacts && v.contacts.engineersSeeHm;
+      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts' };
+      const show = (x) => (x === true ? 'on' : x === false ? 'off' : x === '' ? '(own district)' : x);
+      const hist = (S.meta.history || []).slice(0, 5).map(h => '<div style="font-size: 0.78rem; padding: 0.35rem 0; border-top: 1px solid var(--border-color, #f1f5f9);"><strong>' + h.byName + '</strong> &middot; ' + new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.reset ? ' &middot; <em>reset to standard values</em>' : '') +
+        '<div style="color: var(--text-muted, #64748b);">' + h.diff.map(d => (labels[d.key] || d.key) + ': ' + show(d.from) + ' to ' + show(d.to)).join(' &middot; ') + '</div></div>').join('');
+
+      return '<div style="max-width: 860px;">' +
+        card('Distance and travel', 'Used for every distance, conveyance amount and the daily target.',
+          row('Road-distance factor', 'Estimated road km = straight-line km times this number. Raise it if estimates run low. Exact road distances (the button in the finder) ignore it.', num('setRoadFactor', v.distance.roadFactor, 1, 2.5, 0.05)) +
+          row('Conveyance rate per km (Rs)', 'Used for engineers who have not set their own rate in their profile. Distances themselves are always measured from each engineer\'s base location on the map (see Engineer accounts below).', num('setRate', v.distance.ratePerKm, 0, 100, 0.5)) +
+          row('Daily call target', 'Calls an engineer should complete per day (shown on the dashboard and in reports). An engineer\'s own target in their profile still wins.', num('setTarget', v.distance.dailyTarget, 1, 50, 1))) +
+        card('Contacts and data', 'Who can see and correct phone numbers. You, the Reporting Head, always can. Switching a contact list off also stops the server from giving it to engineers.',
+          row('AI contacts for engineers', 'Show the AI name and Call / WhatsApp buttons on tickets, routes and the finder.', sw('setAi', aiOn)) +
+          row('Headmaster (HM) contacts for engineers', 'Show the headmaster name and Call / WhatsApp buttons.', sw('setHm', hmOn)) +
+          row('Engineers can report wrong numbers and locations', 'Shows the flag buttons. Reports appear on the "School & AI Contact Directory" tab.', sw('setReport', v.contacts.engineersCanReport)) +
+          row('Engineers can open other districts\' contacts', 'Off = an engineer sees contacts of their own district only.', sw('setOther', v.contacts.engineersOtherDistricts))) +
+        card('Accounts and login', 'Who can create an account, how long a login lasts and how strict passwords are.',
+          row('Allow people to create their own account', 'Off = only you can add engineers (recommended). On = a "Create New Account" button shows on the login screen and anyone can register as an engineer for any district.', sw('setSignup', v.accounts.allowSignup)) +
+          row('Sign out after being idle (minutes)', 'An engineer who does nothing for this long must sign in again.', num('setSessionMin', v.accounts.sessionMinutes, 5, 480, 5)) +
+          row('Longest a login lasts (hours)', 'Even an active engineer must sign in again after this long.', num('setTokenHours', v.accounts.tokenHours, 1, 72, 1)) +
+          row('Shortest password allowed (characters)', 'Applies to new accounts, password resets and passwords you set.', num('setMinPw', v.accounts.minPasswordLength, 8, 20, 1)) +
+          row('Wrong passwords before an account is locked', 'After this many wrong passwords in 15 minutes the account is locked for a while.', num('setMaxFails', v.accounts.maxFailedLogins, 3, 30, 1))) +
+        '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; margin-bottom: 1rem;">' +
+          '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">Engineer accounts</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">Switch a login off or on, or give someone a new password. A switched-off engineer is signed out within seconds. These buttons act at once and do not need Save.</div></div>' +
+          '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><thead><tr style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);"><th style="padding: 0.6rem 1rem;">Name</th><th style="padding: 0.6rem 1rem;">Employee ID</th><th style="padding: 0.6rem 1rem;">District</th><th style="padding: 0.6rem 1rem;">Base location (GPS)</th><th style="padding: 0.6rem 1rem;">Login</th><th style="padding: 0.6rem 1rem; text-align: right;">Actions</th></tr></thead><tbody id="adminAccountsBody"><tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">Loading...</td></tr></tbody></table></div></div>' +
+        card('Features for engineers', 'Switch parts of the app off for engineers. They disappear from the menus.',
+          row('Route planner', 'Multi-stop route planning and the conveyance calculation.', sw('setRoute', v.features.routePlanner)) +
+          row('Distance finder', 'The school directory with distances, AI contacts and visit plans.', sw('setFinder', v.features.distanceFinder))) +
+        '<div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.25rem 0 1rem;">' +
+          '<button type="button" class="btn btn-primary" style="font-weight: 800;" onclick="window.adminViews.saveSettings()"><i class="fas fa-floppy-disk"></i> Save changes</button>' +
+          '<button type="button" class="btn btn-outline" onclick="window.adminViews.resetSettings()">Reset to standard values</button>' +
+          '<span id="adminSettingsStatus" style="font-size: 0.82rem; font-weight: 700;"></span></div>' +
+        '<div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">' + (S.meta.updatedAt ? 'Last changed by <strong>' + S.meta.updatedBy + '</strong> on ' + new Date(S.meta.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'No changes yet: standard values are in use.') + ' Engineers get new settings when they next open the app or return to it.</div>' +
+        (hist ? '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.75rem 1.25rem;"><div style="font-weight: 800; font-size: 0.85rem; margin-bottom: 0.25rem;">Recent changes</div>' + hist + '</div>' : '') +
+        '</div>';
+    }
+
+    async loadAccountsTable() {
+      const body = document.getElementById('adminAccountsBody');
+      if (!body || !window.authStore) return;
+      await window.authStore.refreshUsers();
+      const list = window.authStore.users.filter(u => u.role === 'FIELD_ENGINEER');
+      if (!list.length) { body.innerHTML = '<tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">No engineer accounts yet.</td></tr>'; return; }
+      body.innerHTML = list.map(u => {
+        const emp = String(u.empId).replace(/'/g, "\\'");
+        return '<tr style="border-top: 1px solid var(--border-color, #f1f5f9);"><td style="padding: 0.6rem 1rem; font-weight: 700;">' + u.name + '</td><td style="padding: 0.6rem 1rem;">' + u.empId + '</td><td style="padding: 0.6rem 1rem;">' + (u.district || '') + '</td>' +
+          '<td style="padding: 0.6rem 1rem; font-size: 0.8rem;">' + (u.homeGps ? '<span style="font-family: monospace;">' + u.homeGps + '</span> <a href="https://www.google.com/maps/search/?api=1&query=' + u.homeGps + '" target="_blank" rel="noopener">map</a>' : '<span style="color: #b45309; font-weight: 700;">not set</span>') + '</td>' +
+          '<td style="padding: 0.6rem 1rem; font-weight: 800; color: ' + (u.disabled ? '#b91c1c' : '#047857') + ';">' + (u.disabled ? 'Switched off' : 'Active') + '</td>' +
+          '<td style="padding: 0.6rem 1rem; text-align: right; white-space: nowrap;"><button type="button" class="btn btn-xs btn-outline" style="margin-right: 0.35rem;" onclick="window.adminViews.setAccountBase(\'' + emp + '\')">Set base</button><button type="button" class="btn btn-xs btn-outline" style="margin-right: 0.35rem;" onclick="window.adminViews.toggleAccount(\'' + emp + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? 'Switch on' : 'Switch off') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-outline" onclick="window.adminViews.resetAccountPassword(\'' + emp + '\')">New password</button></td></tr>';
+      }).join('');
+    }
+
+    /** Reporting Head: save an engineer's base location on the map (paste coordinates or a Google Maps link; empty clears it). */
+    async setAccountBase(empId) {
+      const s = document.getElementById('adminSettingsStatus');
+      if (window.mapPicker) {   // pick the engineer's spot on a map
+        const u = (window.authStore.users || []).find(x => String(x.empId) === String(empId)) || {};
+        const cur = String(u.homeGps || '').split(',').map(parseFloat);
+        const p = await window.mapPicker.pick({ lat: cur[0], lng: cur[1], title: 'Base location of ' + (u.name || 'this engineer') });
+        if (!p) return;
+        try { await window.authStore.adminUpsertUser(empId, { homeGps: p.lat + ',' + p.lng }); await this.loadAccountsTable(); if (s) { s.textContent = 'Base location saved.'; s.style.color = '#047857'; } }
+        catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+        return;
+      }
+      const text = window.prompt('Paste this engineer\'s base location from Google Maps (right-click the spot, click the numbers to copy), for example 10.8658, 79.7966. Leave empty to clear it.');
+      if (text === null) return;
+      const m = String(text).match(/(-?\d{1,2}\.\d{3,})\s*[,/ ]\s*(-?\d{2,3}\.\d{3,})/);
+      if (text.trim() !== '' && !m) { if (s) { s.textContent = 'Could not read that location.'; s.style.color = '#b91c1c'; } return; }
+      try { await window.authStore.adminUpsertUser(empId, { homeGps: m ? m[1] + ',' + m[2] : '' }); await this.loadAccountsTable(); if (s) { s.textContent = m ? 'Base location saved.' : 'Base location cleared.'; s.style.color = '#047857'; } }
+      catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+    }
+
+    async toggleAccount(empId, disabled) {
+      const s = document.getElementById('adminSettingsStatus');
+      try { await window.authStore.adminUpsertUser(empId, { disabled }); await this.loadAccountsTable(); if (s) { s.textContent = disabled ? 'Account switched off.' : 'Account switched on.'; s.style.color = '#047857'; } }
+      catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+    }
+
+    async resetAccountPassword(empId) {
+      const min = window.appSettings ? window.appSettings.minPassword() : 8;
+      const pw = window.prompt('Type a new password for this engineer (at least ' + min + ' characters). Tell them to change it after signing in.');
+      if (!pw) return;
+      const s = document.getElementById('adminSettingsStatus');
+      try { await window.authStore.adminUpsertUser(empId, { password: pw }); if (s) { s.textContent = 'New password saved.'; s.style.color = '#047857'; } }
+      catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+    }
+
+    async saveSettings() {
+      const g = (id) => document.getElementById(id);
+      const status = g('adminSettingsStatus');
+      const say = (t, ok) => { if (status) { status.textContent = t; status.style.color = ok ? '#047857' : '#b91c1c'; } };
+      const ai = g('setAi').checked, hm = g('setHm').checked;
+      const change = {
+        distance: { roadFactor: parseFloat(g('setRoadFactor').value), ratePerKm: parseFloat(g('setRate').value), dailyTarget: parseInt(g('setTarget').value, 10) },
+        contacts: { engineersSeeAi: ai, engineersSeeHm: hm, engineersCanReport: g('setReport').checked, engineersOtherDistricts: g('setOther').checked },
+        features: { routePlanner: g('setRoute').checked, distanceFinder: g('setFinder').checked, aiContacts: ai, hmContacts: hm },
+        accounts: { allowSignup: g('setSignup').checked, sessionMinutes: parseInt(g('setSessionMin').value, 10), tokenHours: parseInt(g('setTokenHours').value, 10), minPasswordLength: parseInt(g('setMinPw').value, 10), maxFailedLogins: parseInt(g('setMaxFails').value, 10) }
+      };
+      for (const k of ['roadFactor', 'ratePerKm', 'dailyTarget']) if (Number.isNaN(change.distance[k])) { say('Please fill in every number.', false); return; }
+      for (const k of ['sessionMinutes', 'tokenHours', 'minPasswordLength', 'maxFailedLogins']) if (Number.isNaN(change.accounts[k])) { say('Please fill in every number.', false); return; }
+      say('Saving...', true);
+      try {
+        const r = await window.appSettings.save(change);
+        this.render();
+        const s2 = document.getElementById('adminSettingsStatus');
+        if (s2) { s2.textContent = r.changed ? 'Saved. ' + r.changed + ' setting' + (r.changed > 1 ? 's' : '') + ' changed.' : 'Nothing changed.'; s2.style.color = '#047857'; }
+      } catch (e) { say(e.message, false); }
+    }
+
+    async resetSettings() {
+      if (!window.confirm('Put every setting back to its standard value?')) return;
+      try { await window.appSettings.reset(); this.render(); } catch (e) { const s = document.getElementById('adminSettingsStatus'); if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+    }
+
     renderSchoolsTab() {
-      const store = window.adminStore || {};
-      const allDistricts = store.districts || [
-        'Ariyalur', 'Chengalpattu', 'Chennai', 'Coimbatore', 'Cuddalore', 'Dharmapuri', 'Dindigul', 'Erode',
-        'Kallakurichi', 'Kancheepuram', 'Kanniyakumari', 'Karur', 'Krishnagiri', 'Madurai', 'Mayiladuthurai',
-        'Nagapattinam', 'Namakkal', 'Nilgiris', 'Perambalur', 'Pudukkottai', 'Ramanathapuram', 'Ranipet',
-        'Salem', 'Sivagangai', 'Tenkasi', 'Thanjavur', 'Theni', 'Thoothukudi', 'Tiruchirappalli',
-        'Tirunelveli', 'Tirupathur', 'Tiruppur', 'Tiruvallur', 'Tiruvannamalai', 'Tiruvarur', 'Vellore',
-        'Viluppuram', 'Virudhunagar'
-      ];
-      const allSchools = (store.state && Array.isArray(store.state.schoolsMaster)) ? store.state.schoolsMaster : [];
-      const totalOriginalCount = allSchools.length;
-
-      // Compute available blocks (dynamic cascading from district filter)
-      const blocksSource = this.schoolDistrictFilter !== 'ALL' 
-        ? allSchools.filter(s => s.district && s.district.toLowerCase() === this.schoolDistrictFilter.toLowerCase())
-        : allSchools;
-      const availableBlocks = [...new Set(blocksSource.map(s => (s.block || '').trim()).filter(b => b))].sort();
-
-      const filteredSchools = this.getFilteredSchools();
-      const rows = this.renderSchoolRows(filteredSchools);
-
+      setTimeout(() => this.loadAiDistrictTable(), 60);
       return `
-        <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.05));">
-          <!-- 🔍 SEARCH BAR & FILTER TOOLBAR (Properly Aligned Single-Row Flex) -->
-          <div style="padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--border-color, #e2e8f0); background: var(--bg-main, #f8fafc); display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
-            
-            <!-- Search Box with Icon and Live Filter -->
-            <div class="search-box" style="flex: 1 1 260px; min-width: 220px; position: relative;">
-              <i class="fas fa-search" style="position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--text-muted, #64748b); font-size: 0.85rem; pointer-events: none;"></i>
-              <input type="text" 
-                     id="adminSchoolSearchInput" 
-                     value="${this.schoolSearchQuery || ''}" 
-                     oninput="window.adminViews.handleSchoolSearch(this.value)" 
-                     placeholder="Search school name, UDISE, district, block, AI name, phone..." 
-                     class="form-control search-input" 
-                     style="padding-left: 2.35rem; padding-right: 2rem; border-radius: 8px; font-size: 0.84rem; height: 38px; width: 100%; border: 1px solid var(--border-color, #cbd5e1); background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-              ${this.schoolSearchQuery ? `<button type="button" onclick="window.adminViews.clearSchoolFilters()" style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.85rem;" title="Clear search"><i class="fas fa-times-circle"></i></button>` : ''}
-            </div>
-
-            <!-- District Filter -->
-            <select id="adminSchoolDistrictFilter" 
-                    onchange="window.adminViews.handleSchoolDistrictFilter(this.value)" 
-                    class="filter-select" 
-                    style="flex: 0 1 170px; min-width: 145px; border-radius: 8px; font-size: 0.82rem; height: 38px; font-weight: 600; border: 1px solid var(--border-color, #cbd5e1); background: #ffffff; cursor: pointer;">
-              <option value="ALL" ${this.schoolDistrictFilter === 'ALL' ? 'selected' : ''}>All Districts (38)</option>
-              ${allDistricts.map(d => `<option value="${d}" ${this.schoolDistrictFilter === d ? 'selected' : ''}>${d}</option>`).join('')}
-            </select>
-
-            <!-- 🏛️ Block / Taluk Filter (Dynamic Cascading) -->
-            <select id="adminSchoolBlockFilter" 
-                    onchange="window.adminViews.handleSchoolBlockFilter(this.value)" 
-                    class="filter-select" 
-                    style="flex: 0 1 155px; min-width: 130px; border-radius: 8px; font-size: 0.82rem; height: 38px; font-weight: 600; border: 1px solid var(--border-color, #cbd5e1); background: #ffffff; cursor: pointer;">
-              <option value="ALL" ${this.schoolBlockFilter === 'ALL' ? 'selected' : ''}>All Blocks${availableBlocks.length > 0 ? ' (' + availableBlocks.length + ')' : ''}</option>
-              ${availableBlocks.map(b => `<option value="${b}" ${this.schoolBlockFilter === b ? 'selected' : ''}>${b}</option>`).join('')}
-            </select>
-
-            <!-- Category Filter -->
-            <select id="adminSchoolCategoryFilter" 
-                    onchange="window.adminViews.handleSchoolCategoryFilter(this.value)" 
-                    class="filter-select" 
-                    style="flex: 0 1 125px; min-width: 110px; border-radius: 8px; font-size: 0.82rem; height: 38px; font-weight: 600; border: 1px solid var(--border-color, #cbd5e1); background: #ffffff; cursor: pointer;">
-              <option value="ALL" ${this.schoolCategoryFilter === 'ALL' ? 'selected' : ''}>All Types</option>
-              <option value="PUMS" ${this.schoolCategoryFilter === 'PUMS' ? 'selected' : ''}>PUMS</option>
-              <option value="PUPS" ${this.schoolCategoryFilter === 'PUPS' ? 'selected' : ''}>PUPS</option>
-              <option value="GHS" ${this.schoolCategoryFilter === 'GHS' ? 'selected' : ''}>GHS</option>
-              <option value="GHSS" ${this.schoolCategoryFilter === 'GHSS' ? 'selected' : ''}>GHSS</option>
-              <option value="HSS" ${this.schoolCategoryFilter === 'HSS' ? 'selected' : ''}>HSS</option>
-            </select>
-
-            <!-- Reset Button if Active Filter -->
-            ${(this.schoolSearchQuery || this.schoolDistrictFilter !== 'ALL' || this.schoolBlockFilter !== 'ALL' || this.schoolCategoryFilter !== 'ALL') ? `
-              <button type="button" onclick="window.adminViews.clearSchoolFilters()" class="btn btn-sm btn-outline" style="border-radius: 8px; font-size: 0.78rem; height: 38px; font-weight: 700; color: #ef4444; border-color: rgba(239,68,68,0.3); cursor: pointer; white-space: nowrap; padding: 0 0.75rem;" title="Reset filters">
-                <i class="fas fa-rotate-left"></i> Reset
-              </button>
-            ` : ''}
-
-            <!-- Bulk Import CSV Button -->
-            <button type="button" onclick="window.adminViews.openBulkImportSchoolsModal()" class="btn btn-sm btn-outline" style="font-weight: 700; border-radius: 8px; cursor: pointer; font-size: 0.78rem; height: 38px; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; padding: 0 0.85rem;">
-              <i class="fas fa-file-import"></i> Bulk Import CSV
-            </button>
-
-            <!-- 🗺️ 38-District GPS Map & StackSchools Importer -->
-            <button type="button" onclick="if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory();" class="btn btn-sm" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; font-weight: 700; border-radius: 8px; border: none; cursor: pointer; font-size: 0.78rem; height: 38px; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; padding: 0 0.85rem; box-shadow: 0 2px 6px rgba(2,132,199,0.25);">
-              <i class="fas fa-map-location-dot"></i> TN Schools Geo-Map & StackSchools
-            </button>
-
+        <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden;">
+          <div style="padding: 1rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0); font-size: 0.85rem; color: var(--text-secondary, #475569); line-height: 1.5;">
+            <strong style="color: var(--text-primary, #0f172a);">AI contact numbers for all districts.</strong>
+            Pick a district to call or WhatsApp an AI, see the schools each AI covers, or download the list.
+            The numbers come from the department Excel files; to change one, update the Excel file and load it again.
+            <span id="adminAiTotals" style="display: block; margin-top: 0.35rem; font-weight: 700; color: #1e40af;"></span>
+            <span style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.5rem;">
+              <button type="button" class="btn btn-sm btn-outline" style="font-weight: 700;" onclick="window.adminViews.downloadCorrections()"><i class="fas fa-file-arrow-down"></i> Download all corrections</button>
+              <span id="adminCorrStatus" style="font-size: 0.78rem;"></span>
+            </span>
           </div>
-
-          <!-- Secondary Counter Strip -->
-          <div style="padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--border-color, #e2e8f0); background: #ffffff; display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-muted, #64748b);">
-            <div id="adminSchoolCountBadge">
-              <i class="fas fa-list-check" style="color: #2563eb;"></i> Directory Records: <strong>${filteredSchools.length}</strong> / ${totalOriginalCount} Schools
-            </div>
-            <div style="font-size: 0.72rem;">
-              Instant real-time search
-            </div>
-          </div>
-
-          <!-- Table Body Grid -->
+          <div id="adminAiReports"></div>
           <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse; text-align: left;">
               <thead>
                 <tr style="background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0); font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);">
-                  <th style="padding: 0.75rem 1rem;">UDISE</th>
-                  <th style="padding: 0.75rem 1rem;">School & Location</th>
-                  <th style="padding: 0.75rem 1rem;">Category</th>
-                  <th style="padding: 0.75rem 1rem;">Labs</th>
-                  <th style="padding: 0.75rem 1rem;">AI Contact</th>
+                  <th style="padding: 0.75rem 1rem;">District</th>
+                  <th style="padding: 0.75rem 1rem;">AIs</th>
+                  <th style="padding: 0.75rem 1rem;" title="At the time the Excel data was loaded">No phone</th>
+                  <th style="padding: 0.75rem 1rem;" title="At the time the Excel data was loaded">Schools without an AI</th>
                   <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
                 </tr>
               </thead>
-              <tbody id="adminSchoolTableBody">${rows}</tbody>
+              <tbody id="adminAiDistrictBody"><tr><td colspan="5" style="padding: 1.5rem 1rem; color: var(--text-muted, #64748b);">Loading districts...</td></tr></tbody>
             </table>
           </div>
-          <div id="adminSchoolCountSummary" style="padding: 0.75rem 1.25rem; border-top: 1px solid var(--border-color, #e2e8f0); background: var(--bg-main, #f8fafc); font-size: 0.72rem; color: var(--text-muted, #64748b); text-align: right;">
-            Showing <strong>${filteredSchools.length}</strong> of <strong>${totalOriginalCount}</strong> schools in directory
-          </div>
-        </div>
-      `;
+        </div>`;
+    }
+
+    async loadAiReports() {
+      const box = document.getElementById('adminAiReports');
+      if (!box || !window.aiDirectory || !window.authStore || !window.authStore.isReportingHead()) return;
+      const list = await window.aiDirectory.reports();
+      if (!list.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div style="padding: 0.85rem 1.25rem; background: #fffbeb; border-bottom: 1px solid #fde68a;">' +
+        '<div style="font-weight: 800; font-size: 0.85rem; margin-bottom: 0.5rem;">Reports from engineers (' + list.length + ')</div>' +
+        list.map(r => '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; padding: 0.4rem 0; border-top: 1px solid #fde68a; font-size: 0.8rem;">' +
+          '<div style="flex: 1 1 260px;"><span style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase; color: #92400e;">' + ({ gps: 'School location', hm: 'Headmaster number', ai: 'AI number' }[r.kind] || 'AI number') + '</span> <strong>' + r.aiName + '</strong> (' + r.district + ') &middot; ' + (r.note || '') +
+          (r.suggestedPhone ? ' &middot; suggested number <strong style="font-family: monospace;">' + r.suggestedPhone + '</strong>' : '') +
+          (r.suggestedLat ? ' &middot; suggested location <strong style="font-family: monospace;">' + r.suggestedLat + ', ' + r.suggestedLng + '</strong>' : '') +
+          '<div style="color: var(--text-muted, #64748b); font-size: 0.72rem;">from ' + r.byName + ', ' + new Date(r.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + '</div></div>' +
+          '<button type="button" class="btn btn-xs btn-primary" onclick="window.adminViews.openAiReport(\'' + r.id + '\')">Open</button>' +
+          '<button type="button" class="btn btn-xs btn-outline" onclick="window.adminViews.resolveAiReport(\'' + r.id + '\')">Done</button></div>').join('') + '</div>';
+      this._aiReports = list;
+    }
+
+    openAiReport(id) {
+      const r = (this._aiReports || []).find(x => x.id === id);
+      if (!r) return;
+      const g = window.tnGeoDirectory;
+      g.selectedDistrict = r.district; g.selectedBlock = 'ALL';
+      if (r.kind === 'gps' || r.kind === 'hm') { g.view = 'schools'; g.searchQuery = r.hub; g.sortBy = 'name'; g.noAiOnly = false; }
+      else { g.view = 'ai'; g.searchQuery = r.aiName; }
+      g.openModal();
+    }
+
+    async resolveAiReport(id) {
+      try { await window.aiDirectory.resolveReport(id); } catch (e) { return; }
+      this.loadAiReports();
+    }
+
+    async loadAiDistrictTable() {
+      this.loadAiReports();
+      const body = document.getElementById('adminAiDistrictBody');
+      if (!body || !window.aiDirectory) return;
+      let list = await window.aiDirectory.districts();
+      const user = window.authStore && window.authStore.currentUser;
+      if (!list.length && user && user.district) list = [{ district: String(user.district).toUpperCase(), ais: null }];   // engineers: own district only
+      if (!list.length) { body.innerHTML = '<tr><td colspan="3" style="padding: 1.5rem 1rem; color: var(--text-muted, #64748b);">No AI directory has been loaded yet.</td></tr>'; return; }
+      const total = list.reduce((n, d) => n + (d.ais || 0), 0);
+      const totals = document.getElementById('adminAiTotals');
+      if (totals && total) totals.textContent = total + ' AIs in ' + list.length + ' districts';
+      body.innerHTML = list.map(d => {
+        const name = d.district.replace(/'/g, "\\'");
+        return '<tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">' +
+          '<td style="padding: 0.7rem 1rem; font-weight: 700;">' + d.district + '</td>' +
+          '<td style="padding: 0.7rem 1rem;">' + (d.ais == null ? '' : d.ais) + '</td>' +
+          '<td style="padding: 0.7rem 1rem;' + (d.noPhone ? 'color:#b45309;font-weight:700' : '') + '">' + (d.noPhone == null ? '' : d.noPhone) + '</td>' +
+          '<td style="padding: 0.7rem 1rem;">' + (d.uncovered == null ? '' : d.uncovered) + '</td>' +
+          '<td style="padding: 0.7rem 1rem; text-align: right; white-space: nowrap;">' +
+            '<button type="button" class="btn btn-xs btn-primary" style="font-weight: 700; margin-right: 0.35rem;" onclick="window.adminViews.openAiContacts(\'' + name + '\')"><i class="fas fa-address-book"></i> Open AI contacts</button>' +
+            '<button type="button" class="btn btn-xs btn-outline" style="font-weight: 700; margin-right: 0.35rem;" onclick="window.aiDirectory.exportCsv(\'' + name + '\')"><i class="fas fa-download"></i> Download</button>' +
+            '<button type="button" class="btn btn-xs btn-outline" style="font-weight: 700;" onclick="window.aiDirectory.exportGapsCsv(\'' + name + '\')" title="What is missing in this district"><i class="fas fa-list-check"></i> Gaps list</button>' +
+          '</td></tr>';
+      }).join('');
+    }
+
+    /** One CSV with every correction made in the app (old value, new value, who, when) to update the Excel files. */
+    async downloadCorrections() {
+      const status = document.getElementById('adminCorrStatus');
+      const say = (t) => { if (status) status.textContent = t; };
+      say('Collecting corrections...');
+      let c;
+      try {
+        const res = await window.authStore.authFetch('/api/corrections', { cache: 'no-store' });
+        c = await res.json();
+        if (!res.ok || !c.success) throw new Error(c.error || 'failed');
+      } catch (e) { say('Could not load the corrections: ' + e.message); return; }
+
+      const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const day = (t) => new Date(t).toISOString().slice(0, 10);
+      const rows = [];
+      const add = (kind, district, block, code, school, person, oldV, newV, r) => rows.push([kind, district, block, code, school, person, oldV, newV, r.byName, day(r.at), r.note || ''].map(q).join(','));
+      const db = window.schoolDb && window.schoolDb.ready ? window.schoolDb : null;
+
+      for (const r of c.ai) {
+        if ((r.newPhone || '') !== (r.oldPhone || '')) add('AI phone number', r.district, r.block, r.id, r.hubName, r.newName, r.oldPhone, r.newPhone || '(removed)', r);
+        if (r.newName && r.newName !== r.oldName) add('AI name', r.district, r.block, r.id, r.hubName, r.newName, r.oldName, r.newName, r);
+      }
+      for (const r of c.assignments) {
+        const sc = db && db.get(r.udise);
+        add('School given to an AI', r.district, sc ? sc.block : '', r.udise, sc ? sc.schoolName : '', r.aiName + ' (' + r.aiPhone + ')', 'no AI', r.aiName + ' - ' + r.hubName, r);
+      }
+      for (const r of c.hm) {
+        const sc = db && db.get(r.udise);
+        if ((r.newPhone || '') !== (r.oldPhone || '')) add('Headmaster phone number', r.district, sc ? sc.block : '', r.udise, sc ? sc.schoolName : '', r.newName, r.oldPhone, r.newPhone || '(removed)', r);
+        if (r.newName && r.newName !== r.oldName) add('Headmaster name', r.district, sc ? sc.block : '', r.udise, sc ? sc.schoolName : '', r.newName, r.oldName, r.newName, r);
+      }
+      for (const r of c.gps) {
+        const sc = db && db.get(r.udise);
+        const oldLat = sc ? (sc.gpsFix ? sc.origLat : sc.lat) : null, oldLng = sc ? (sc.gpsFix ? sc.origLng : sc.lng) : null;
+        add('School location', sc ? sc.district : '', sc ? sc.block : '', r.udise, sc ? sc.schoolName : '', '', oldLat != null ? oldLat + ', ' + oldLng : '', r.lat + ', ' + r.lng, r);
+      }
+      if (!rows.length) { say('No corrections have been made yet.'); return; }
+
+      const header = ['What changed', 'District', 'Block', 'UDISE / AI id', 'School or hub school', 'Person', 'Old value (in Excel)', 'New value', 'Changed by', 'Date', 'Note'].join(',');
+      const blob = new Blob(['\ufeff' + [header].concat(rows).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'corrections-' + day(Date.now()) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      say(rows.length + ' corrections downloaded.');
+    }
+
+    openAiContacts(district) {
+      const g = window.tnGeoDirectory;
+      if (!g) return;
+      g.view = 'ai';
+      g.selectedDistrict = district;
+      g.selectedBlock = 'ALL';
+      g.searchQuery = '';
+      g.openModal();
     }
 
     // ═══════════════════════════════════════════════════════
@@ -725,9 +891,11 @@
       const smartCatalog = hardwareDefs.SMART_CLASSROOM || [];
 
       // Calculate totals across all schools
-      const totalSchools = schools.length;
+      const realDb = window.schoolDb && window.schoolDb.ready ? window.schoolDb.list : null;
+      const totalSchools = realDb ? realDb.length : schools.length;
       let totalLabs = 0;
-      schools.forEach(s => {
+      if (realDb) totalLabs = realDb.filter(x => x.type === 'HTL').length;
+      (realDb ? [] : schools).forEach(s => {
         totalLabs += (parseInt(s.labCount) || 1);
       });
       if (totalLabs === 0 && totalSchools > 0) totalLabs = totalSchools;
@@ -1811,21 +1979,13 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
         `<option value="Other Hardware Component">Other Hardware Component</option>`
       ].join('');
 
-      let schoolOptions = '';
-      if (schools.length > 0) {
-        schoolOptions = schools.map(s => `<option value="${s.udise}">${s.schoolName} (${s.district}) - ${s.udise}</option>`).join('');
-      } else {
-        schoolOptions = `<option value="">No schools in directory (Enter manually)</option>`;
-      }
 
       this._showModal('adminAddDefectModal', 'Log ICT Hardware Defect / Replacement', `
         <div style="display: flex; flex-direction: column; gap: 0.85rem; padding: 0.5rem 0;">
           <div>
             <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Select School *</label>
-            <select id="defectSchoolSelect" onchange="window.adminViews.onDefectSchoolChange(this.value)" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem;">
-              <option value="">-- Choose School from Directory --</option>
-              ${schoolOptions}
-            </select>
+            <input type="text" id="defectSchoolSelect" list="defectSchoolList" autocomplete="off" oninput="window.adminViews.onDefectSchoolChange(this.value)" placeholder="Type the school name or UDISE code, then pick it from the list" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem;">
+            <datalist id="defectSchoolList"></datalist>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
@@ -1881,7 +2041,7 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
       `, () => {
         const udise = document.getElementById('defectUdise').value.trim();
         const schoolSelect = document.getElementById('defectSchoolSelect');
-        const selectedSchoolName = schoolSelect.options[schoolSelect.selectedIndex] ? schoolSelect.options[schoolSelect.selectedIndex].text.split('(')[0].trim() : 'School';
+        const selectedSchoolName = (schoolSelect.value || '').split(' (')[0].trim() || 'School';
         const district = document.getElementById('defectDistrict').value.trim() || 'NAGAPATTINAM';
         const labNo = document.getElementById('defectLabNo').value;
         const itemName = document.getElementById('defectItemName').value;
@@ -1910,16 +2070,25 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
       }, 'Save Defect Log');
     }
 
-    onDefectSchoolChange(udise) {
-      if (!udise) return;
-      const store = window.adminStore || {};
-      const schools = (store.state && store.state.schoolsMaster) || [];
-      const sch = schools.find(s => s.udise === udise);
-      if (sch) {
+    /** Type-ahead for the defect log: searches all schools, fills UDISE and district when one is picked. */
+    onDefectSchoolChange(text) {
+      const value = String(text || '').trim();
+      const db = window.schoolDb;
+      if (!value || !db || !db.ready) return;
+      const list = document.getElementById('defectSchoolList');
+      const code = (value.match(/\b\d{11}\b/) || [])[0];
+      const picked = code ? db.get(code) : null;
+      if (picked) {
         const uInput = document.getElementById('defectUdise');
         const dInput = document.getElementById('defectDistrict');
-        if (uInput) uInput.value = sch.udise;
-        if (dInput) dInput.value = sch.district;
+        if (uInput) uInput.value = picked.udise;
+        if (dInput) dInput.value = picked.district;
+        const typeSel = document.getElementById('defectLabNo');
+        if (typeSel && picked.type === 'SB') typeSel.value = 'Smart Classroom';
+        return;
+      }
+      if (list && value.length >= 3) {
+        list.innerHTML = db.search(value, { limit: 20 }).map(x => '<option value="' + x.schoolName.replace(/"/g, '&quot;') + ' (' + x.district + ') - ' + x.udise + '"></option>').join('');
       }
     }
 

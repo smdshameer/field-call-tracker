@@ -100,6 +100,11 @@ try {
                 if ($localPath -eq "/") { $localPath = "/index.html" }
 
                 $filePath = Join-Path $root ($localPath -replace "/", "\")
+                if (-not (Test-Path $filePath -PathType Leaf)) {
+                    # static assets (school database) live in /public, same as the Cloudflare assets folder
+                    $alt = Join-Path (Join-Path $root "public") ($localPath -replace "/", "\")
+                    if (Test-Path $alt -PathType Leaf) { $filePath = $alt }
+                }
 
                 if (Test-Path $filePath -PathType Leaf) {
                     $ext = [System.IO.Path]::GetExtension($filePath).ToLower()

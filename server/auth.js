@@ -213,7 +213,7 @@ export async function handleAuthRoutes(request, env, url) {
   const enforce = env.AUTH_ENFORCE === "1";
   const p = url.pathname;
   const m = request.method;
-  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed"];
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password"];
   const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
 
   if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
@@ -249,6 +249,22 @@ export async function handleAuthRoutes(request, env, url) {
       if (!out.some((u) => u.role === "REPORTING_HEAD")) return J({ success: false, error: "Need a REPORTING_HEAD" }, 400);
       await saveUsers(env, out);
       return J({ success: true, count: out.length });
+    }
+
+    // ----- emergency: set one account's password with the seed secret (also clears its lockout) -----
+    if (p === "/api/admin/set-password" && m === "POST") {
+      if (!env.SEED_SECRET || !timingSafeEqual(request.headers.get("X-Seed-Secret") || "", env.SEED_SECRET)) {
+        return J({ success: false, error: "Forbidden" }, 403);
+      }
+      const { identifier, password } = await request.json();
+      if (!password || String(password).length < 8) return J({ success: false, error: "Password min 8 chars" }, 400);
+      const users = await loadUsers(env);
+      const user = findUser(users, identifier);
+      if (!user) return J({ success: false, error: "No such account" }, 404);
+      user.passHash = await hashPassword(String(password));
+      await saveUsers(env, users);
+      await env.CALLS_KV.delete("rl:loginacct:" + user.id);
+      return J({ success: true, name: user.name });
     }
 
     // ----- login -----

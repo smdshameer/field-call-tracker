@@ -1,0 +1,33 @@
+// Set a new password for one live account (uses the seed secret in private/seed-secret.txt; also clears its lockout).
+//   node tools/reset-live-password.mjs https://field-call-tracker.smssiddiq2011.workers.dev [login, default reportinghead@kssmart.co]
+import fs from "node:fs";
+import readline from "node:readline";
+
+const url = (process.argv[2] || "").replace(/\/$/, "");
+const login = process.argv[3] || "reportinghead@kssmart.co";
+if (!/^https:\/\//.test(url)) { console.error("Usage: node tools/reset-live-password.mjs <https://worker-url> [login]"); process.exit(1); }
+const seedFile = new URL("../private/seed-secret.txt", import.meta.url);
+if (!fs.existsSync(seedFile)) { console.error("private/seed-secret.txt not found."); process.exit(1); }
+const seed = fs.readFileSync(seedFile, "utf8").trim();
+
+function ask(q) {
+  return new Promise((ok) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+    rl._writeToOutput = (s) => { if (s.includes(q)) rl.output.write(s); };
+    rl.question(q, (a) => { rl.close(); process.stdout.write("\n"); ok(a.trim()); });
+  });
+}
+
+console.log("Account: " + login);
+const pw = await ask("New password (at least 8 characters, nothing shows while you type): ");
+if (pw.length < 8) { console.error("Too short."); process.exit(1); }
+if ((await ask("Type it again: ")) !== pw) { console.error("The two passwords differ."); process.exit(1); }
+
+const res = await fetch(url + "/api/admin/set-password", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-Seed-Secret": seed },
+  body: JSON.stringify({ identifier: login, password: pw }),
+});
+const data = await res.json().catch(() => ({}));
+if (!res.ok) { console.error("Failed (" + res.status + "): " + (data.error || "")); process.exit(1); }
+console.log("Password changed for " + data.name + ". Sign in with " + login + " and this password.");

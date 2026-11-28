@@ -534,7 +534,7 @@
         } else {
           this.pendingGps = best.acc > 5000 ? null : best;   // a 5 km+ guess is useless, never offer it
           this.gpsStatus = best.acc > 5000
-            ? 'This PC cannot find your real position (it only knows your city, about ' + Math.round(best.acc / 1000) + ' km). Turn on Windows Settings > Privacy & security > Location (Location services ON), connect to Wi-Fi, then press My GPS again. Or use My base / Type location.'
+            ? 'This PC cannot find your real position (it only knows your city, about ' + Math.round(best.acc / 1000) + ' km). Turn on Windows Settings > Privacy & security > Location (Location services ON), connect to Wi-Fi, then press Use my current location again. (The app panel inside Claude cannot share location: open the site in Chrome or on your phone.) Or use My base / Type location.'
             :  'Not exact: this device only knows your position to about ' + Math.round(best.acc) + ' m (PCs and laptops guess from Wi-Fi). Use your phone, or choose Type location.';
         }
         this.renderModal();
@@ -549,7 +549,7 @@
         (err) => {
           this.stopGps();
           this.gpsStatus = err.code === 1
-            ? 'Location is blocked. Click the lock icon next to the address bar, set Location to Allow, then press My GPS again.'
+            ? 'Location is blocked. Click the lock icon next to the address bar, set Location to Allow, then press Use my current location again. (The app panel inside Claude cannot share location: open the site in Chrome or on your phone.)'
             : 'Your location is not available right now. Check that Location is turned on.';
           this.renderModal();
         },
@@ -1786,7 +1786,7 @@
             <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone or school (optional)' : 'Search school name or UDISE (optional)'}">
           </div>
           ${aiView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All AIs</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No phone number</button></span><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.aiDirectory.exportGapsCsv(window.tnGeoDirectory.selectedDistrict)" title="Download what is missing in this district"><i class="fas fa-download"></i> Gaps list</button></div>` : ''}
-          ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
+          ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=true;window.tnGeoDirectory.handleOriginChange('gps')"><i class="fas fa-location-crosshairs"></i> Use my current location</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick on map</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
           <div class="gd-stack gd-only-schools ${expanded ? '' : 'gd-collapsed'}">
           <div class="gd-line">
             <span class="gd-lbl">Schools</span>

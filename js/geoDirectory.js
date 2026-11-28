@@ -514,47 +514,19 @@
       this.renderModal();
     }
 
+    /** Current location like Google Maps: a map opens on the blue dot (with how sure the device is); drag the pin if it is off. Not saved as the base. */
     useMyGps() {
       this.stopGps();
       this.pendingGps = null;
-      if (!window.isSecureContext) { this.gpsStatus = 'GPS only works on a secure page (https or localhost).'; return this.renderModal(); }
-      if (!navigator.geolocation) { this.gpsStatus = 'This browser cannot give a GPS location.'; return this.renderModal(); }
-      const NEED_M = 100;            // accept only a fix at least this precise
-      const GOOD_M = 25;             // stop waiting as soon as it is this precise
-      let best = null;
-      this.gpsStatus = 'Finding your exact location... please wait a few seconds (allow it if the browser asks).';
-      this.renderModal();
-      const finish = () => {
-        this.stopGps();
-        if (!best) { this.gpsStatus = 'Your location is not available. Turn on Location, or use Type location.'; return this.renderModal(); }
-        if (best.acc <= NEED_M) {
-          this.gpsStatus = '';
-          this.origin = { lat: best.lat, lng: best.lng, acc: best.acc, label: 'your current GPS location' };
-          this.sortBy = 'near';
-        } else {
-          this.pendingGps = best.acc > 5000 ? null : best;   // a 5 km+ guess is useless, never offer it
-          this.gpsStatus = best.acc > 5000
-            ? 'This PC cannot find your real position (it only knows your city, about ' + Math.round(best.acc / 1000) + ' km). Turn on Windows Settings > Privacy & security > Location (Location services ON), connect to Wi-Fi, then press Use my current location again. (The app panel inside Claude cannot share location: open the site in Chrome or on your phone.) Or use My base / Type location.'
-            :  'Not exact: this device only knows your position to about ' + Math.round(best.acc) + ' m (PCs and laptops guess from Wi-Fi). Use your phone, or choose Type location.';
-        }
+      this.gpsStatus = '';
+      if (!window.mapPicker) return;
+      window.mapPicker.pick({ locate: true, title: 'Your current location', saveLabel: 'Use this location' }).then((p) => {
+        if (!p) return;
+        this.origin = { lat: p.lat, lng: p.lng, acc: p.acc || 0, label: 'your current GPS location' };
+        this.sortBy = 'near';
+        this.cardLimit = 60;
         this.renderModal();
-      };
-      this._gpsTimer = setTimeout(finish, 20000);
-      this._gpsWatch = navigator.geolocation.watchPosition(
-        (pos) => {
-          const acc = pos.coords.accuracy || 99999;
-          if (!best || acc < best.acc) best = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc };
-          if (acc <= GOOD_M) finish();
-        },
-        (err) => {
-          this.stopGps();
-          this.gpsStatus = err.code === 1
-            ? 'Location is blocked. Click the lock icon next to the address bar, set Location to Allow, then press Use my current location again. (The app panel inside Claude cannot share location: open the site in Chrome or on your phone.)'
-            : 'Your location is not available right now. Check that Location is turned on.';
-          this.renderModal();
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 }
-      );
+      });
     }
 
     stopGps() {

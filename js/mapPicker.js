@@ -42,9 +42,9 @@
             '<div id="mapPickerMap" style="flex:1;min-height:0;position:relative"><div id="mapPickerLoading" style="padding:1rem;font-weight:700">Loading the map...</div></div>' +
             '<div style="padding:.6rem .9rem;border-top:1px solid var(--border-color,#e2e8f0);display:flex;flex-wrap:wrap;gap:.45rem;align-items:center">' +
               '<span id="mapPickerCoords" style="flex:1 1 200px;font-size:.82rem;font-family:monospace">No spot chosen yet</span>' +
-              '<button type="button" class="btn btn-sm btn-outline" id="mapPickerNear"><i class="fas fa-location-crosshairs"></i> Go near me</button>' +
+              '<button type="button" class="btn btn-sm btn-outline" id="mapPickerNear"><i class="fas fa-location-crosshairs"></i> My location</button>' +
               '<button type="button" class="btn btn-sm btn-outline" id="mapPickerCancel">Cancel</button>' +
-              '<button type="button" class="btn btn-sm btn-primary" id="mapPickerSave" disabled>Save this spot</button>' +
+              '<button type="button" class="btn btn-sm btn-primary" id="mapPickerSave" disabled>' + (opts.saveLabel || 'Save this spot') + '</button>' +
             '</div>' +
           '</div>';
         document.body.appendChild(ov);
@@ -54,7 +54,9 @@
         $('mapPickerCancel').onclick = () => done(null);
         $('mapPickerSave').onclick = () => done(chosen);
 
-        const setSpot = (lat, lng) => {
+        let fromGps = false;
+        const setSpot = (lat, lng, gps) => {
+          fromGps = !!gps;
           if (!inTn(lat, lng)) { $('mapPickerCoords').textContent = 'That spot is outside Tamil Nadu.'; return; }
           chosen = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
           if (marker) marker.setLatLng([lat, lng]);
@@ -63,20 +65,39 @@
           $('mapPickerSave').disabled = false;
         };
 
-        // "Go near me": even a rough PC position gets the map close; the engineer then clicks the exact spot.
-        $('mapPickerNear').onclick = () => {
-          if (!navigator.geolocation || !map) return;
-          $('mapPickerCoords').textContent = 'Finding roughly where you are...';
-          navigator.geolocation.getCurrentPosition(
+        // Current location, like Google Maps: a blue dot with a circle showing how sure the device is.
+        // Keeps improving for a few seconds; the pin goes on the dot (drag it if the dot is off).
+        let dot = null, ring = null, watch = null, acc = null;
+        const stopWatch = () => { if (watch !== null && navigator.geolocation) navigator.geolocation.clearWatch(watch); watch = null; };
+        const locate = () => {
+          if (!map) return;
+          if (!navigator.geolocation || !window.isSecureContext) { $('mapPickerCoords').textContent = 'This browser cannot give your location here. Click your spot on the map.'; return; }
+          stopWatch();
+          $('mapPickerCoords').textContent = 'Finding your current location...';
+          let best = null, first = true;
+          watch = navigator.geolocation.watchPosition(
             (pos) => {
               const { latitude: lat, longitude: lng, accuracy } = pos.coords;
-              map.setView([lat, lng], accuracy < 200 ? 17 : accuracy < 2000 ? 15 : 13);
-              $('mapPickerCoords').textContent = chosen ? chosen.lat.toFixed(6) + ', ' + chosen.lng.toFixed(6) : 'Now click your exact spot (this device is about ' + Math.round(accuracy) + ' m sure).';
+              if (best && accuracy >= best) return;
+              best = accuracy; acc = Math.round(accuracy);
+              const L = window.L;
+              if (!dot) { dot = L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 }).addTo(map); ring = L.circle([lat, lng], { radius: accuracy, color: '#1a73e8', weight: 1, fillOpacity: 0.12 }).addTo(map); }
+              else { dot.setLatLng([lat, lng]); ring.setLatLng([lat, lng]); ring.setRadius(accuracy); }
+              if (first) { map.fitBounds(ring.getBounds(), { maxZoom: 17 }); first = false; }
+              setSpot(lat, lng, true);
+              $('mapPickerCoords').textContent += acc <= 100 ? '  (accurate to about ' + acc + ' m)' : '  (approximate: about ' + acc + ' m. Drag the pin to your exact spot if needed)';
+              if (accuracy <= 25) stopWatch();
             },
-            () => { $('mapPickerCoords').textContent = 'Location is not available: zoom in by hand.'; },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+            (err) => { stopWatch(); $('mapPickerCoords').textContent = err.code === 1 ? 'Location is blocked: allow it for this site (lock icon next to the address), or click your spot on the map.' : 'Your location is not available right now: click your spot on the map.'; },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
           );
+          setTimeout(stopWatch, 20000);
         };
+        $('mapPickerNear').onclick = locate;
+        const doneOrig = done;
+        const finish = (v) => { stopWatch(); doneOrig(v && fromGps ? { ...v, acc, gps: true } : v); };
+        $('mapPickerCancel').onclick = () => finish(null);
+        $('mapPickerSave').onclick = () => finish(chosen);
 
         this.load().then(() => {
           if (!document.getElementById('mapPickerMap')) return;   // cancelled while loading
@@ -92,6 +113,7 @@
           else if ((opts.schools || []).length) map.fitBounds(L.latLngBounds(opts.schools.map(s => [s.lat, s.lng])), { padding: [20, 20], maxZoom: 15 });
           map.on('click', (e) => setSpot(e.latlng.lat, e.latlng.lng));
           setTimeout(() => map.invalidateSize(), 50);
+          if (opts.locate) locate();
         }).catch((e) => { const l = $('mapPickerLoading'); if (l) l.textContent = e.message; });
       });
     }

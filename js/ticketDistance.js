@@ -11,7 +11,6 @@
     return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null;
   };
   const GPS_FRESH_MS = 30 * 60 * 1000;     // a current-GPS reading is used for 30 minutes
-  const NEED_ACC_M = 100;                  // and only if it is at least this precise
 
   class TicketDistance {
     constructor() { this.gps = null; this.call = null; }
@@ -126,38 +125,23 @@
       }
     }
 
-    /** Measure from where the engineer is right now. Only a precise fix is used: a PC only guesses its position. */
-    useGps() {
-      const call = this.call;
-      if (!window.isSecureContext || !navigator.geolocation) { this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">GPS is not available here. Use your phone, on the secure (https) address.</div>'); return; }
-      this.say('<div class="form-hint" style="font-size:.78rem">Finding your exact location... allow it if the browser asks.</div>');
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const acc = Math.round(pos.coords.accuracy || 99999);
-          if (acc > NEED_ACC_M) {
-            this.pending = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc };
-            this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">Not exact: this device only knows your position to about ' + acc + ' m (a PC guesses from Wi-Fi). The distance was not changed. On a phone it is exact.</div>' + this.btn('Use it anyway (about ' + acc + ' m off)', 'useAnyway()'));
-            return;
-          }
-          this.take(pos.coords.latitude, pos.coords.longitude, acc);
-        },
-        (err) => {
-          this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">' + (err.code === 1 ? 'Location is blocked. Allow it for this site in the browser, then try again.' : 'Your location is not available right now.') + '</div>');
-        },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-      );
+    /** Current location like Google Maps: a map opens on the blue dot; the engineer confirms (or drags the pin). */
+    async useGps() {
+      if (!window.mapPicker) return;
+      const s = this.school(this.call);
+      const p = await window.mapPicker.pick({ locate: true, title: 'Your current location', saveLabel: 'Use this location',
+        schools: s ? [{ lat: s.lat, lng: s.lng, name: (this.call && this.call.schoolName) || 'This school' }] : [] });
+      if (p) this.take(p.lat, p.lng, p.acc);
     }
-
-    useAnyway() { const p = this.pending; if (p) this.take(p.lat, p.lng, p.acc); }
 
     take(lat, lng, acc) {
       const call = this.call;
-      {
-          this.gps = { lat, lng, at: Date.now() };
-          const est = this.estimate(call);
-          if (est) { this.put(est.km); this.say('<div class="form-hint" style="font-size:.78rem;color:#047857">From your current GPS location (accurate to about ' + acc + ' m) to the school: about <strong>' + est.km + ' km</strong> (estimate).</div>' + this.btn('<i class="fas fa-road"></i> Exact road distance', 'exact()')); }
-          else this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">This school has no GPS location, so the distance cannot be worked out.</div>');
-      }
+      this.gps = { lat, lng, at: Date.now() };
+      const est = this.estimate(call);
+      if (!est) { this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">This school has no GPS location, so the distance cannot be worked out.</div>'); return; }
+      this.put(est.km);
+      this.say('<div class="form-hint" style="font-size:.78rem;color:#1e40af">From your current location' + (acc ? ' (about ' + acc + ' m)' : '') + ': about <strong>' + est.km + ' km</strong>. Getting the exact road distance...</div>');
+      this.exact(true);
     }
   }
 

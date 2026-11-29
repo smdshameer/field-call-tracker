@@ -995,29 +995,3 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 .custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(7) { --d: 215ms; }
 .custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(8) { --d: 240ms; }
 .custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(n+9) { --d: 260ms; }
-
-/* ==========================================================================
-   LAPTOPS: the side menu stays out of the way (page gets the full width) and slides out
-   when the cursor touches the left edge. The hamburger and Esc / click outside also work.
-   ========================================================================== */
-@media (min-width: 1200px) {
-  html.lg-pinned:not(.auth-active) main.container { margin-left: 0 !important; }
-  html.lg-pinned:not(.auth-active) #appSidebarOverlay {
-    transform: translateX(-104%); visibility: hidden !important; pointer-events: none !important;
-    transition: transform 0.3s cubic-bezier(0.4, 0, 1, 1), visibility 0s linear 0.3s;
-    z-index: 9500 !important;
-  }
-  html.lg-pinned.lg-menu-peek:not(.auth-active) #appSidebarOverlay {
-    transform: none; visibility: visible !important; pointer-events: auto !important;
-    transition: transform 0.42s var(--lg-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), visibility 0s;
-  }
-  html.lg-pinned.lg-menu-peek:not(.auth-active) #appSidebarOverlay .sidebar-drawer { box-shadow: 18px 0 40px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px var(--border-color) !important; }
-  /* the strip on the left edge that opens the menu, with a small handle as a hint */
-  #lgMenuEdge { display: none; }
-  html.lg-pinned:not(.auth-active) #lgMenuEdge { display: block; position: fixed; left: 0; top: var(--lg-nav-h, 71px); bottom: 0; width: 14px; z-index: 9400; }
-  #lgMenuEdge span { position: absolute; left: 2px; top: 50%; width: 5px; height: 56px; margin-top: -28px; border-radius: 4px; background: var(--lg-green); opacity: 0.45; transition: opacity 0.2s ease, width 0.2s ease, transform 0.3s ease; }
-  #lgMenuEdge:hover span { opacity: 1; width: 7px; }
-  html.lg-menu-peek #lgMenuEdge span { opacity: 0; transform: translateX(-10px); }
-  /* the content of the menu is a column, no close button: leaving the menu closes it */
-  html.lg-pinned #lgMenuHead { display: none !important; }
-}

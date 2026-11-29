@@ -734,5 +734,5 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   .admin-blue-banner div[style*="font-size: 1.25rem"] { font-size: 1.05rem !important; }
 }
 @media (max-width: 480px) {
-  #adminEditEngModal [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
+  #adminEditEngModal [style*="grid-template-columns: 1fr 1fr"], #adminAddEngModal [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
 }

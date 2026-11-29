@@ -47,6 +47,39 @@
     hide('lg-route', root.classList.contains('feat-off-routePlanner'));
   }
 
+  // ---- the side menu: a "Menu" header with a close button; on wide screens it can be hidden and shown ----
+  const HIDE_KEY = 'KSSMART_MENU_HIDDEN';
+  const pinned = () => document.documentElement.classList.contains('lg-pinned');
+  function setHidden(on) {
+    document.documentElement.classList.toggle('lg-menu-hidden', on);
+    try { localStorage.setItem(HIDE_KEY, on ? '1' : ''); } catch (e) {}
+    const b = document.getElementById('lgMenuClose');
+    if (b) b.setAttribute('aria-label', pinned() ? 'Hide menu' : 'Close menu');
+  }
+  function buildMenuHead() {
+    const drawer = document.querySelector('#appSidebarOverlay .sidebar-drawer');
+    if (!drawer || document.getElementById('lgMenuHead')) return;
+    const head = document.createElement('div');
+    head.id = 'lgMenuHead';
+    head.innerHTML = '<span>Menu</span><button type="button" id="lgMenuClose" aria-label="Close menu" title="Close menu"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
+    drawer.insertBefore(head, drawer.firstChild);
+    head.querySelector('button').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (pinned()) setHidden(true);
+      else if (window.closeAppSidebar) window.closeAppSidebar();
+    });
+  }
+  function wrapToggle() {
+    const orig = window.toggleAppSidebar;
+    if (typeof orig !== 'function' || orig._lg) return;
+    // on wide screens the menu button shows / hides the pinned menu instead of sliding a drawer
+    window.toggleAppSidebar = function (e) {
+      if (pinned()) { if (e && e.stopPropagation) e.stopPropagation(); setHidden(!document.documentElement.classList.contains('lg-menu-hidden')); return; }
+      return orig.apply(this, arguments);
+    };
+    window.toggleAppSidebar._lg = true;
+  }
+
   function syncPin() {
     const root = document.documentElement;
     const nav = document.getElementById('appMainNavbar');
@@ -61,6 +94,9 @@
 
   function start() {
     buildBottomBar();
+    buildMenuHead();
+    wrapToggle();
+    try { if (localStorage.getItem(HIDE_KEY) === '1') document.documentElement.classList.add('lg-menu-hidden'); } catch (e) {}
     syncPin();
     syncFeatures();
     window.addEventListener('resize', syncPin);

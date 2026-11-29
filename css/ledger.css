@@ -435,3 +435,35 @@ button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
 }
 #adminMainView .admin-blue-banner, .admin-blue-banner { background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important; }
 [data-theme="dark"] .admin-blue-banner { background: #13284a !important; }
+
+/* ---------- side menu: header with close, one button style, hide/show on wide screens ---------- */
+#lgMenuHead { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border-color); background: var(--bg-card); position: sticky; top: 0; z-index: 3; }
+#lgMenuHead span { font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
+#lgMenuClose { width: var(--lg-tap); height: var(--lg-tap); border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-primary); font-size: 1.15rem; cursor: pointer; display: grid; place-items: center; }
+#lgMenuClose:hover { background: var(--lg-green-tint); border-color: var(--lg-green); color: var(--lg-green); }
+.sidebar-drawer { padding-top: 0 !important; }
+
+/* every menu button looks the same: white card, thin line, blue icon; the hover shows which one you are on */
+.sidebar-menu-btn {
+  background: var(--bg-card) !important; background-image: none !important;
+  border: 1px solid var(--border-color) !important; box-shadow: none !important; border-radius: 10px !important;
+}
+.sidebar-menu-btn:hover, .sidebar-menu-btn:focus-visible { background: var(--lg-green-tint) !important; border-color: var(--lg-green) !important; }
+.sidebar-btn-icon { background: var(--lg-green-tint) !important; background-image: none !important; color: var(--lg-green) !important; }
+.sidebar-btn-icon i { color: var(--lg-green) !important; }
+.sidebar-btn-title { color: var(--text-primary) !important; font-weight: 700 !important; }
+.sidebar-btn-sub { color: var(--text-muted) !important; }
+.sidebar-action-btn { box-shadow: none !important; }
+
+@media (min-width: 1200px) {
+  /* menu hidden by the person: the content takes the full width and the menu button comes back */
+  html.lg-pinned.lg-menu-hidden:not(.auth-active) #appSidebarOverlay { display: none !important; }
+  html.lg-pinned.lg-menu-hidden:not(.auth-active) main.container { margin-left: 0 !important; }
+  html.lg-pinned:not(.auth-active) #mobileMenuToggleBtn { display: inline-flex !important; }
+  html.lg-pinned:not(.auth-active) #appSidebarOverlay .sidebar-drawer { padding-top: 0 !important; }
+}
+@media (max-width: 1199px) {
+  /* the slide-out menu covers the top bar, so its own "Menu x" header is always visible */
+  #appSidebarOverlay { z-index: 10050 !important; }
+  #appSidebarOverlay .sidebar-drawer { padding-top: env(safe-area-inset-top, 0px) !important; }
+}

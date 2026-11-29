@@ -98,10 +98,13 @@
       await this.libs();
       const info = await this.info(district);
       const file = info ? info.slug + '.pmtiles' : 'tn.pmtiles';
-      const blob = info ? await this.getFile('map:' + file) : await this.getFile('map:tn.pmtiles');
-      let src;
-      if (blob) src = new window.pmtiles.FileSource(new File([blob], file));
-      else src = new window.pmtiles.FetchSource(location.origin + '/maps/' + file);
+      let blob = await this.getFile('map:' + file);
+      if (!blob) {   // not saved: the host ignores partial downloads, so read the whole file (max ~24 MB) for this visit
+        const r = await fetch('/maps/' + file);
+        if (!r.ok) throw new Error('Map file not available (' + r.status + ')');
+        blob = await r.blob();
+      }
+      const src = new window.pmtiles.FileSource(new File([blob], file));
       const p = new window.pmtiles.PMTiles(src);
       const key = src.getKey();
       if (!this._regs.has(key)) { this._proto.add(p); this._regs.add(key); }

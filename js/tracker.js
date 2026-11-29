@@ -119,6 +119,7 @@ class FieldCallTracker {
       resetFiltersBtn.addEventListener('click', () => {
         this.searchQuery = '';
         this.filterBlock = 'ALL';
+        this.filterDistrict = 'ALL';
         this.filterStatus = 'ALL';
         this.filterCategory = 'ALL';
         this.filterZone = 'ALL';
@@ -649,6 +650,55 @@ class FieldCallTracker {
     }
   }
 
+  _dKey(name) { return window.districtKey ? window.districtKey(name) : String(name || '').toLowerCase(); }
+
+  /** District and block drop-downs list only what the signed-in person's tickets contain, with counts. Blocks follow the chosen district. */
+  syncFilterOptions() {
+    const calls = (window.appStore && window.appStore.calls) || [];
+    const canon = (d) => (window.canonicalDistrict ? window.canonicalDistrict(d) : d) || 'Unknown';
+    const dSel = document.getElementById('districtFilter');
+    const bSel = document.getElementById('blockFilter');
+    const setLabel = (id, sel) => {
+      const lab = document.querySelector('#' + id + '_customContainer .trigger-label');
+      if (lab && sel.options[sel.selectedIndex]) lab.textContent = sel.options[sel.selectedIndex].textContent;
+    };
+    const fill = (sel, allLabel, entries, current) => {
+      const sig = allLabel + '|' + entries.map(e => e[0] + ':' + e[1]).join(',');
+      if (sel._sig !== sig) {
+        sel.innerHTML = '';
+        const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+        add('ALL', allLabel);
+        entries.forEach(([name, n]) => add(name, name + ' (' + n + ')'));
+        sel._sig = sig;
+      }
+      sel.value = current;
+      if (sel.value !== current) sel.value = 'ALL';
+      setLabel(sel.id, sel);
+      return sel.value;
+    };
+    if (dSel) {
+      const m = new Map();
+      calls.forEach(c => { const n = canon(c.district); m.set(n, (m.get(n) || 0) + 1); });
+      const entries = [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+      this.filterDistrict = fill(dSel, 'All districts (' + entries.length + ')', entries, this.filterDistrict || 'ALL');
+    }
+    if (bSel) {
+      const dk = this.filterDistrict && this.filterDistrict !== 'ALL' ? this._dKey(this.filterDistrict) : null;
+      const m = new Map();
+      calls.forEach(c => {
+        if (dk && this._dKey(c.district) !== dk) return;
+        const b = String(c.block || '').trim();
+        if (!b) return;
+        const key = b.toLowerCase();
+        const cur = m.get(key) || [b, 0];
+        cur[1]++; m.set(key, cur);
+      });
+      const entries = [...m.values()].sort((a, b) => a[0].localeCompare(b[0]));
+      const chosen = this.filterBlock !== 'ALL' ? (entries.find(e => e[0].toLowerCase() === String(this.filterBlock).toLowerCase()) || [])[0] : 'ALL';
+      this.filterBlock = fill(bSel, 'All blocks (' + entries.length + ')', entries, chosen || 'ALL');
+    }
+  }
+
   getFilteredAndSortedCalls() {
     let list = [...window.appStore.calls];
 
@@ -666,11 +716,13 @@ class FieldCallTracker {
     // Select Filters
     // District Filter (Statewide vs Specific District)
     if (this.filterDistrict && this.filterDistrict !== 'ALL') {
-      list = list.filter(c => (c.district && c.district.toLowerCase() === this.filterDistrict.toLowerCase()) || (!c.district && this.filterDistrict === 'Nagapattinam'));
+      const dk = this._dKey(this.filterDistrict);
+      list = list.filter(c => this._dKey(c.district) === dk);
     }
 
     if (this.filterBlock !== 'ALL') {
-      list = list.filter(c => c.block === this.filterBlock);
+      const bk = String(this.filterBlock).trim().toLowerCase();
+      list = list.filter(c => String(c.block || '').trim().toLowerCase() === bk);
     }
     if (this.filterStatus !== 'ALL') {
       if (this.filterStatus === 'TODAY') {
@@ -973,6 +1025,7 @@ class FieldCallTracker {
         if (c !== container) c.classList.remove('open');
       });
       container.classList.toggle('open');
+      if (container.classList.contains('open')) renderItems(searchInput ? searchInput.value : '');   // the options may have been rebuilt since the list was drawn
       if (container.classList.contains('open') && searchInput) {
         setTimeout(() => searchInput.focus(), 100);
       }
@@ -1224,6 +1277,7 @@ class FieldCallTracker {
 
   render() {
     if (!this.tableBody) return;
+    this.syncFilterOptions();
 
     // Sync User Role Header UI
     const isHead = window.authStore ? window.authStore.isReportingHead() : false;

@@ -686,3 +686,15 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #adminMainView table.lg-cards td:nth-child(2)[data-label]::before { display: none; }
   #adminMainView table.lg-cards td:nth-child(1):not([data-label="Rank"]) { grid-column: 1 / -1; }
 }
+
+/* ---------- tablets (768-999 px): filters in a tidy two-across grid, like phones ---------- */
+@media (min-width: 768px) and (max-width: 999px) {
+  #fieldEngineerMainView .filter-card .filter-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  #fieldEngineerMainView .filter-card .filter-row > .search-box, #fieldEngineerMainView .filter-card .filter-row > #resetFiltersBtn { grid-column: 1 / -1; }
+  #fieldEngineerMainView .filter-card .filter-row > * { min-width: 0 !important; width: auto !important; margin: 0 !important; max-width: none !important; }
+  #fieldEngineerMainView .filter-card #resetFiltersBtn { justify-content: center; }
+}
+@media (max-width: 767px) {
+  #settingsTabTrack { gap: 0.3rem !important; }
+  .settings-tab-btn { padding: 0.3rem 0.6rem !important; font-size: 0.78rem !important; min-height: 34px !important; }
+}

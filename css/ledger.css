@@ -857,3 +857,26 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #adminBulkCallsModal #bulkCallsCsvData { height: 96px !important; min-height: 0 !important; }
   #adminBulkCallsModal div[style*="linear-gradient(135deg, rgba(37,99,235,0.06)"] { padding: 0.6rem 0.9rem !important; }
 }
+
+/* ==========================================================================
+   TICKET LIST SCROLLS ON ITS OWN: the page scrolls until the filters reach the top bar,
+   then everything above stays still and only the tickets move (height set by js/layout.js)
+   ========================================================================== */
+#fieldEngineerMainView .table-card .table-responsive {
+  max-height: var(--lg-list-h, 620px) !important; height: auto !important;
+  overflow-y: auto !important; overscroll-behavior: contain;
+}
+@media (max-width: 1199px) {
+  #fieldEngineerMainView .table-card .table-responsive { padding: 0.5rem; }
+  #fieldEngineerMainView .table-card { overflow: hidden !important; }
+}
+
+/* phones: charts behind a button; order is numbers, charts button, filters, tickets */
+#lgChartsToggle { display: none; }
+@media (max-width: 767px) {
+  #lgChartsToggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); color: var(--text-primary); font-weight: 600; font-size: 0.95rem; cursor: pointer; order: 1 !important; }
+  #lgChartsToggle > span i { color: var(--lg-green); margin-right: 0.4rem; }
+  #lgChartsToggle[aria-expanded="true"] > i { transform: rotate(180deg); }
+  #fieldEngineerMainView > .dashboard-overview-grid { display: none !important; order: 1 !important; }
+  #fieldEngineerMainView.lg-charts-open > .dashboard-overview-grid { display: grid !important; }
+}

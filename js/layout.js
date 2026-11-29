@@ -165,6 +165,59 @@
     labelTables();
   }
 
+  // ---- the ticket list fills what is left under the filters: scroll the page until the filters reach the top bar, then only the tickets scroll ----
+  function sizeTicketList() {
+    const view = document.getElementById('fieldEngineerMainView');
+    const tr = view && view.querySelector('.table-card .table-responsive');
+    const f = view && view.querySelector('.filter-card');
+    const nav = document.getElementById('appMainNavbar');
+    if (!tr || !f || !nav || !view.offsetHeight) return;
+    const card = tr.closest('.table-card');
+    const head = card && card.querySelector('.table-header-bar');
+    const gap = parseFloat(getComputedStyle(view).rowGap) || 16;
+    const below = document.documentElement.scrollHeight - (tr.getBoundingClientRect().bottom + window.scrollY);   // padding, bottom bar, anything under the list
+    const h = window.innerHeight - nav.offsetHeight - 8 - f.offsetHeight - gap - (head ? head.offsetHeight : 0) - below - 2;
+    document.documentElement.style.setProperty('--lg-list-h', Math.max(220, Math.round(h)) + 'px');
+  }
+  // phones: the charts fold into one button above the filters, so the ticket list is the last thing on the page
+  function buildChartsToggle() {
+    const grid = document.querySelector('#fieldEngineerMainView .dashboard-overview-grid');
+    if (!grid || document.getElementById('lgChartsToggle')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'lgChartsToggle'; b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = '<span><i class="fas fa-chart-pie" aria-hidden="true"></i> Charts and summary</span><i class="fas fa-chevron-down" aria-hidden="true"></i>';
+    b.addEventListener('click', () => {
+      const view = document.getElementById('fieldEngineerMainView');
+      const open = view.classList.toggle('lg-charts-open');
+      b.setAttribute('aria-expanded', String(open));
+      setTimeout(sizeTicketList, 30);
+    });
+    grid.parentNode.insertBefore(b, grid);
+  }
+
+  function watchTicketList() {
+    let t = 0;
+    const run = () => { clearTimeout(t); t = setTimeout(sizeTicketList, 30); };
+    window.addEventListener('resize', run);
+    window.addEventListener('load', run);
+    const f = document.querySelector('#fieldEngineerMainView .filter-card');
+    if (f) { new MutationObserver(run).observe(f, { attributes: true, childList: true, subtree: true }); if (window.ResizeObserver) new ResizeObserver(run).observe(f); }
+    run();
+    // wheel and touch over the list scroll the PAGE first, until the filters have reached the top
+    const atEnd = () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2;
+    document.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.deltaY <= 0 || !e.target.closest || !e.target.closest('#fieldEngineerMainView .table-responsive')) return;
+      if (!atEnd()) { window.scrollBy(0, e.deltaY); e.preventDefault(); }
+    }, { passive: false });
+    let y0 = 0;
+    document.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!e.target.closest || !e.target.closest('#fieldEngineerMainView .table-responsive')) return;
+      const dy = y0 - e.touches[0].clientY;
+      if (dy > 0 && !atEnd() && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
+    }, { passive: false });
+  }
+
   function syncPin() {
     const root = document.documentElement;
     const nav = document.getElementById('appMainNavbar');
@@ -187,6 +240,8 @@
     syncPin();
     syncFeatures();
     wrapNav();
+    buildChartsToggle();
+    watchTicketList();
     window.lgSyncKpi();
     const sf = document.getElementById('statusFilter');
     if (sf) sf.addEventListener('change', window.lgSyncKpi);

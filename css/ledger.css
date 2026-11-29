@@ -849,3 +849,11 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #addCallModalOverlay .drawer-body > .form-group:nth-child(9), #addCallModalOverlay .drawer-body > .form-group:nth-child(10),
   #addCallModalOverlay .drawer-body > .form-group:nth-child(13), #addCallModalOverlay .drawer-body > .form-group:nth-child(14) { grid-column: span 1; }
 }
+
+/* ---------- Bulk import on tablets and laptops: tighter, so no scrolling on a short window ---------- */
+@media (min-width: 768px) {
+  #adminBulkCallsModal div[style*="flex-direction: column"][style*="gap: 1rem"] { gap: 0.6rem !important; }
+  #adminBulkCallsModal #callsDropzone { padding: 0.8rem !important; }
+  #adminBulkCallsModal #bulkCallsCsvData { height: 96px !important; min-height: 0 !important; }
+  #adminBulkCallsModal div[style*="linear-gradient(135deg, rgba(37,99,235,0.06)"] { padding: 0.6rem 0.9rem !important; }
+}

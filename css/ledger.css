@@ -736,3 +736,7 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 @media (max-width: 480px) {
   #adminEditEngModal [style*="grid-template-columns: 1fr 1fr"], #adminAddEngModal [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
 }
+
+/* pop-ups sized "95vw" sat 13 px too wide inside their 16 px overlay padding (pushed right, page 7 px wider than the screen) */
+[style*="max-width: 95vw"] { max-width: calc(100vw - 2rem) !important; }
+[style*="max-width: 92vw"], [style*="max-width: 90vw"] { max-width: calc(100vw - 2rem) !important; }

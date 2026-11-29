@@ -143,7 +143,7 @@
     if (sf) sf.addEventListener('change', window.lgSyncKpi);
     document.addEventListener('click', () => setTimeout(window.lgSyncKpi, 0));   // card taps and "Clear filters"
     window.addEventListener('resize', syncPin);
-    window.addEventListener('appsettings:changed', syncFeatures);
+    window.addEventListener('appsettings:changed', () => { syncFeatures(); if (typeof window.renderAppSidebar === 'function') window.renderAppSidebar(); });
     new MutationObserver(syncFeatures).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     // the menu's contents depend on who is signed in: redraw it after sign-in
     const origShow = window.hideAuthPageAndShowDashboard;

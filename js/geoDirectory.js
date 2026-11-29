@@ -1812,6 +1812,14 @@
   // Global instance
   window.tnGeoDirectory = new TnSchoolGeoDirectory();
 
+  // Opens the finder straight on the AI contacts (own district for engineers)
+  window.openAiContacts = function() {
+    if (window.appSettings && !window.appSettings.featureOn('distanceFinder')) { alert('The distance finder has been switched off by the Reporting Head.'); return; }
+    if (!window.tnGeoDirectory) return;
+    window.tnGeoDirectory.view = 'ai'; window.tnGeoDirectory.trip = null;
+    window.tnGeoDirectory.openModal();
+  };
+
   // Global helper to open Geo-Directory
   window.openTnSchoolGeoDirectory = function(prefill) {
     if (window.appSettings && !window.appSettings.featureOn('distanceFinder')) { alert('The distance finder has been switched off by the Reporting Head.'); return; }

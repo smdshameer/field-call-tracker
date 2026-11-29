@@ -290,7 +290,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=7.1">
+  <link rel="stylesheet" href="css/ledger.css?v=7.2">
 </head>
 <body class="auth-active">
 
@@ -826,7 +826,7 @@
           </button>
 
           <!-- Notification Popover Dropdown Panel -->
-          <div id="notificationDropdown" class="notification-dropdown" style="display: none; position: absolute; right: -50px; top: calc(100% + 10px); width: 340px; max-width: 90vw; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 14px 36px rgba(0,0,0,0.22); z-index: 10000; overflow: hidden;">
+          <div id="notificationDropdown" class="notification-dropdown" style="position: absolute; right: -50px; top: calc(100% + 10px); width: 340px; max-width: 90vw; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 14px; box-shadow: 0 14px 36px rgba(0,0,0,0.22); z-index: 10000; overflow: hidden;">
             <div class="notification-header" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); background: var(--bg-main);">
               <div style="font-weight: 800; font-size: 0.85rem; display: flex; align-items: center; gap: 0.45rem; color: var(--text-primary);">
                 <i class="fas fa-bell" style="color: var(--primary);"></i> Alerts & Activity
@@ -2587,8 +2587,8 @@
       }
       var dropdown = document.getElementById('notificationDropdown');
       if (!dropdown) return;
-      var isOpen = dropdown.style.display === 'block';
-      dropdown.style.display = isOpen ? 'none' : 'block';
+      var isOpen = dropdown.classList.contains('lg-open');
+      dropdown.classList.toggle('lg-open', !isOpen);
       if (!isOpen && typeof window.renderNotifications === 'function') {
         var calls = (window.appStore && Array.isArray(window.appStore.calls)) ? window.appStore.calls : [];
         window.renderNotifications(calls);
@@ -2597,7 +2597,7 @@
 
     window.closeNotificationDropdown = function() {
       var dropdown = document.getElementById('notificationDropdown');
-      if (dropdown) dropdown.style.display = 'none';
+      if (dropdown) dropdown.classList.remove('lg-open');
     };
 
     window.markAllNotificationsRead = function(event) {
@@ -2620,9 +2620,9 @@
     document.addEventListener('click', function(e) {
       var wrapper = document.querySelector('.notification-wrapper');
       var dropdown = document.getElementById('notificationDropdown');
-      if (dropdown && dropdown.style.display === 'block') {
+      if (dropdown && dropdown.classList.contains('lg-open')) {
         if (!wrapper || !wrapper.contains(e.target)) {
-          dropdown.style.display = 'none';
+          dropdown.classList.remove('lg-open');
         }
       }
     });

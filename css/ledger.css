@@ -880,3 +880,37 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #fieldEngineerMainView > .dashboard-overview-grid { display: none !important; order: 1 !important; }
   #fieldEngineerMainView.lg-charts-open > .dashboard-overview-grid { display: grid !important; }
 }
+
+/* ==========================================================================
+   SMOOTH DROPDOWNS: they slide and fade open and closed (they were switched with display: none, which cannot animate)
+   ========================================================================== */
+/* filter dropdowns */
+.custom-dropdown-menu {
+  display: flex !important; flex-direction: column;
+  max-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; border-width: 0 !important;
+  opacity: 0 !important; visibility: hidden; pointer-events: none;
+  transform: translateY(-8px) scaleY(0.96) !important; transform-origin: top center;
+  transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), padding 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-width 0s linear 0.28s, visibility 0s linear 0.28s !important;
+}
+.custom-dropdown-container.open .custom-dropdown-menu {
+  max-height: 320px !important; padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; border-width: 1.5px !important;
+  opacity: 1 !important; visibility: visible; pointer-events: auto; transform: translateY(0) scaleY(1) !important;
+  transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1), padding 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-width 0s, visibility 0s !important;
+}
+.custom-dropdown-item { transition: background 0.15s ease, color 0.15s ease, padding-left 0.15s ease; }
+.custom-dropdown-item:hover { padding-left: 1.1rem; }
+
+/* notification bell */
+.notification-dropdown {
+  visibility: hidden; opacity: 0; pointer-events: none; transform: translateY(-10px) scale(0.98); transform-origin: top right;
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.25s;
+}
+.notification-dropdown.lg-open { visibility: visible; opacity: 1; pointer-events: auto; transform: none; transition-delay: 0s; }
+
+/* the "more" row menus in the school and AI lists */
+.gd-extra { display: flex !important; flex-wrap: wrap; max-height: 0; overflow: hidden; opacity: 0; padding-top: 0 !important; padding-bottom: 0 !important; transition: max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, padding 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.gd-extra.open { max-height: 600px; opacity: 1; padding-top: 0.4rem !important; padding-bottom: 0.2rem !important; }
+
+/* charts block on phones: slides in */
+@keyframes lgReveal { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 767px) { #fieldEngineerMainView.lg-charts-open > .dashboard-overview-grid { animation: lgReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1); } #lgChartsToggle > i { transition: transform 0.25s ease; } }

@@ -50,6 +50,10 @@
     /** QR code that opens this site on the phone in "share my location" mode. */
     async showQr(box) {
       if (!box) return;
+      if (/^(localhost|127.|[::1])/.test(location.hostname)) {   // a phone cannot reach this computer's localhost address
+        box.innerHTML = '<div style="font-size:.78rem;color:#b91c1c;font-weight:700">This page is the test copy on your own computer (localhost), so a phone cannot open it. Open the real site on this computer: field-call-tracker.smssiddiq2011.workers.dev, sign in there, and scan the code from that page.</div>';
+        return;
+      }
       const link = location.origin + '/?sharelocation=1';
       box.innerHTML = '<div style="font-size:.76rem">Loading the code...</div>';
       try {

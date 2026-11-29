@@ -85,7 +85,7 @@ class AppStore {
       }
     });
 
-    // Touch/scroll wakeup for mobile: when user taps or scrolls, check cloud if >1.5s since last check
+    // Touch wakeup for mobile (scrolling does not trigger it: the 2 s heartbeat below covers that): when user taps, check cloud if >1.5s since last check
     let lastTouchSync = 0;
     const touchWakeup = () => {
       const now = Date.now();
@@ -95,7 +95,6 @@ class AppStore {
       }
     };
     window.addEventListener('pointerdown', touchWakeup, { passive: true });
-    window.addEventListener('scroll', touchWakeup, { passive: true });
 
     // Rapid Central DB Heartbeat (every 2 seconds)
     if (this._syncInterval) clearInterval(this._syncInterval);

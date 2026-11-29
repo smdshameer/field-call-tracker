@@ -560,3 +560,12 @@ main.container { padding-bottom: 1.5rem !important; }
 #appSidebarOverlay .sidebar-drawer::-webkit-scrollbar-track { background: var(--bg-main); }
 #appSidebarOverlay .sidebar-drawer::-webkit-scrollbar-thumb { background: var(--lg-green); border-radius: 6px; border: 2px solid var(--bg-main); min-height: 40px; }
 #appSidebarOverlay .sidebar-drawer::-webkit-scrollbar-thumb:hover { background: var(--lg-green-2); }
+
+/* ---------- smoother scrolling: pop-ups and drawers that are closed hold no blurred or animated layers ---------- */
+.modal-overlay:not(.active), .drawer-overlay:not(.active), .sidebar-overlay:not(.active):not(#appSidebarOverlay),
+[class*="overlay"]:not(.active):not(#appSidebarOverlay):not(.sidebar-overlay) {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; will-change: auto !important;
+}
+.drawer-overlay:not(.active) .drawer, .modal-overlay:not(.active) .drawer, .modal-overlay:not(.active) .modal { will-change: auto !important; }
+@media (max-width: 1199px) { #appSidebarOverlay:not(.active) { will-change: auto !important; } #appSidebarOverlay:not(.active) .sidebar-drawer { will-change: auto !important; } }
+.navbar { will-change: auto; }

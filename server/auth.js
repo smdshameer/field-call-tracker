@@ -16,6 +16,7 @@
 
 import { getSettings } from "./settingsStore.js";
 
+import { diffCalls, appendActivity, loadActivity } from "./activity.js";
 const USERS_KEY = "auth_users_v1";
 const CALLS_KEY = "central_db_v2";
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -232,10 +233,11 @@ let districtsCache = { at: 0, map: new Map() };
 async function extraDistrictsOf(env, uid) {
   if (Date.now() - districtsCache.at > 15000) {
     const users = (await env.CALLS_KV.get(USERS_KEY, { type: "json" })) || [];
-    districtsCache = { at: Date.now(), map: new Map(users.map((u) => [u.id, u.districts])) };
+    districtsCache = { at: Date.now(), map: new Map(users.map((u) => [u.id, u.districts])), names: new Map(users.map((u) => [u.id, u.name])) };
   }
   return districtsCache.map.get(uid) || [];
 }
+async function nameOf(env, uid) { await extraDistrictsOf(env, uid); return (districtsCache.names && districtsCache.names.get(uid)) || ""; }
 
 // ---------- router ----------
 /** Returns a Response if this module handles the request, otherwise null. */
@@ -243,7 +245,7 @@ export async function handleAuthRoutes(request, env, url) {
   const enforce = env.AUTH_ENFORCE === "1";
   const p = url.pathname;
   const m = request.method;
-  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password"];
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity"];
   const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
 
   if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
@@ -444,6 +446,13 @@ export async function handleAuthRoutes(request, env, url) {
       }
     }
 
+    if (p === "/api/activity" && m === "GET") {
+      const all = await loadActivity(env);
+      const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
+      const events = all.filter((e) => !keys || keys.has(districtKey(e.district))).slice(-100).reverse();
+      return J({ success: true, events, now: Date.now() });
+    }
+
     if (p === "/api/calls") {
       const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
       if (m === "GET") {
@@ -458,6 +467,7 @@ export async function handleAuthRoutes(request, env, url) {
         const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district, await extraDistrictsOf(env, session.uid));
         const next = { version: (db.version || 1) + 1, calls, updatedAt: Date.now() };
         await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
+        try { await appendActivity(env, diffCalls(db.calls, calls, await nameOf(env, session.uid), session.uid, Date.now())); } catch (e) {}
         return J({ success: true, version: next.version, count: calls.length, updatedAt: next.updatedAt });
       }
     }

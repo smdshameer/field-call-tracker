@@ -2728,60 +2728,49 @@
         });
       }
 
-      // 0. New tickets / newly assigned district (engineers only; baseline is recorded silently the first time)
+      // 0. Activity feed (kept on the server): new tickets and changes in this person's districts, newest first, with times
       try {
         var me = window.authStore && window.authStore.currentUser;
-        var isHeadUser = window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead();
-        if (me && !isHeadUser && calls.length) {
-          var seenKey = 'KSSMART_SEEN_V1_' + (me.id || me.empId || 'me');
-          var seen = null;
-          try { seen = JSON.parse(localStorage.getItem(seenKey) || 'null'); } catch (e) {}
-          var dName = function(c) { return (window.canonicalDistrict ? window.canonicalDistrict(c.district) : c.district) || 'Unknown'; };
-          var saveSeen = function() {
-            try { localStorage.setItem(seenKey, JSON.stringify({ ids: calls.map(function(c) { return c.id; }), districts: Array.from(new Set(calls.map(dName))) })); } catch (e) {}
+        var feedList = Array.isArray(window._activity) ? window._activity : [];
+        if (me && feedList.length) {
+          var readKey = 'KSSMART_ACT_READ_' + (me.id || me.empId || 'me');
+          var lastRead = 0;
+          try { lastRead = parseInt(localStorage.getItem(readKey) || '0', 10) || 0; } catch (e) {}
+          var ago = function(t) {
+            var m = Math.round((Date.now() - t) / 60000);
+            if (m < 1) return 'Just now';
+            if (m < 60) return m + ' min ago';
+            if (m < 1440) return Math.round(m / 60) + ' h ago';
+            return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
           };
-          if (!seen) { saveSeen(); }
-          else {
-            var seenIds = new Set(seen.ids || []), seenDist = new Set(seen.districts || []);
-            var fresh = calls.filter(function(c) { return !seenIds.has(c.id) && !(window._ownNewIds && window._ownNewIds.has(c.id)); });
-            // tickets this person adds on this device are not "new" to them
-            if (window.appStore && !window.appStore._addCallWrapped) {
-              var origAdd = window.appStore.addCall.bind(window.appStore);
-              window._ownNewIds = window._ownNewIds || new Set();
-              window.appStore.addCall = function() {
-                var before = new Set((window.appStore.calls || []).map(function(c) { return c.id; }));
-                var r = origAdd.apply(null, arguments);
-                (window.appStore.calls || []).forEach(function(c) { if (!before.has(c.id)) window._ownNewIds.add(c.id); });
-                return r;
-              };
-              window.appStore._addCallWrapped = true;
-            }
-            if (fresh.length) {
-              var byD = {};
-              fresh.forEach(function(c) { var d = dName(c); byD[d] = (byD[d] || 0) + 1; });
-              var newDist = Object.keys(byD).filter(function(d) { return !seenDist.has(d); });
-              var list = Object.keys(byD).map(function(d) { return d + ' ' + byD[d]; }).join(', ');
-              notifs.unshift({
-                id: 'new_tickets',
-                type: 'warning',
-                icon: newDist.length ? 'fa-location-dot' : 'fa-ticket',
-                iconBg: 'rgba(21, 101, 216, 0.12)',
-                iconColor: '#1565d8',
-                title: newDist.length ? ('District assigned: ' + newDist.join(', ')) : (fresh.length + ' new ticket' + (fresh.length > 1 ? 's' : '')),
-                desc: fresh.length + ' new ticket' + (fresh.length > 1 ? 's' : '') + ' (' + list + '). Tap to mark as seen.',
-                time: 'New',
-                action: function() {
-                  saveSeen();
-                  if (window.renderNotifications) window.renderNotifications();
-                  var sec = document.getElementById('trackerSection');
-                  if (sec) sec.scrollIntoView({ behavior: 'smooth' });
-                }
-              });
-            }
-          }
-          window._notifMarkSeen = saveSeen;
+          var unreadN = 0, feedItems = [];
+          feedList.slice(0, 25).forEach(function(e) {
+            var mine = e.byId && me.id && e.byId === me.id;
+            var unread = e.at > lastRead && !mine;
+            if (unread) unreadN++;
+            var icon = e.kind === 'new' ? 'fa-ticket' : e.kind === 'status' ? 'fa-arrows-rotate' : 'fa-pen';
+            var what = e.school ? e.school + (e.ticketId ? ' (#' + e.ticketId + ')' : '') : (e.district || '');
+            feedItems.push({
+              id: 'act_' + e.id, type: unread ? 'warning' : 'info', unread: unread, icon: icon,
+              iconBg: 'rgba(21, 101, 216, 0.12)', iconColor: '#1565d8',
+              title: (e.count ? (e.district ? e.district + ': ' : '') : '') + (e.count ? e.text : what),
+              desc: (e.count ? '' : (e.text + (e.district ? ' · ' + e.district : ''))) + (e.by && !mine ? (e.count ? '' : ' · ') + 'by ' + e.by : ''),
+              time: ago(e.at),
+              action: function() {
+                try { localStorage.setItem(readKey, String(Date.now())); } catch (err) {}
+                window._notifDismissed = false;
+                window.renderNotifications();
+                var sec = document.getElementById('trackerSection');
+                if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+              }
+            });
+          });
+          window._notifMarkSeen = function() { try { localStorage.setItem(readKey, String(Date.now())); } catch (err) {} };
+          if (unreadN) window._notifDismissed = window._notifDismissed && window._notifLastUnread === unreadN;
+          window._notifLastUnread = unreadN;
+          feedItems.reverse().forEach(function(it) { notifs.unshift(it); });
         }
-      } catch (e) { console.warn('[notifications] new tickets check failed', e); }
+      } catch (e) { console.warn('[notifications] activity feed failed', e); }
 
       // Update badge
       var urgentCount = notifs.filter(function(n) { return n.type === 'critical' || n.type === 'warning'; }).length;
@@ -2800,12 +2789,12 @@
       // Render HTML items
       var html = '';
       notifs.forEach(function(n) {
-        html += '<div class="notification-item" onclick="if(window._notifActions[\'' + n.id + '\']){ window._notifActions[\'' + n.id + '\'](); window.closeNotificationDropdown(); }" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s ease;">' +
+        html += '<div class="notification-item" onclick="if(window._notifActions[\'' + n.id + '\']){ window._notifActions[\'' + n.id + '\'](); window.closeNotificationDropdown(); }" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s ease;' + (n.unread ? 'background: rgba(21,101,216,0.07);' : '') + '">' +
           '<div style="width: 32px; height: 32px; border-radius: 8px; background: ' + n.iconBg + '; color: ' + n.iconColor + '; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.9rem; margin-top: 2px;">' +
             '<i class="fas ' + n.icon + '"></i>' +
           '</div>' +
           '<div style="flex: 1; min-width: 0;">' +
-            '<div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 0.15rem; line-height: 1.25;">' + n.title + '</div>' +
+            '<div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 0.15rem; line-height: 1.25;">' + n.title + (n.unread ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1565d8;margin-left:4px"></span>' : '') + '</div>' +
             '<div style="font-size: 0.73rem; color: var(--text-secondary); line-height: 1.35; margin-bottom: 0.25rem;">' + n.desc + '</div>' +
             '<div style="font-size: 0.65rem; color: var(--text-muted); font-weight: 600;">' + n.time + '</div>' +
           '</div>' +
@@ -2818,6 +2807,20 @@
         if (n.action) window._notifActions[n.id] = n.action;
       });
     };
+
+    // Fetch the activity feed (every 20 s and when the app comes back to the front)
+    window.pollActivity = async function() {
+      try {
+        var me = window.authStore && window.authStore.currentUser;
+        if (!me || !window.authStore.authFetch) return;
+        var res = await window.authStore.authFetch('/api/activity', { cache: 'no-store' });
+        var d = await res.json();
+        if (res.ok && Array.isArray(d.events)) { window._activity = d.events; window.renderNotifications(); }
+      } catch (e) {}
+    };
+    setInterval(function() { if (!document.hidden) window.pollActivity(); }, 20000);
+    document.addEventListener('visibilitychange', function() { if (!document.hidden) window.pollActivity(); });
+    setTimeout(function() { window.pollActivity(); }, 2500);
 
     (function() {
       // Get calls data from appStore

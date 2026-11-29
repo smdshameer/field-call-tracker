@@ -405,6 +405,7 @@ class FieldCallTracker {
           distanceKm: distVal !== null ? distVal : null,
           conveyanceCost: distVal !== null ? Math.round(distVal * rate) : null,
           isManualInput: distVal !== null,
+          distanceSource: window.ticketDistance ? window.ticketDistance.sourceFor('editDistanceKm', distVal, (window.appStore && window.appStore.calls || []).find(c => String(c.id) === String(activeId))) : null,
           dateClosed: getV('editDateClosed', ''),
           visitedBy: reassignedEng,
           actionTaken: getV('editActionTaken', ''),
@@ -470,7 +471,9 @@ class FieldCallTracker {
           contactNo: getV('addContactNo'),
           zone611001: getV('addZone'),
           status: getV('addStatus', 'PENDING'),
-          distanceKm: getV('addDistanceKm', '0'),
+          distanceKm: getV('addDistanceKm', ''),
+          isManualInput: getV('addDistanceKm', '') !== '',   // without this the store drops the distance
+          distanceSource: window.ticketDistance ? window.ticketDistance.sourceFor('addDistanceKm', getV('addDistanceKm', '')) : null,
           visitedBy: getV('addVisitedBy'),
           actionTaken: getV('addActionTaken'),
           materialsUsed: getV('addMaterialsUsed'),
@@ -1260,7 +1263,7 @@ class FieldCallTracker {
     const todayStr = new Date().toISOString().split('T')[0];
 
     const rowsHTML = filteredCalls.map(c => {
-      const distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? `${c.distanceKm} km` : '-';
+      const distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? `${c.distanceKm} km` + (window.ticketDistance ? window.ticketDistance.badge(c) : '') : '-';
       const costStr = c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined' ? `₹${c.conveyanceCost}` : '-';
 
       const isTodayCall = c.ticketRaisedOn === todayStr && (parseInt(c.ageDays) === 0);

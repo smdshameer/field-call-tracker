@@ -13,7 +13,43 @@
   const GPS_FRESH_MS = 30 * 60 * 1000;     // a current-GPS reading is used for 30 minutes
 
   class TicketDistance {
-    constructor() { this.gps = null; this.call = null; this.kmId = 'editDistanceKm'; this.hintId = 'editDistanceHint'; }
+    constructor() {
+      this.gps = null; this.call = null; this.kmId = 'editDistanceKm'; this.hintId = 'editDistanceHint';
+      this.src = {};   // per distance box: how its current number was made
+      // a person typing in the box (a real key press, not our own fill-in) makes it "typed by hand"
+      if (document.addEventListener) document.addEventListener('input', (e) => {
+        const t = e.target;
+        if (e.isTrusted && t && (t.id === 'editDistanceKm' || t.id === 'addDistanceKm')) this.src[t.id] = { kind: 'typed', at: new Date().toISOString() };
+      }, true);
+    }
+
+    /** Plain-words description of a ticket's distance source (for tooltips and the Excel note). */
+    describe(src) {
+      if (!src) return '';
+      const when = src.at ? new Date(src.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+      const from = src.from ? ' from ' + src.from + (src.lat != null ? ' (' + src.lat + ', ' + src.lng + ')' : '') : '';
+      if (src.kind === 'exact') return 'Exact road distance' + from + (when ? ', ' + when : '');
+      if (src.kind === 'estimate') return 'Estimate (straight line x ' + (src.factor || 'road factor') + ')' + from + (when ? ', ' + when : '');
+      return 'Typed by hand' + (when ? ', ' + when : '');
+    }
+
+    /** Small tag shown next to the km on a ticket. Old tickets (no record) show nothing. */
+    badge(call) {
+      const src = call && call.distanceSource;
+      if (!src) return '';
+      const t = { exact: ['road', '#047857', '#ecfdf5'], estimate: ['est.', '#b45309', '#fffbeb'], typed: ['typed', '#6d28d9', '#f5f3ff'] }[src.kind] || ['?', '#64748b', '#f1f5f9'];
+      return ' <span title="' + this.describe(src).replace(/"/g, '&quot;') + '" style="font-size:.62rem;font-weight:800;color:' + t[1] + ';background:' + t[2] + ';border:1px solid ' + t[1] + '33;border-radius:4px;padding:0 .25rem;white-space:nowrap">' + t[0] + '</span>';
+    }
+
+    /** What to store on the ticket for the distance now in box `id`: { kind: exact|estimate|typed, from, lat, lng, at }. */
+    sourceFor(id, km, previous) {
+      if (km === null || km === undefined || km === '' || isNaN(parseFloat(km))) return null;
+      const s = this.src[id];
+      if (s && s.kind !== 'typed' && Math.abs(s.km - parseFloat(km)) < 0.05) return { ...s };
+      if (s && s.kind === 'typed') return { kind: 'typed', at: s.at };
+      if (previous && previous.distanceSource && parseFloat(previous.distanceKm) === parseFloat(km)) return previous.distanceSource;   // unchanged
+      return { kind: 'typed', at: new Date().toISOString() };
+    }
 
     clear() { this.gps = null; this.call = null; }
 
@@ -50,9 +86,11 @@
     }
 
     // ---------- the drawer ----------
-    put(km) {
+    put(km, kind) {
       const el = document.getElementById(this.kmId);
       if (!el) return;
+      const from = this.start(this.call);
+      this.src[this.kmId] = { kind: kind || 'estimate', km: parseFloat(km), from: from ? from.label : '', lat: from ? Math.round(from.lat * 1e5) / 1e5 : null, lng: from ? Math.round(from.lng * 1e5) / 1e5 : null, factor: kind === 'exact' ? undefined : this.factor(), at: new Date().toISOString() };
       el.value = km;
       el.dispatchEvent(new Event('input', { bubbles: true }));   // the conveyance cost follows by itself
     }
@@ -68,6 +106,7 @@
     fill(call, entered) {
       this.call = call;
       this.kmId = 'editDistanceKm'; this.hintId = 'editDistanceHint';
+      this.src.editDistanceKm = call && call.distanceSource ? { ...call.distanceSource, km: parseFloat(call.distanceKm) } : null;
       const el = document.getElementById(this.kmId);
       if (!el) return;
       const est = this.estimate(call);
@@ -101,6 +140,7 @@
       const typed = el && el.value !== '' ? parseFloat(el.value) : null;
       this.kmId = 'addDistanceKm'; this.hintId = 'addDistanceHint';
       this.call = call;
+      if (typed === null) this.src.addDistanceKm = null;
       const est = this.estimate(call);
       if (!this.school(call)) this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">This school has no GPS location, so the distance cannot be worked out. Enter it by hand.</div>');
       else if (!est) this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">To fill this in automatically, save your base location in the Distance Finder.</div>');
@@ -136,7 +176,7 @@
         if (data.code !== 'Ok' || !data.routes[0]) throw new Error(data.code || 'no route');
         const km = Math.round(data.routes[0].distance / 100) / 10;
         if (this.call !== call) return;   // the drawer moved on to another ticket
-        this.put(km);
+        this.put(km, 'exact');
         this.say('<div class="form-hint" style="font-size:.78rem;color:#047857">Exact road distance from ' + from.label + ': <strong>' + km + ' km</strong> (driving). It can differ from Google Maps by a few percent.</div>');
       } catch (e) {
         if (this.call !== call) return;

@@ -77,3 +77,20 @@ test("fill on an empty ticket then replaces the estimate with the exact road dis
   await new Promise(r => setTimeout(r, 20));
   assert.equal(input.value, 6.4); assert.match(hint.innerHTML, /Exact road distance/);
 });
+
+test("distance source: exact / estimate / typed is recorded with where it was measured from", async () => {
+  const { td, input, ctx } = await load({ role: "FIELD_ENGINEER", name: "Eng", homeGps: "10.8658688,79.7966336" });
+  td.fill(call, null);                                                   // estimate filled in
+  const est = td.sourceFor("editDistanceKm", input.value);
+  assert.equal(est.kind, "estimate"); assert.equal(est.from, "your base"); assert.equal(est.lat, 10.86587); assert.ok(est.factor);
+  ctx.fetch = async () => ({ json: async () => ({ code: "Ok", routes: [{ distance: 6400 }] }) });
+  td.exact = td.realExact; await td.exact();
+  const ex = td.sourceFor("editDistanceKm", 6.4);
+  assert.equal(ex.kind, "exact"); assert.match(td.describe(ex), /^Exact road distance from your base \(10\.86587, 79\.79663\)/);
+  assert.equal(td.sourceFor("editDistanceKm", 9).kind, "typed");         // the number in the box no longer matches: typed by hand
+  assert.equal(td.sourceFor("editDistanceKm", ""), null);                 // no distance, no record
+  const old = { distanceKm: 12, distanceSource: { kind: "exact", from: "your base" } };
+  td.src = {};
+  assert.equal(td.sourceFor("editDistanceKm", 12, old).kind, "exact");   // unchanged distance keeps its record
+  assert.match(td.badge({ distanceSource: ex }), />road</); assert.equal(td.badge({}), "");
+});

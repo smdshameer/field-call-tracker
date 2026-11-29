@@ -795,6 +795,8 @@ ${routeSequenceText}
           row.getCell(11).value = c.ageDays || 0;
           row.getCell(12).value = c.status || 'Not Started';
           row.getCell(13).value = c.distanceKm !== null && c.distanceKm !== undefined ? c.distanceKm : '';
+          // how the km was worked out (exact road / estimate / typed), as a note so the template's columns stay the same
+          if (c.distanceSource && window.ticketDistance) row.getCell(13).note = window.ticketDistance.describe(c.distanceSource);
           
           // Conveyance cost
           row.getCell(14).value = c.conveyanceCost !== null && c.conveyanceCost !== undefined ? c.conveyanceCost : '';

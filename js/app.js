@@ -413,6 +413,7 @@ class AppStore {
       distanceKm: dist,
       conveyanceCost: conveyanceCost,
       isManualInput: isManual,
+      distanceSource: isManual && newCallData.distanceSource ? newCallData.distanceSource : null,
       dateClosed: newCallData.status === 'Completed' ? new Date().toISOString().split('T')[0] : '',
       reasonIncomplete: newCallData.reasonIncomplete || '',
       actionTaken: newCallData.actionTaken || '',

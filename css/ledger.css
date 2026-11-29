@@ -637,3 +637,25 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 .lg-scrollwrap.down button { bottom: 10px; }
 .lg-scrollwrap.up button { top: 8px; }
 .lg-scrollwrap button:hover { background: var(--lg-green-tint); }
+
+/* ==========================================================================
+   POP-UP AUDIT FIXES
+   ========================================================================== */
+/* headers that have white text keep a solid blue background (they went white-on-white) */
+.drawer-header[style*="linear-gradient(135deg, #"], .drawer-header[style*="linear-gradient(135deg,#"] {
+  background: var(--lg-banner, var(--lg-green)) !important; background-image: none !important; color: #fff !important;
+}
+.drawer-header[style*="linear-gradient(135deg, #"] *, .drawer-header[style*="linear-gradient(135deg,#"] * { color: inherit; }
+.drawer-header[style*="linear-gradient(135deg, #"] .btn, .drawer-header[style*="linear-gradient(135deg, #"] button { color: #fff; }
+.drawer-header { padding: 0.7rem 1rem !important; }
+.drawer-body { padding: 0.9rem 1rem !important; }
+.drawer-footer { padding: 0.6rem 1rem !important; }
+
+/* a select in a column box was 200 px tall (flex-basis acted on height) */
+#geoBaseEngineer { flex: none !important; width: 100% !important; }
+
+/* Reporting Head number cards: six across on a laptop */
+#adminMainView .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)) !important; gap: 10px !important; }
+
+/* buttons inside admin tables */
+#adminMainView td .btn, #adminMainView td button.btn { min-height: 30px !important; padding: 0.2rem 0.6rem !important; font-size: 0.8rem !important; }

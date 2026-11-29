@@ -698,3 +698,41 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #settingsTabTrack { gap: 0.3rem !important; }
   .settings-tab-btn { padding: 0.3rem 0.6rem !important; font-size: 0.78rem !important; min-height: 34px !important; }
 }
+
+/* ==========================================================================
+   REPORTING HEAD ON PHONES: tighter banner, number cards, settings rows, performance cards
+   ========================================================================== */
+@media (max-width: 767px) {
+  /* banner: title and buttons only (the line under the title is on the page itself) */
+  .admin-blue-banner { padding: 0.6rem 0.85rem !important; gap: 0.5rem !important; }
+  .admin-blue-banner > div:first-child { gap: 0.6rem !important; }
+  .admin-blue-banner > div:first-child > div:first-child { font-size: 1.15rem !important; }
+  .admin-blue-banner h1, .admin-blue-banner h2, .admin-blue-banner h3 { font-size: 1rem !important; }
+  .admin-blue-banner p, .admin-blue-banner div[style*="font-size: 0.78rem"], .admin-blue-banner div[style*="font-size: 0.75rem"] { display: none !important; }
+  .admin-blue-banner .btn, .admin-blue-banner button { padding: 0.3rem 0.7rem !important; font-size: 0.8rem !important; min-height: 34px !important; }
+  .admin-section-container { gap: 10px !important; margin-bottom: 1rem !important; }
+
+  /* number cards on Assets: label, number, no big gaps */
+  #adminMainView .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  #adminMainView .kpi-grid .stat-card-body { padding: 0.5rem 0.7rem 0.5rem 0.9rem !important; }
+  #adminMainView .kpi-grid .stat-value { font-size: 1.3rem !important; }
+  #adminMainView .kpi-grid .stat-sub { display: none !important; }
+
+  /* settings: the box sits beside its label instead of on a line of its own */
+  #adminMainView [style*="padding: 0.8rem 0;"] > div[style*="flex: 1 1 260px"] { flex: 1 1 170px !important; }
+  #adminMainView [style*="padding: 0.8rem 0;"], #adminMainView [style*="padding: 0.5rem 0 !important"] { flex-wrap: nowrap !important; align-items: center; }
+  #adminMainView [style*="padding: 0.8rem 0;"] input[type="number"], #adminMainView [style*="padding: 0.8rem 0;"] select { flex: none; width: 84px !important; }
+
+  /* performance cards: rank beside the name, the four counts in one row */
+  #adminMainView table.lg-cards.lg-perf tr { grid-template-columns: repeat(4, 1fr); }
+  #adminMainView table.lg-cards.lg-perf td:nth-child(2) { grid-column: span 3; }
+  #adminMainView table.lg-cards.lg-perf td[data-label="Avg Days"], #adminMainView table.lg-cards.lg-perf td[data-label="Aging"] { grid-column: span 2; }
+  #adminMainView table.lg-cards.lg-perf td[data-label="Completion Rate"] { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .admin-blue-banner div[style*="font-size: 0.8rem"][style*="rgba(255, 255, 255, 0.82)"] { display: none !important; }
+  .admin-blue-banner div[style*="font-size: 1.25rem"] { font-size: 1.05rem !important; }
+}
+@media (max-width: 480px) {
+  #adminEditEngModal [style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
+}

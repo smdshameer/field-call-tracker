@@ -149,6 +149,7 @@
       const heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent.replace(/\s+/g, ' ').trim());
       if (!heads.length) return;
       t.classList.add('lg-cards');
+      if (heads.includes('Rank')) t.classList.add('lg-perf');
       t.querySelectorAll('tbody tr').forEach((tr) => {
         if (tr.dataset.lgDone === String(tr.children.length)) return;
         tr.dataset.lgDone = String(tr.children.length);

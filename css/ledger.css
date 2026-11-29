@@ -761,3 +761,16 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #shareModalOverlay .share-modal-tabs { flex-direction: row !important; flex-wrap: nowrap !important; gap: 0.4rem !important; margin-bottom: 0.6rem !important; padding-bottom: 0.4rem !important; }
   #shareModalOverlay .share-modal-tabs button { flex: 1 1 0 !important; min-width: 0; width: auto !important; font-size: 0.78rem !important; padding: 0.4rem 0.4rem !important; line-height: 1.2; white-space: normal; min-height: 40px; }
 }
+
+/* ---------- Add call on phones: short fields in pairs, tighter gaps ---------- */
+@media (max-width: 767px) {
+  #addCallModalOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.65rem !important; align-content: start; }
+  #addCallModalOverlay .drawer-body > .form-group { grid-column: span 2; margin: 0 !important; min-width: 0; }
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(2),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(3),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(6),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(7),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(9),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(10) { grid-column: span 1; }
+  #addCallModalOverlay .form-label { font-size: 0.78rem !important; margin-bottom: 0.2rem !important; }
+}

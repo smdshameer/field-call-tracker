@@ -290,7 +290,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=2.6">
+  <link rel="stylesheet" href="css/ledger.css?v=2.7">
 </head>
 <body class="auth-active">
 
@@ -893,7 +893,7 @@
             <i class="fas fa-cog"></i> Settings
           </button>
           <button type="button" id="sidebarSwitchUserBtn" onclick="window.closeAppSidebar(); window.authStore.logout();" class="btn btn-sm btn-outline sidebar-action-btn btn-logout">
-            <i class="fas fa-right-from-bracket"></i> Log Out
+            <i class="fas fa-right-from-bracket"></i> Sign out
           </button>
         </div>
       </div>
@@ -987,7 +987,7 @@
       <div class="stat-card blue" id="kpiCardTotal">
         <div class="stat-card-body">
           <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <span class="stat-label">Total Calls</span>
+            <span class="stat-label">Total calls</span>
             <div class="stat-icon blue"><i class="fas fa-list-check"></i></div>
           </div>
           <span class="stat-value" id="kpiTotalCalls">53</span>
@@ -1011,11 +1011,11 @@
       <div class="stat-card amber" id="kpiCardInProgress">
         <div class="stat-card-body">
           <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <span class="stat-label">In Progress</span>
+            <span class="stat-label">In progress</span>
             <div class="stat-icon amber"><i class="fas fa-spinner"></i></div>
           </div>
           <span class="stat-value" id="kpiInProgress" style="color: var(--status-progress-text);">0</span>
-          <span class="stat-sub">Currently being serviced</span>
+          <span class="stat-sub">Being worked on</span>
         </div>
       </div>
 
@@ -1023,11 +1023,11 @@
       <div class="stat-card purple" id="kpiCardNotStarted">
         <div class="stat-card-body">
           <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <span class="stat-label">Not Started</span>
+            <span class="stat-label">Not started</span>
             <div class="stat-icon purple"><i class="fas fa-clock"></i></div>
           </div>
           <span class="stat-value" id="kpiNotStarted" style="color: var(--status-pending-text);">52</span>
-          <span class="stat-sub">Awaiting field visit</span>
+          <span class="stat-sub">Waiting for a visit</span>
         </div>
       </div>
 
@@ -1035,11 +1035,11 @@
       <div class="stat-card purple" id="kpiCardConveyance">
         <div class="stat-card-body">
           <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <span class="stat-label">Conveyance Cost</span>
+            <span class="stat-label">Conveyance</span>
             <div class="stat-icon purple"><i class="fas fa-indian-rupee-sign"></i></div>
           </div>
           <span class="stat-value" id="kpiConveyance">₹0</span>
-          <span class="stat-sub" id="kpiConveyanceSubtext">0 km total traveled</span>
+          <span class="stat-sub" id="kpiConveyanceSubtext">0 km travelled</span>
         </div>
       </div>
 
@@ -1047,11 +1047,11 @@
       <div class="stat-card red" id="kpiCardAvgAge">
         <div class="stat-card-body">
           <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <span class="stat-label">Avg Ticket Age</span>
+            <span class="stat-label">Average age</span>
             <div class="stat-icon red"><i class="fas fa-calendar-day"></i></div>
           </div>
           <span class="stat-value" id="kpiAvgAge">149 days</span>
-          <span class="stat-sub">Ticket raised duration</span>
+          <span class="stat-sub">Days since raised</span>
         </div>
       </div>
 
@@ -1064,7 +1064,7 @@
         <div class="panel-header">
           <div class="panel-title">
             <i class="fas fa-table"></i>
-            <span>Block Progress Summary</span>
+            <span>Progress by block</span>
           </div>
         </div>
         <div style="overflow-x: auto; width: 100%;">
@@ -1089,7 +1089,7 @@
         <div class="panel-header">
           <div class="panel-title">
             <i class="fas fa-chart-pie"></i>
-            <span>Status Distribution</span>
+            <span>Calls by status</span>
           </div>
         </div>
         <div class="chart-container">
@@ -1102,7 +1102,7 @@
         <div class="panel-header">
           <div class="panel-title">
             <i class="fas fa-layer-group" style="color: var(--primary);"></i>
-            <span>Ticket Category Summary</span>
+            <span>Calls by category</span>
           </div>
         </div>
         <div style="overflow-x: auto; width: 100%;">
@@ -1203,7 +1203,7 @@
         </select>
 
         <button id="resetFiltersBtn" class="btn btn-outline btn-sm">
-          <i class="fas fa-filter-circle-xmark"></i> Clear Filters
+          <i class="fas fa-filter-circle-xmark"></i> Clear filters
         </button>
       </div>
     </section>
@@ -1213,7 +1213,7 @@
       <div class="table-header-bar">
         <div class="table-title">
           <i class="fas fa-table-list" style="color: var(--primary);"></i>
-          Field Call Records
+          Field call records
         </div>
         <span id="totalCountBadge" class="badge" style="background: var(--primary-light); color: var(--primary);">Loading calls...</span>
       </div>
@@ -2419,7 +2419,7 @@
   <script src="js/admin/adminViews.js?v=2.0"></script>
   <script src="js/app.js?v=111.1"></script>
   <script src="js/tracker.js?v=111.3"></script>
-  <script src="js/dashboard.js?v=111.2"></script>
+  <script src="js/dashboard.js?v=111.3"></script>
   <script src="js/export.js?v=111.1"></script>
   <script src="js/import.js?v=111.0"></script>
   <script src="js/routePlanner.js?v=111.0"></script>
@@ -3059,198 +3059,44 @@
         var u = window.authStore ? window.authStore.currentUser : null;
         var isAdmin = u && (u.role === 'REPORTING_HEAD' || u.username === 'admin' || u.empId === '1001');
 
+        // one plain list: [nav key, icon, title, one-line help, onclick, id]; a string on its own is a group heading
+        var head = function (t) { return '<div class="sidebar-menu-heading">' + t + '</div>'; };
+        var item = function (nav, icon, title, sub, onclick, id) {
+          return '<button type="button"' + (id ? ' id="' + id + '"' : '') + ' data-nav="' + nav + '" onclick="' + onclick + '" class="sidebar-menu-btn">' +
+            '<span class="sidebar-btn-icon"><i class="fas ' + icon + '" aria-hidden="true"></i></span>' +
+            '<span class="sidebar-btn-text"><span class="sidebar-btn-title">' + title + '</span><span class="sidebar-btn-sub">' + sub + '</span></span></button>';
+        };
+        var go = function (section) { return "window.adminViews.showSection('" + section + "'); window.closeAppSidebar();"; };
+
         if (isAdmin) {
-          sidebarList.innerHTML = `
-            <div class="sidebar-menu-heading">STATEWIDE OPERATIONS</div>
-
-            <button type="button" onclick="window.showMainCallsDashboard(); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #2563eb; background: rgba(37, 99, 235, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff;">
-                <i class="fas fa-chart-pie"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #2563eb; font-weight: 700;">Statewide Calls Dashboard</span>
-                <span class="sidebar-btn-sub">38 Districts & All Support Tickets</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('performance'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #f59e0b; background: rgba(245, 158, 11, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff;">
-                <i class="fas fa-ranking-star"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #d97706; font-weight: 700;">Engineer Performance</span>
-                <span class="sidebar-btn-sub">Leaderboard & Resolution Rates</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('engineers'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #0ea5e9; background: rgba(14, 165, 233, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #ffffff;">
-                <i class="fas fa-user-gear"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #0284c7; font-weight: 700;">Engineers & Districts</span>
-                <span class="sidebar-btn-sub">1-3 District Allocations & PIN Reset</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('settings'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #64748b; background: rgba(100, 116, 139, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #64748b, #475569); color: #ffffff;">
-                <i class="fas fa-sliders"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #475569; font-weight: 700;">App Settings</span>
-                <span class="sidebar-btn-sub">Distance, contacts & features</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('schools'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #10b981; background: rgba(16, 185, 129, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #10b981, #059669); color: #ffffff;">
-                <i class="fas fa-school"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #059669; font-weight: 700;">School & AI Directory</span>
-                <span class="sidebar-btn-sub">UDISE, Labs & AI Contacts</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.openTnSchoolGeoDirectory(); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #0284c7; background: rgba(14, 165, 233, 0.08);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);">
-                <i class="fas fa-map-location-dot"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #0369a1; font-weight: 700;">TN Schools & Geo-Map</span>
-                <span class="sidebar-btn-sub">38 Districts • UDISE • GPS</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('assets'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #8b5cf6; background: rgba(139, 92, 246, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff;">
-                <i class="fas fa-cubes-stacked"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #6d28d9; font-weight: 700;">Assets & Hardware Defects</span>
-                <span class="sidebar-btn-sub">Hi-Tech Lab Multiplier & Complaints</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('reports'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #6366f1; background: rgba(99, 102, 241, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #6366f1, #4f46e5); color: #ffffff;">
-                <i class="fas fa-calendar-days"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #4f46e5; font-weight: 700;">Calendar Reports</span>
-                <span class="sidebar-btn-sub">Historical Date Range Filter</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.openBulkImportCallsModal(); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #ec4899; background: rgba(236, 72, 153, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #ec4899, #db2777); color: #ffffff;">
-                <i class="fas fa-file-arrow-up"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #db2777; font-weight: 700;">Bulk Import Calls</span>
-                <span class="sidebar-btn-sub">Multi-District CSV Upload</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.adminViews.showSection('search'); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #64748b; background: rgba(100, 116, 139, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #64748b, #475569); color: #ffffff;">
-                <i class="fas fa-magnifying-glass"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #475569; font-weight: 700;">Universal Search</span>
-                <span class="sidebar-btn-sub">Search Schools, Engineers, Defects</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); window.closeAppSidebar();" class="sidebar-menu-btn" style="border: 1.5px solid #107c41; background: rgba(16, 124, 65, 0.07);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #107c41, #0b5e31); color: #ffffff; box-shadow: 0 2px 8px rgba(16, 124, 65, 0.3);">
-                <i class="fas fa-file-excel"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #107c41; font-weight: 700;">Export Excel (.xlsx)</span>
-                <span class="sidebar-btn-sub">Download Full Call Records</span>
-              </div>
-            </button>
-          `;
+          sidebarList.innerHTML =
+            head('Statewide') +
+            item('dashboard', 'fa-chart-pie', 'Calls dashboard', 'All 38 districts and tickets', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
+            item('performance', 'fa-ranking-star', 'Engineer performance', 'Leaderboard and resolution rates', go('performance')) +
+            item('engineers', 'fa-user-gear', 'Engineers and districts', 'Districts, accounts and passwords', go('engineers')) +
+            item('reports', 'fa-calendar-days', 'Reports by date', 'Calls in a date range', go('reports')) +
+            item('search', 'fa-magnifying-glass', 'Search everything', 'Schools, engineers and defects', go('search')) +
+            head('Schools') +
+            item('schools', 'fa-school', 'School and AI directory', 'UDISE, labs and AI contacts', go('schools')) +
+            item('geo', 'fa-map-location-dot', 'School map', 'Road km to every school', "window.openTnSchoolGeoDirectory(); window.closeAppSidebar();") +
+            item('assets', 'fa-cubes-stacked', 'Assets and defects', 'Hi-tech lab hardware complaints', go('assets')) +
+            head('Data and settings') +
+            item('import', 'fa-file-arrow-up', 'Bulk import calls', 'Excel or CSV, many districts', "window.adminViews.openBulkImportCallsModal(); window.closeAppSidebar();") +
+            item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); window.closeAppSidebar();") +
+            item('settings', 'fa-sliders', 'App settings', 'Distance, contacts and features', go('settings'));
         } else {
-          sidebarList.innerHTML = `
-            <div class="sidebar-menu-heading">QUICK ACTIONS</div>
-
-            <!-- TN Schools Geo-Directory & GPS Map Locator (GPS) -->
-            <button type="button" id="geoDirectoryBtn" onclick="window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })" class="sidebar-menu-btn" style="border: 1.5px solid #0284c7; background: rgba(14, 165, 233, 0.08);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.3);">
-                <i class="fas fa-map-location-dot"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #0369a1; font-weight: 700;">TN Schools & Geo-Map</span>
-                <span class="sidebar-btn-sub">38 Districts • UDISE • GPS</span>
-              </div>
-            </button>
-
-            <button type="button" id="routePlannerBtn" onclick="window.openModalFromSidebar(window.openRoutePlannerModal)" class="sidebar-menu-btn" style="border: 1.5px solid #f59e0b; background: rgba(245, 158, 11, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff;">
-                <i class="fas fa-route"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #d97706; font-weight: 700;">Plan Daily Route</span>
-                <span class="sidebar-btn-sub">Distance & Travel Optimization</span>
-              </div>
-            </button>
-
-            <button type="button" id="importCallsBtn" onclick="window.openModalFromSidebar(function(){ var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); })" class="sidebar-menu-btn" style="border: 1.5px solid #8b5cf6; background: rgba(139, 92, 246, 0.06);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #ffffff;">
-                <i class="fas fa-file-import"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #8b5cf6; font-weight: 700;">Import Calls</span>
-                <span class="sidebar-btn-sub">Excel Spreadsheet (.xlsx)</span>
-              </div>
-            </button>
-
-            <button type="button" id="shareReportBtn" onclick="window.openModalFromSidebar(window.openShareModal)" class="sidebar-menu-btn" style="border: 1.5px solid #2563eb; background: rgba(37, 99, 235, 0.07);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);">
-                <i class="fas fa-paper-plane"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #2563eb; font-weight: 700;">Share Daily Report</span>
-                <span class="sidebar-btn-sub">WhatsApp & Daily Visit Slip</span>
-              </div>
-            </button>
-
-            <button type="button" id="exportExcelBtn" onclick="window.openModalFromSidebar(function(){ if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); })" class="sidebar-menu-btn" style="border: 1.5px solid #107c41; background: rgba(16, 124, 65, 0.07);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #107c41, #0b5e31); color: #ffffff; box-shadow: 0 2px 8px rgba(16, 124, 65, 0.3);">
-                <i class="fas fa-file-excel"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #107c41; font-weight: 700;">Export Excel (.xlsx)</span>
-                <span class="sidebar-btn-sub">Download Full Call Records</span>
-              </div>
-            </button>
-
-            <div class="sidebar-menu-heading" style="margin-top: 0.75rem;">TOOLS & MANAGEMENT</div>
-
-            <button type="button" onclick="window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })" class="sidebar-menu-btn" style="border: 1.5px solid #3b82f6; background: rgba(37, 99, 235, 0.05);">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, #1877f2, #166fe5); color: #ffffff;">
-                <i class="fas fa-plus-circle"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title" style="color: #1877f2; font-weight: 700;">+ Log / Add Field Call</span>
-                <span class="sidebar-btn-sub">Create New Support Ticket</span>
-              </div>
-            </button>
-
-            <button type="button" onclick="window.openModalFromSidebar(window.openOnboardingGuide)" class="sidebar-menu-btn">
-              <div class="sidebar-btn-icon" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.15), rgba(29, 78, 216, 0.2)); color: #2563eb;">
-                <i class="fas fa-graduation-cap"></i>
-              </div>
-              <div class="sidebar-btn-text">
-                <span class="sidebar-btn-title">How to Use (Guide)</span>
-                <span class="sidebar-btn-sub">Interactive Step-by-Step Walkthrough</span>
-              </div>
-            </button>
-          `;
+          sidebarList.innerHTML =
+            head('Daily work') +
+            item('add', 'fa-plus', 'Add a call', 'Create a new support ticket', "window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })") +
+            item('geo', 'fa-map-location-dot', 'School map', 'Find schools and road km', "window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })", 'geoDirectoryBtn') +
+            item('route', 'fa-route', 'Plan today\'s route', 'Order the visits, see the travel', "window.openModalFromSidebar(window.openRoutePlannerModal)", 'routePlannerBtn') +
+            item('share', 'fa-paper-plane', 'Share daily report', 'WhatsApp message and visit slip', "window.openModalFromSidebar(window.openShareModal)", 'shareReportBtn') +
+            head('Files and help') +
+            item('import', 'fa-file-import', 'Import calls', 'From an Excel file', "window.openModalFromSidebar(function(){ var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); })", 'importCallsBtn') +
+            item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "window.openModalFromSidebar(function(){ if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); })", 'exportExcelBtn') +
+            item('guide', 'fa-circle-question', 'How to use the app', 'Step-by-step guide', "window.openModalFromSidebar(window.openOnboardingGuide)");
         }
+        if (window.lgMarkNav) window.lgMarkNav();
       };
 
       // === ENGINEER & ADMIN PROFILE & SETTINGS HANDLERS ===
@@ -3271,7 +3117,7 @@
 
         if (u) {
           var nameStr = u.name || (isAdmin ? 'Statewide Admin' : 'Field Engineer');
-          var roleStr = isAdmin ? '👑 Statewide Operations Head' : 'Field Engineer (Emp ID: ' + (u.empId || '569') + ')';
+          var roleStr = isAdmin ? 'Reporting Head, statewide' : 'Field engineer, ID ' + (u.empId || '569');
           if (nameEl) nameEl.textContent = nameStr;
           if (roleEl) roleEl.textContent = roleStr;
           if (sideNameEl) sideNameEl.textContent = nameStr;
@@ -5213,7 +5059,7 @@
     })();
   </script>
 
-  <script src="js/layout.js?v=1.1"></script>
+  <script src="js/layout.js?v=1.2"></script>
 </body>
 </html>
 

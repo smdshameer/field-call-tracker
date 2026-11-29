@@ -88,9 +88,10 @@ class FieldCallDashboard {
     this.setElementText('kpiIncomplete', incompleteCalls);
 
     this.setElementText('kpiConveyance', `₹${totalConveyance.toLocaleString('en-IN')}`);
-    this.setElementText('kpiConveyanceSubtext', `${totalDistance.toLocaleString('en-IN')} km total traveled`);
+    this.setElementText('kpiConveyanceSubtext', `${totalDistance.toLocaleString('en-IN')} km travelled`);
 
     this.setElementText('kpiAvgAge', `${avgAge} days`);
+    if (window.lgSyncKpi) window.lgSyncKpi();
 
     // Live vs Down Schools Metrics (CCC Portal ReportData)
     const downCalls = calls.filter(c => (c.status && String(c.status).toLowerCase().includes('down')) || (c.category && String(c.category).includes('DOWN')) || (c.issue && String(c.issue).includes('DOWN')));
@@ -131,10 +132,12 @@ class FieldCallDashboard {
             <td style="text-align: center; font-weight: 600;">${bCalls.length}</td>
             <td style="text-align: center; font-weight: 600; color: var(--status-completed-text);">${bComp}</td>
             <td>
-              <div class="progress-bar-container" style="width: 70px; height: 6px; margin-right: 0.35rem;">
-                <div class="progress-bar-fill" style="width: ${percent}%; background: ${percent === 100 ? '#166534' : '#1565d8'}"></div>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <div class="progress-bar-container" style="flex: none; width: 56px; height: 6px; margin: 0;">
+                  <div class="progress-bar-fill" style="width: ${percent}%; background: ${percent === 100 ? '#166534' : '#1565d8'}"></div>
+                </div>
+                <span style="font-weight: 700; font-size: 0.78rem; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums;">${percent}%</span>
               </div>
-              <span style="font-weight: 700; font-size: 0.75rem;">${percent}%</span>
             </td>
           </tr>
         `;

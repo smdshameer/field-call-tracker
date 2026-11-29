@@ -80,6 +80,44 @@
     window.toggleAppSidebar._lg = true;
   }
 
+  // ---- "you are here" in the side menu ----
+  let current = 'dashboard';
+  window.lgMarkNav = function () {
+    document.querySelectorAll('#appSidebarMenuList .sidebar-menu-btn[data-nav]').forEach((b) => {
+      if (b.dataset.nav === current) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  };
+  function wrapNav() {
+    const dash = window.showMainCallsDashboard;
+    if (typeof dash === 'function' && !dash._lg) {
+      window.showMainCallsDashboard = function () { current = 'dashboard'; window.lgMarkNav(); return dash.apply(this, arguments); };
+      window.showMainCallsDashboard._lg = true;
+    }
+    const av = window.adminViews;
+    if (av && typeof av.showSection === 'function' && !av.showSection._lg) {
+      const show = av.showSection;
+      av.showSection = function (name) { current = name; window.lgMarkNav(); return show.apply(this, arguments); };
+      av.showSection._lg = true;
+    }
+    window.lgMarkNav();
+  }
+
+  // ---- KPI cards are filters: say so, and show which one is on ----
+  const KPI = { kpiCardTotal: 'ALL', kpiCardCompleted: 'Completed', kpiCardInProgress: 'In Progress', kpiCardNotStarted: 'Not Started' };
+  window.lgSyncKpi = function () {
+    const sel = document.getElementById('statusFilter');
+    const on = sel ? sel.value : 'ALL';
+    for (const id in KPI) {
+      const c = document.getElementById(id);
+      if (!c) continue;
+      if (!c.hasAttribute('role')) {
+        c.setAttribute('role', 'button'); c.tabIndex = 0;
+        c.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.click(); } });
+      }
+      c.setAttribute('aria-pressed', String(on === KPI[id]));
+    }
+  };
+
   function syncPin() {
     const root = document.documentElement;
     const nav = document.getElementById('appMainNavbar');
@@ -99,6 +137,11 @@
     try { if (localStorage.getItem(HIDE_KEY) === '1') document.documentElement.classList.add('lg-menu-hidden'); } catch (e) {}
     syncPin();
     syncFeatures();
+    wrapNav();
+    window.lgSyncKpi();
+    const sf = document.getElementById('statusFilter');
+    if (sf) sf.addEventListener('change', window.lgSyncKpi);
+    document.addEventListener('click', () => setTimeout(window.lgSyncKpi, 0));   // card taps and "Clear filters"
     window.addEventListener('resize', syncPin);
     window.addEventListener('appsettings:changed', syncFeatures);
     new MutationObserver(syncFeatures).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

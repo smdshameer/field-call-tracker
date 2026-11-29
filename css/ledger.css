@@ -108,7 +108,6 @@ button, input, select, textarea { font-family: inherit !important; }
   box-shadow: var(--shadow-md) !important;
   border-radius: var(--radius-lg) !important;
 }
-.stat-card:before, .stat-card:after { display: none !important; }
 .stat-card:hover { transform: none !important; }
 
 /* buttons: the main action is solid green, the rest outlined; big enough to hit with a thumb */
@@ -143,10 +142,6 @@ button, input, select, textarea { font-family: inherit !important; }
 #topNavAddCallBtn { background: var(--lg-green) !important; color: #fff !important; }
 [data-theme="dark"] #topNavGeoBtn, [data-theme="dark"] #topNavAddCallBtn { color: #0e131b !important; }
 
-/* ---------- KPI numbers ---------- */
-.kpi-grid { gap: 10px !important; }
-.stat-card { border-left-width: 1px !important; }
-.stat-card .stat-value, .stat-card [class*="value"] { font-variant-numeric: tabular-nums; }
 
 /* ---------- ticket table: coloured edge = how long the ticket has waited ---------- */
 .data-table tbody tr td:first-child { box-shadow: inset 4px 0 0 var(--lg-age, transparent); }
@@ -194,11 +189,6 @@ button, input, select, textarea { font-family: inherit !important; }
   #fieldEngineerMainView > .table-card { order: 3; }
   #fieldEngineerMainView > .dashboard-overview-grid { order: 4; }
 
-  /* numbers: 3 across, compact */
-  .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
-  .stat-card { min-width: 0; }
-  .stat-card * { min-width: 0; }
-  .stat-card [class*="subtitle"], .stat-card [class*="sub"], .stat-card small { display: none !important; }
 
   /* filters stack, full width */
   .filter-card > *, .filter-card .filter-row, .filter-card .filters-grid { flex-wrap: wrap !important; }
@@ -313,19 +303,12 @@ button, input, select, textarea { font-family: inherit !important; }
   }
   html.lg-pinned:not(.auth-active) #mobileMenuToggleBtn { display: none !important; }
   html.lg-pinned:not(.auth-active) main.container { margin-left: 272px !important; max-width: none !important; }
-  html.lg-pinned:not(.auth-active) .sidebar-menu-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
-  html.lg-pinned:not(.auth-active) .sidebar-menu-btn:hover { background: var(--lg-green-tint) !important; }
   .container { padding: 1.25rem 1.5rem !important; }
 }
 @media (min-width: 1600px) {
   html.lg-pinned:not(.auth-active) main.container > * { max-width: 1480px; }
 }
 
-/* sidebar: same calm look at every size */
-.sidebar-btn-icon { background: var(--lg-green-tint) !important; color: var(--lg-green) !important; box-shadow: none !important; }
-.sidebar-btn-title { color: var(--text-primary) !important; }
-.sidebar-menu-btn { border-color: var(--border-color) !important; box-shadow: none !important; }
-.sidebar-menu-heading { text-transform: none !important; letter-spacing: 0 !important; }
 
 /* ---------- motion: only when asked for ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -342,16 +325,8 @@ button, input, select, textarea { font-family: inherit !important; }
 .stat-label, .panel-title, .data-table th, .summary-table th, .sidebar-menu-heading, .form-label, .badge-location {
   text-transform: none !important; letter-spacing: 0 !important;
 }
-.stat-label { font-size: 0.85rem !important; font-weight: 600 !important; color: var(--text-secondary) !important; }
 .panel-title { font-size: 1rem !important; font-weight: 700 !important; }
 .form-label { font-size: 0.85rem !important; font-weight: 600 !important; color: var(--text-secondary) !important; }
-.stat-value { color: var(--text-primary) !important; font-weight: 800 !important; }
-.stat-icon { background: var(--lg-green-tint) !important; color: var(--lg-green) !important; box-shadow: none !important; }
-.stat-icon.amber { background: var(--lg-marigold-tint) !important; color: #8a5a00 !important; }
-.stat-icon.red { background: var(--lg-brick-tint) !important; color: var(--lg-brick) !important; }
-[data-theme="dark"] .stat-icon.amber { color: var(--lg-marigold) !important; }
-.stat-card.blue, .stat-card.green, .stat-card.amber, .stat-card.purple, .stat-card.red { border-left-color: var(--border-color) !important; }
-.stat-card:hover { box-shadow: var(--shadow-md) !important; border-color: var(--lg-green) !important; }
 .progress-bar-fill { background: var(--lg-green) !important; }
 
 @media (min-width: 1200px) {
@@ -375,10 +350,6 @@ button, input, select, textarea { font-family: inherit !important; }
 @media (max-width: 767px) {
   #fieldEngineerMainView[style*="block"], #fieldEngineerMainView { display: flex !important; flex-direction: column; }
   #fieldEngineerMainView[style*="none"] { display: none !important; }
-  .stat-icon { display: none !important; }
-  .stat-card-body { padding: 0.6rem 0.65rem !important; }
-  .stat-label { font-size: 0.78rem !important; line-height: 1.2; }
-  .stat-value { font-size: 1.35rem !important; line-height: 1.15; }
   .brand-text-container { min-width: 0; }
   .brand-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -426,44 +397,118 @@ button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
 #adminMainView [style*="linear-gradient(135deg,#1e40af"], #adminMainView [style*="linear-gradient(135deg,#2563eb"],
 #adminMainView [style*="linear-gradient(135deg, #4f46e5"], #adminMainView [style*="linear-gradient(135deg, #6366f1"],
 #adminMainView [style*="linear-gradient(135deg, #0f172a"], #adminMainView [style*="linear-gradient(135deg, #1e3a8a"] {
-  background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important;
+  background: var(--lg-banner, var(--lg-green)) !important; background-image: none !important; box-shadow: none !important;
 }
 [data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #1e40af"], [data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #2563eb"] { background: #13284a !important; }
 #adminMainView table th { text-transform: none !important; letter-spacing: 0 !important; }
 @media (max-width: 767px) {
   #adminMainView table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 }
-#adminMainView .admin-blue-banner, .admin-blue-banner { background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important; }
+#adminMainView .admin-blue-banner, .admin-blue-banner { background: var(--lg-banner, var(--lg-green)) !important; background-image: none !important; box-shadow: none !important; }
 [data-theme="dark"] .admin-blue-banner { background: #13284a !important; }
-
-/* ---------- side menu: header with close, one button style, hide/show on wide screens ---------- */
-#lgMenuHead { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--border-color); background: var(--bg-card); position: sticky; top: 0; z-index: 3; }
-#lgMenuHead span { font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
-#lgMenuClose { width: var(--lg-tap); height: var(--lg-tap); border-radius: 10px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-primary); font-size: 1.15rem; cursor: pointer; display: grid; place-items: center; }
-#lgMenuClose:hover { background: var(--lg-green-tint); border-color: var(--lg-green); color: var(--lg-green); }
-.sidebar-drawer { padding-top: 0 !important; }
-
-/* every menu button looks the same: white card, thin line, blue icon; the hover shows which one you are on */
-.sidebar-menu-btn {
-  background: var(--bg-card) !important; background-image: none !important;
-  border: 1px solid var(--border-color) !important; box-shadow: none !important; border-radius: 10px !important;
-}
-.sidebar-menu-btn:hover, .sidebar-menu-btn:focus-visible { background: var(--lg-green-tint) !important; border-color: var(--lg-green) !important; }
-.sidebar-btn-icon { background: var(--lg-green-tint) !important; background-image: none !important; color: var(--lg-green) !important; }
-.sidebar-btn-icon i { color: var(--lg-green) !important; }
-.sidebar-btn-title { color: var(--text-primary) !important; font-weight: 700 !important; }
-.sidebar-btn-sub { color: var(--text-muted) !important; }
-.sidebar-action-btn { box-shadow: none !important; }
 
 @media (min-width: 1200px) {
   /* menu hidden by the person: the content takes the full width and the menu button comes back */
   html.lg-pinned.lg-menu-hidden:not(.auth-active) #appSidebarOverlay { display: none !important; }
   html.lg-pinned.lg-menu-hidden:not(.auth-active) main.container { margin-left: 0 !important; }
   html.lg-pinned:not(.auth-active) #mobileMenuToggleBtn { display: inline-flex !important; }
-  html.lg-pinned:not(.auth-active) #appSidebarOverlay .sidebar-drawer { padding-top: 0 !important; }
 }
 @media (max-width: 1199px) {
   /* the slide-out menu covers the top bar, so its own "Menu x" header is always visible */
   #appSidebarOverlay { z-index: 10050 !important; }
   #appSidebarOverlay .sidebar-drawer { padding-top: env(safe-area-inset-top, 0px) !important; }
 }
+
+/* ==========================================================================
+   SIDE MENU: who is signed in, then one quiet list; the page you are on is blue
+   ========================================================================== */
+#appSidebarOverlay .sidebar-drawer { background: var(--bg-card) !important; padding-top: 0 !important; }
+#lgMenuHead { display: flex; align-items: center; justify-content: space-between; padding: 0.4rem 0.4rem 0.4rem 1rem; border-bottom: 1px solid var(--border-color); background: var(--bg-card); position: sticky; top: 0; z-index: 3; }
+#lgMenuHead span { font-weight: 800; font-size: 1.05rem; color: var(--text-primary); }
+#lgMenuClose { width: var(--lg-tap); height: var(--lg-tap); border-radius: 10px; border: 0; background: transparent; color: var(--text-secondary); font-size: 1.3rem; cursor: pointer; display: grid; place-items: center; }
+#lgMenuClose:hover { background: var(--bg-main); color: var(--text-primary); }
+
+.sidebar-user-card { margin: 0.75rem 0.75rem 0.25rem !important; padding: 0.75rem !important; background: var(--bg-main) !important; border: 0 !important; box-shadow: none !important; border-radius: 12px !important; gap: 0.65rem !important; }
+.sidebar-user-avatar { width: 40px !important; height: 40px !important; background: var(--lg-green-tint) !important; color: var(--lg-green) !important; font-size: 1.5rem !important; }
+.sidebar-user-name { font-size: 0.95rem !important; font-weight: 700 !important; }
+.sidebar-user-role { font-size: 0.8rem !important; white-space: normal !important; color: var(--text-secondary) !important; }
+.sidebar-theme-btn { width: 38px !important; height: 38px !important; min-width: 38px !important; background: var(--bg-card) !important; border-radius: 10px !important; }
+.sidebar-action-btn { height: 40px !important; font-size: 0.88rem !important; font-weight: 600 !important; background: var(--bg-card) !important; background-image: none !important; border: 1px solid var(--border-color) !important; box-shadow: none !important; border-radius: 10px !important; }
+.sidebar-action-btn.btn-settings { color: var(--text-primary) !important; border-color: var(--border-color) !important; }
+.sidebar-action-btn.btn-logout { color: var(--lg-brick) !important; border-color: var(--border-color) !important; }
+.sidebar-action-btn:hover { border-color: currentColor !important; }
+
+.sidebar-menu-list { padding: 0.15rem 0.5rem 0.75rem !important; gap: 2px !important; }
+.sidebar-menu-heading { font-size: 0.8rem !important; font-weight: 700 !important; color: var(--text-muted) !important; margin: 0.85rem 0.75rem 0.3rem !important; text-transform: none !important; letter-spacing: 0 !important; }
+.sidebar-menu-btn { position: relative; gap: 0.8rem !important; padding: 0.55rem 0.75rem !important; min-height: 48px; background: transparent !important; background-image: none !important; border: 0 !important; border-radius: 10px !important; box-shadow: none !important; color: var(--text-primary) !important; }
+.sidebar-menu-btn:hover { background: var(--bg-main) !important; }
+.sidebar-menu-btn:active { transform: none !important; background: var(--lg-green-tint) !important; }
+.sidebar-btn-icon { width: 22px !important; height: 22px !important; border-radius: 0 !important; background: transparent !important; background-image: none !important; color: var(--text-secondary) !important; font-size: 1.05rem !important; box-shadow: none !important; }
+.sidebar-btn-icon i { color: inherit !important; }
+.sidebar-btn-text { min-width: 0; line-height: 1.3 !important; }
+.sidebar-btn-title { font-size: 0.95rem !important; font-weight: 600 !important; color: var(--text-primary) !important; }
+.sidebar-btn-sub { font-size: 0.78rem !important; color: var(--text-muted) !important; }
+.sidebar-menu-btn[aria-current="page"] { background: var(--lg-green-tint) !important; }
+.sidebar-menu-btn[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--lg-green); }
+.sidebar-menu-btn[aria-current="page"] .sidebar-btn-title, .sidebar-menu-btn[aria-current="page"] .sidebar-btn-icon { color: var(--lg-green) !important; font-weight: 700 !important; }
+.sidebar-footer { background: transparent !important; font-size: 0.75rem !important; }
+
+@media (min-width: 1200px) {
+  /* laptops: the menu button in the top bar opens and hides the menu, so no second close button; short rows */
+  html.lg-pinned #lgMenuHead { display: none !important; }
+  html.lg-pinned .sidebar-btn-sub { display: none !important; }
+  html.lg-pinned .sidebar-menu-btn { min-height: 40px; padding: 0.4rem 0.75rem !important; }
+  html.lg-pinned .sidebar-footer { display: none !important; }
+  html.lg-pinned .sidebar-user-card { margin-top: 0.75rem !important; }
+}
+
+/* ==========================================================================
+   NUMBER CARDS: label, big number, one line of help. The coloured bar says what
+   kind of number it is; tapping a card filters the tickets, and the card stays outlined
+   ========================================================================== */
+.kpi-grid { display: grid !important; gap: 12px !important; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important; }
+.stat-card { --kpi: var(--lg-green); position: relative; overflow: hidden !important; min-width: 0; border-radius: 12px !important; border: 1px solid var(--border-color) !important; box-shadow: none !important; transform: none !important; }
+.stat-card.green { --kpi: var(--lg-ok); }
+.stat-card.amber { --kpi: var(--lg-marigold); }
+.stat-card.purple { --kpi: #64748b; }
+.stat-card.red { --kpi: var(--lg-brick); }
+#kpiCardConveyance { --kpi: var(--lg-green-2); }
+.stat-card::after { display: none !important; }
+.stat-card::before { content: "" !important; display: block !important; position: absolute !important; left: 0 !important; top: 0 !important; bottom: 0 !important; right: auto !important; width: 4px !important; height: auto !important; background: var(--kpi) !important; opacity: 1 !important; }
+.stat-card-body { padding: 0.85rem 1rem 0.85rem 1.15rem !important; display: flex !important; flex-direction: column !important; gap: 0.15rem !important; min-width: 0; }
+.stat-card-body > div:first-child { gap: 0.5rem; min-width: 0; }
+.stat-label { font-size: 0.85rem !important; font-weight: 600 !important; color: var(--text-secondary) !important; text-transform: none !important; letter-spacing: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.stat-icon { width: 24px !important; height: 24px !important; min-width: 24px; border-radius: 0 !important; font-size: 0.95rem !important; background: transparent !important; background-image: none !important; color: var(--kpi) !important; box-shadow: none !important; }
+.stat-icon i { color: inherit !important; }
+.stat-value { font-size: clamp(1.4rem, 1.7vw, 2rem) !important; font-weight: 800 !important; line-height: 1.1 !important; color: var(--text-primary) !important; font-variant-numeric: tabular-nums; white-space: nowrap; margin-top: 0.15rem; }
+.stat-sub { font-size: 0.78rem !important; color: var(--text-muted) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-card[role="button"] { cursor: pointer; }
+.stat-card[role="button"]:hover { border-color: var(--kpi) !important; }
+.stat-card[aria-pressed="true"] { border-color: var(--kpi) !important; box-shadow: inset 0 0 0 1px var(--kpi) !important; }
+.stat-card[aria-pressed="true"] .stat-label { color: var(--text-primary) !important; }
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 767px) {
+  /* phones: two across, label and number only */
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .stat-card-body { padding: 0.6rem 0.75rem 0.6rem 0.95rem !important; gap: 0 !important; }
+  .stat-sub, .stat-icon { display: none !important; }
+  .stat-label { font-size: 0.82rem !important; }
+  .stat-value { font-size: 1.4rem !important; }
+}
+
+/* ---------- phones: district badge under the name (not cut off), filters two across ---------- */
+@media (max-width: 767px) {
+  .brand-title { display: flex !important; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1.1 !important; }
+  .brand-title .badge-location { font-size: 0.62rem !important; padding: 1px 6px !important; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #fieldEngineerMainView .filter-card .filter-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  #fieldEngineerMainView .filter-card .filter-row > .search-box, #fieldEngineerMainView .filter-card .filter-row > #resetFiltersBtn { grid-column: 1 / -1; }
+  #fieldEngineerMainView .filter-card .filter-row > * { min-width: 0 !important; width: auto !important; margin: 0 !important; }
+  #fieldEngineerMainView .custom-dropdown-trigger { min-width: 0; }
+  #fieldEngineerMainView .custom-dropdown-trigger .trigger-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+}
+
+/* dark mode: banners stay dark blue so the white text can be read */
+[data-theme="dark"] { --lg-banner: #13284a; }

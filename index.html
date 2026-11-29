@@ -290,7 +290,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=3.1">
+  <link rel="stylesheet" href="css/ledger.css?v=3.2">
 </head>
 <body class="auth-active">
 
@@ -3087,6 +3087,7 @@
         } else {
           sidebarList.innerHTML =
             head('Daily work') +
+            item('dashboard', 'fa-chart-pie', 'My dashboard', 'My calls, numbers and charts', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
             item('add', 'fa-plus', 'Add a call', 'Create a new support ticket', "window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })") +
             item('geo', 'fa-map-location-dot', 'School map', 'Find schools and road km', "window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })", 'geoDirectoryBtn') +
             item('route', 'fa-route', 'Plan today\'s route', 'Order the visits, see the travel', "window.openModalFromSidebar(window.openRoutePlannerModal)", 'routePlannerBtn') +
@@ -3094,7 +3095,10 @@
             head('Files and help') +
             item('import', 'fa-file-import', 'Import calls', 'From an Excel file', "window.openModalFromSidebar(function(){ var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); })", 'importCallsBtn') +
             item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "window.openModalFromSidebar(function(){ if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); })", 'exportExcelBtn') +
-            item('guide', 'fa-circle-question', 'How to use the app', 'Step-by-step guide', "window.openModalFromSidebar(window.openOnboardingGuide)");
+            item('guide', 'fa-circle-question', 'How to use the app', 'Step-by-step guide', "window.openModalFromSidebar(window.openOnboardingGuide)") +
+            head('My account') +
+            item('account', 'fa-gear', 'Settings', 'My profile, base location and password', "window.openModalFromSidebar(function(){ window._openEngineerSettingsModal(); })") +
+            item('signout', 'fa-right-from-bracket', 'Sign out', 'Leave this device', "window.closeAppSidebar(); window.authStore.logout();");
         }
         if (window.lgMarkNav) window.lgMarkNav();
       };

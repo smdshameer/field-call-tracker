@@ -206,15 +206,22 @@
     // wheel and touch over the list scroll the PAGE first, until the filters have reached the top
     const atEnd = () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2;
     document.addEventListener('wheel', (e) => {
-      if (e.ctrlKey || e.deltaY <= 0 || !e.target.closest || !e.target.closest('#fieldEngineerMainView .table-responsive')) return;
-      if (!atEnd()) { window.scrollBy(0, e.deltaY); e.preventDefault(); }
+      const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
+      if (e.ctrlKey || !list || !e.deltaY) return;
+      if (e.deltaY > 0) {
+        if (!atEnd()) { window.scrollBy(0, e.deltaY); e.preventDefault(); }          // down: the page first, then the list
+      } else if (list.scrollTop <= 0 && window.scrollY > 0) {
+        window.scrollBy(0, e.deltaY); e.preventDefault();                                // up: the list first, then the page (from anywhere over the list)
+      }
     }, { passive: false });
     let y0 = 0;
     document.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
     document.addEventListener('touchmove', (e) => {
-      if (!e.target.closest || !e.target.closest('#fieldEngineerMainView .table-responsive')) return;
+      const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
+      if (!list) return;
       const dy = y0 - e.touches[0].clientY;
       if (dy > 0 && !atEnd() && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
+      else if (dy < 0 && list.scrollTop <= 0 && window.scrollY > 0 && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
     }, { passive: false });
   }
 

@@ -864,7 +864,7 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
    ========================================================================== */
 #fieldEngineerMainView .table-card .table-responsive {
   max-height: var(--lg-list-h, 620px) !important; height: auto !important;
-  overflow-y: auto !important; overscroll-behavior: contain;
+  overflow-y: auto !important;
 }
 @media (max-width: 1199px) {
   #fieldEngineerMainView .table-card .table-responsive { padding: 0.5rem; }

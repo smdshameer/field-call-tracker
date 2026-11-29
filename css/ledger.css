@@ -837,3 +837,15 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #shareModalOverlay .share-modal-action-btns { display: grid !important; flex-direction: row !important; grid-template-columns: 1.2fr 1fr 1fr !important; }
   #shareModalOverlay .share-modal-action-btns button { width: auto !important; min-width: 0; }
 }
+
+/* ---------- Add call on tablets and laptops: two columns, wider on laptops ---------- */
+@media (min-width: 1000px) { #addCallModalOverlay .drawer { width: min(880px, calc(100vw - 2rem)) !important; max-width: none !important; } }
+@media (min-width: 768px) {
+  #addCallModalOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem !important; align-content: start; }
+  #addCallModalOverlay .drawer-body > .form-group { grid-column: span 2; margin: 0 !important; min-width: 0; }
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(2), #addCallModalOverlay .drawer-body > .form-group:nth-child(3),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(5), #addCallModalOverlay .drawer-body > .form-group:nth-child(6),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(7), #addCallModalOverlay .drawer-body > .form-group:nth-child(8),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(9), #addCallModalOverlay .drawer-body > .form-group:nth-child(10),
+  #addCallModalOverlay .drawer-body > .form-group:nth-child(13), #addCallModalOverlay .drawer-body > .form-group:nth-child(14) { grid-column: span 1; }
+}

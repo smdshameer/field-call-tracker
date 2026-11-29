@@ -914,3 +914,84 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 /* charts block on phones: slides in */
 @keyframes lgReveal { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 767px) { #fieldEngineerMainView.lg-charts-open > .dashboard-overview-grid { animation: lgReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1); } #lgChartsToggle > i { transition: transform 0.25s ease; } }
+
+/* ==========================================================================
+   DROPDOWN MOTION v2: springy pop from the trigger, items cascade in, soft glass menu, glowing trigger
+   ========================================================================== */
+:root { --lg-spring: cubic-bezier(0.34, 1.56, 0.64, 1); --lg-ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* the button glows while its menu is open; the arrow springs round */
+.custom-dropdown-trigger { transition: border-color 0.2s ease, box-shadow 0.25s ease, background 0.2s ease, transform 0.2s ease !important; }
+.custom-dropdown-container.open .custom-dropdown-trigger { border-color: var(--lg-green) !important; box-shadow: 0 0 0 4px var(--lg-green-tint) !important; }
+.custom-dropdown-trigger i.chevron { transition: transform 0.4s var(--lg-spring), color 0.2s ease !important; }
+
+/* the menu: closes quickly, opens with a little spring */
+.custom-dropdown-menu {
+  border: 1px solid var(--border-color); border-radius: 14px !important;
+  box-shadow: 0 22px 44px -14px rgba(15, 23, 42, 0.32), 0 3px 8px rgba(15, 23, 42, 0.08) !important;
+  background-color: color-mix(in srgb, var(--bg-card) 92%, transparent) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  transform: translateY(-10px) scale(0.94) !important; transform-origin: 18% 0;
+  transition: max-height 0.22s ease-in, padding 0.22s ease-in, opacity 0.15s ease-in, transform 0.18s ease-in, border-width 0s linear 0.22s, visibility 0s linear 0.22s !important;
+}
+.custom-dropdown-container.open .custom-dropdown-menu {
+  border-width: 1px !important; transform: translateY(0) scale(1) !important;
+  transition: max-height 0.45s var(--lg-ease-out), padding 0.3s var(--lg-ease-out), opacity 0.2s ease-out, transform 0.45s var(--lg-spring), border-width 0s, visibility 0s !important;
+}
+
+/* items drop in one after another */
+.custom-dropdown-menu .custom-dropdown-item, .custom-dropdown-menu .custom-dropdown-search-wrapper {
+  opacity: 0; transform: translateY(-6px);
+  transition: opacity 0.12s ease-in, transform 0.12s ease-in, background 0.15s ease, color 0.15s ease, padding-left 0.18s var(--lg-ease-out) !important;
+}
+.custom-dropdown-container.open .custom-dropdown-menu .custom-dropdown-item,
+.custom-dropdown-container.open .custom-dropdown-menu .custom-dropdown-search-wrapper {
+  opacity: 1; transform: none;
+  transition: opacity 0.28s ease-out var(--d, 0ms), transform 0.4s var(--lg-spring) var(--d, 0ms), background 0.15s ease, color 0.15s ease, padding-left 0.18s var(--lg-ease-out) !important;
+}
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(1) { --d: 30ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(2) { --d: 55ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(3) { --d: 75ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(4) { --d: 95ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(5) { --d: 115ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(6) { --d: 135ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(7) { --d: 155ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(8) { --d: 175ms; }
+.custom-dropdown-container.open .custom-dropdown-menu > :nth-child(n+9) { --d: 195ms; }
+@keyframes lgPop { 0% { transform: scale(0); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.custom-dropdown-container.open .custom-dropdown-item.selected i { animation: lgPop 0.45s var(--lg-spring) 0.18s both; }
+.custom-dropdown-search-wrapper:focus-within { box-shadow: 0 0 0 3px var(--lg-green-tint) !important; border-color: var(--lg-green) !important; transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+
+/* notification bell: pops from the bell, items cascade */
+.notification-dropdown {
+  transform: translateY(-12px) scale(0.9); transform-origin: calc(100% - 58px) 0;
+  box-shadow: 0 22px 44px -14px rgba(15, 23, 42, 0.32), 0 3px 8px rgba(15, 23, 42, 0.08) !important;
+  transition: opacity 0.15s ease-in, transform 0.18s ease-in, visibility 0s linear 0.18s;
+}
+.notification-dropdown.lg-open { transform: none; transition: opacity 0.2s ease-out, transform 0.45s var(--lg-spring), visibility 0s; }
+.notification-dropdown .notification-item { opacity: 0; transform: translateX(10px); transition: opacity 0.12s ease-in, transform 0.12s ease-in, background 0.15s ease; }
+.notification-dropdown.lg-open .notification-item { opacity: 1; transform: none; transition: opacity 0.3s ease-out var(--d, 60ms), transform 0.4s var(--lg-spring) var(--d, 60ms), background 0.15s ease; }
+.notification-dropdown.lg-open .notification-item:nth-child(2) { --d: 100ms; }
+.notification-dropdown.lg-open .notification-item:nth-child(3) { --d: 140ms; }
+.notification-dropdown.lg-open .notification-item:nth-child(4) { --d: 180ms; }
+.notification-dropdown.lg-open .notification-item:nth-child(n+5) { --d: 210ms; }
+
+/* row menus: the extra buttons spring in one by one */
+.gd-extra { transition: max-height 0.4s var(--lg-ease-out), opacity 0.2s ease, padding 0.3s var(--lg-ease-out) !important; }
+.gd-extra > * { opacity: 0; transform: translateY(-6px) scale(0.96); transition: opacity 0.12s ease-in, transform 0.12s ease-in; }
+.gd-extra.open > * { opacity: 1; transform: none; transition: opacity 0.25s ease-out var(--d, 40ms), transform 0.4s var(--lg-spring) var(--d, 40ms); }
+.gd-extra.open > :nth-child(2) { --d: 70ms; }
+.gd-extra.open > :nth-child(3) { --d: 100ms; }
+.gd-extra.open > :nth-child(4) { --d: 130ms; }
+.gd-extra.open > :nth-child(5) { --d: 160ms; }
+.gd-extra.open > :nth-child(n+6) { --d: 190ms; }
+/* items live inside .custom-dropdown-items-list: the cascade delays follow the item's position in it */
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(1) { --d: 40ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(2) { --d: 70ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(3) { --d: 100ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(4) { --d: 130ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(5) { --d: 160ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(6) { --d: 190ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(7) { --d: 215ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(8) { --d: 240ms; }
+.custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(n+9) { --d: 260ms; }

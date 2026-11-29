@@ -826,3 +826,14 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #routePlannerOverlay .route-modal-title { min-width: 0; flex: 1 1 auto; }
   #routePlannerOverlay .route-modal-header-actions { flex: none; margin-left: auto; }
 }
+
+/* ---------- Share report on tablets and laptops: the summary box scales with the window so the Copy buttons stay in view ---------- */
+@media (min-width: 768px) {
+  #shareModalOverlay #shareSummaryView textarea { height: clamp(120px, 26vh, 240px) !important; min-height: 0 !important; }
+}
+@media (min-width: 768px) {
+  #shareModalOverlay .share-modal-tabs { flex-direction: row !important; flex-wrap: nowrap !important; }
+  #shareModalOverlay .share-modal-tabs button { flex: 0 1 auto !important; width: auto !important; }
+  #shareModalOverlay .share-modal-action-btns { display: grid !important; flex-direction: row !important; grid-template-columns: 1.2fr 1fr 1fr !important; }
+  #shareModalOverlay .share-modal-action-btns button { width: auto !important; min-width: 0; }
+}

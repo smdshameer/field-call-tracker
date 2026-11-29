@@ -512,3 +512,13 @@ button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
 
 /* dark mode: banners stay dark blue so the white text can be read */
 [data-theme="dark"] { --lg-banner: #13284a; }
+
+/* ---------- even space between the sections of the calls page (cards, charts, filters, tickets) ---------- */
+#fieldEngineerMainView:not([style*="none"]) { display: flex !important; flex-direction: column; gap: 16px !important; }
+#fieldEngineerMainView > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.dashboard-overview-grid { gap: 16px !important; }
+main.container { padding-bottom: 1.5rem !important; }
+@media (max-width: 767px) {
+  #fieldEngineerMainView:not([style*="none"]) { gap: 12px !important; }
+  .dashboard-overview-grid { gap: 12px !important; }
+}

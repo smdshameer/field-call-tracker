@@ -47,65 +47,6 @@
       return this._google;
     }
 
-    /** QR code that opens this site on the phone in "share my location" mode. */
-    async showQr(box) {
-      if (!box) return;
-      if (/^(localhost|127.|[::1])/.test(location.hostname)) {   // a phone cannot reach this computer's localhost address
-        box.innerHTML = '<div style="font-size:.78rem;color:#b91c1c;font-weight:700">This page is the test copy on your own computer (localhost), so a phone cannot open it. Open the real site on this computer: field-call-tracker.smssiddiq2011.workers.dev, sign in there, and scan the code from that page.</div>';
-        return;
-      }
-      const link = location.origin + '/?sharelocation=1';
-      box.innerHTML = '<div style="font-size:.76rem">Loading the code...</div>';
-      try {
-        if (!window.QRCode) await this.script('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
-        box.innerHTML = '';
-        const q = document.createElement('div'); q.style.cssText = 'background:#fff;padding:8px;display:inline-block;border-radius:8px';
-        box.appendChild(q);
-        new window.QRCode(q, { text: link, width: 150, height: 150 });
-        const p = document.createElement('div'); p.style.cssText = 'font-size:.74rem;margin-top:.25rem'; p.innerHTML = 'Or open this on your phone (signed in as you): <strong>' + link.replace('https://', '') + '</strong>';
-        box.appendChild(p);
-      } catch (e) { box.innerHTML = '<div style="font-size:.76rem">Could not make the code. On your phone open <strong>' + link + '</strong></div>'; }
-    }
-
-    /** Phone side: finds a precise GPS fix and sends it to the user's account so their laptop can use it. */
-    shareFromPhone() {
-      if (document.getElementById('mapShareOverlay')) return;
-      const ov = document.createElement('div');
-      ov.id = 'mapShareOverlay';
-      ov.style.cssText = 'position:fixed;inset:0;z-index:140000;background:#0f172a;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center';
-      ov.innerHTML = '<div style="max-width:360px"><div style="font-size:1.15rem;font-weight:800">Sending your phone location</div><div id="mapShareMsg" style="margin:.8rem 0;font-size:.95rem;line-height:1.5">Finding your exact location... stand near a window or outside.</div><button type="button" id="mapShareClose" class="btn btn-sm btn-outline" style="color:#fff;border-color:#fff">Close</button></div>';
-      document.body.appendChild(ov);
-      const msg = (t) => { const m = document.getElementById('mapShareMsg'); if (m) m.innerHTML = t; };
-      let watch = null, best = null, sent = false;
-      const stop = () => { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; };
-      const finish = () => { stop(); ov.remove(); try { history.replaceState(null, '', location.pathname); } catch (e) {} };
-      document.getElementById('mapShareClose').onclick = finish;
-      if (!navigator.geolocation || !window.isSecureContext) { msg('This phone cannot give its location here.'); return; }
-      const send = async (p) => {
-        if (sent) return; sent = true; stop();
-        try {
-          const r = await window.authStore.authFetch('/api/my-location', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lat: p.lat, lng: p.lng, acc: p.acc }) });
-          const d = await r.json();
-          msg(d.success ? '<strong style="color:#4ade80">Sent (accurate to about ' + Math.round(p.acc) + ' m).</strong><br>Go back to your computer: its map moves to your exact spot in a few seconds.' : 'Could not send: ' + (d.error || 'try again') + '.');
-        } catch (e) { msg('Could not reach the server. Check your internet and try again.'); sent = false; }
-      };
-      watch = navigator.geolocation.watchPosition(
-        (pos) => {
-          const a = Math.round(pos.coords.accuracy);
-          if (best === null || a < best.acc) best = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: a };
-          if (a <= 100) { msg('Locking on... accurate to about ' + a + ' m' + (a <= 25 ? '' : ' (getting better)')); if (a <= 25) send(best); }
-          else msg('Rough position (about ' + a + ' m). Waiting for the GPS to lock...');
-        },
-        (err) => { if (err.code === 3) return; stop(); msg(err.code === 1 ? 'Location is blocked. Tap the icon left of the address bar &gt; Permissions &gt; Location &gt; Allow, then scan again.' : 'Location is not available. Turn on Location in the phone quick settings.'); },
-        { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
-      );
-      setTimeout(() => {
-        if (sent) return;
-        if (best && best.acc <= 100) send(best);
-        else { stop(); msg('<strong>Your phone is giving only an approximate location.</strong><br>Settings &gt; Apps &gt; Chrome &gt; Permissions &gt; Location: turn ON <em>Use precise location</em>. Then scan again.'); }
-      }, 60000);
-    }
-
     load() {
       if (window.L) return Promise.resolve();
       if (this._loading) return this._loading;
@@ -203,8 +144,7 @@
         };
         const askPhone = (why) => {
           const hint = $('mapPickerHint');
-          if (hint) hint.innerHTML = why + ' <strong>For your exact position:</strong> <button type="button" class="btn btn-xs btn-primary" id="mapPickerQrBtn"><i class="fas fa-qrcode"></i> Use my phone\'s GPS</button> <span style="font-weight:400">scan the code with your phone camera: it sends its GPS here and this map moves by itself.</span><div id="mapPickerQr" style="margin-top:.4rem"></div>';
-          const qb = $('mapPickerQrBtn'); if (qb) qb.onclick = () => this.showQr($('mapPickerQr'));
+          if (hint) hint.innerHTML = why + ' <strong>For your exact position:</strong> open this app on your phone (signed in as you) and press <em>Use my current location</em> there: this map then moves to your phone\'s GPS by itself.';
           checkPhone();
           if (!phoneTimer && signedIn()) phoneTimer = setInterval(checkPhone, 5000);
         };
@@ -302,11 +242,4 @@
   }
 
   window.mapPicker = new MapPicker();
-  if (/[?&]sharelocation=1/.test(location.search)) {
-    let tries = 0;
-    const t = setInterval(() => {
-      if (window.authStore && window.authStore.getToken()) { clearInterval(t); window.mapPicker.shareFromPhone(); }
-      else if (++tries > 600) clearInterval(t);   // waits up to 10 minutes for the person to sign in
-    }, 1000);
-  }
 })();

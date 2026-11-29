@@ -201,9 +201,24 @@ async function sendOtpEmail(env, user, otp) {
   if (!res.ok) throw new Error("Email delivery failed");
 }
 
-// ---------- calls merge ----------
+// ---------- calls: who sees which ticket ----------
+// One key per district, whatever the spelling (the school list says THE NILGIRIS / KANNIYAKUMARI, accounts say Nilgiris / Kanyakumari).
+// Keep in step with districtKey() in js/districts.js (tests/district.test.mjs checks they agree).
+const DISTRICT_ALIAS = { thenilgiris: "nilgiris", kancheepuram: "kanchipuram", kanniyakumari: "kanyakumari", thoothukkudi: "thoothukudi", villupuram: "viluppuram", tirupattur: "tirupathur", tiruchirapalli: "tiruchirappalli", trichy: "tiruchirappalli", pudukottai: "pudukkottai", chengalpet: "chengalpattu" };
+export function districtKey(name) {
+  let s = String(name || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[^a-z]/g, "");
+  s = s.replace(/^thiru/, "tiru");
+  return DISTRICT_ALIAS[s] || s;
+}
+/** The tickets a signed-in person may see: everything for the Reporting Head, their own district for an engineer. */
+export function callsForSession(calls, session, isHead) {
+  if (isHead) return calls;
+  const mine = districtKey(session && session.district);
+  return calls.filter((c) => districtKey(c.district) === mine);
+}
 function mergeCallsForEngineer(existing, submitted, district) {
-  const mine = (c) => String(c.district || "").toLowerCase() === String(district).toLowerCase();
+  const key = districtKey(district);
+  const mine = (c) => districtKey(c.district) === key;
   return existing.filter((c) => !mine(c)).concat(submitted.filter(mine));
 }
 
@@ -418,7 +433,7 @@ export async function handleAuthRoutes(request, env, url) {
       if (m === "GET") {
         const v = parseInt(url.searchParams.get("v") || "-1", 10);
         if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version });
-        const calls = isHead ? db.calls : db.calls.filter((c) => String(c.district || "").toLowerCase() === session.district.toLowerCase());
+        const calls = callsForSession(db.calls, session, isHead);
         return J({ success: true, modified: true, version: db.version, calls, updatedAt: db.updatedAt });
       }
       if (m === "POST") {

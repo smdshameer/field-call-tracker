@@ -11,6 +11,7 @@ async function load(user = { name: "Eng", district: "Nagapattinam", role: "FIELD
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync("js/schoolDb.js", "utf8"), ctx);
   await win.schoolDb.load();
+  vm.runInContext(fs.readFileSync("js/districts.js", "utf8"), ctx);
   vm.runInContext(fs.readFileSync("js/import.js", "utf8").replace("class WeeklyCallImporter", "var WeeklyCallImporter = class WeeklyCallImporter"), ctx);
   return { win, imp: win.importer };
 }
@@ -67,4 +68,41 @@ test("OCR text: table rows and list rows both parse; look-alike digits repaired;
   assert.match(a.issue, /ups not working/); assert.doesNotMatch(a.issue, /^Assigned Call via OCR Koradachery/);
   assert.equal(b.udise, "33190102901"); assert.equal(b.schoolName, "PUPS SEMBIYANMADEVI");        // OCR garbage replaced by the real name
   assert.match(b.issue, /Internet not working/);
+});
+
+const portal = (o) => ({ "S.No": 1, "Ticket ID": 18980, Title: "", "Lab ID": "33230100501_HL01", "School Name": "PUMS KUTTITHINNI", Asset: "Computer", "Opened Date": "28/11/2026", "Closed Date": "-", Status: "New", "SLA Exceeded": "No", "SLA Exceeded Duration": "-", ...o });
+
+test("portal export (Ticket ID, Lab ID, Asset, Opened Date, Status, SLA Exceeded): every column is understood", async () => {
+  const { imp } = await load();
+  const [c] = imp.extractCallsFromRows([portal()]);
+  assert.equal(c.udise, "33230100501"); assert.equal(c.ticketId, "18980");
+  assert.equal(c.labType, "Hi-Tech Lab"); assert.equal(c.equipment, "Computer");
+  assert.equal(c.ticketRaisedOn, "2026-11-28");                  // was today's date before: Opened Date was not read
+  assert.equal(c.status, "Not Started"); assert.equal(c.slaStatus, "Within SLA");
+  assert.match(c.issue, /Ticket #18980/); assert.match(c.issue, /Computer/);
+  const [sc] = imp.extractCallsFromRows([portal({ "Lab ID": "33081302401_SC01", Title: "smart tv", "SLA Exceeded": "Yes" })]);
+  assert.equal(sc.labType, "Smart Class"); assert.equal(sc.slaStatus, "Exceeded"); assert.match(sc.issue, /smart tv/);
+});
+
+test("a ticket the portal already closed comes in as Completed with its closing date and how long it took", async () => {
+  const { imp } = await load();
+  const [c] = imp.extractCallsFromRows([portal({ Status: "Closed", "Opened Date": "20/11/2026", "Closed Date": "25/11/2026" })]);
+  assert.equal(c.status, "Completed"); assert.equal(c.dateClosed, "2026-11-25"); assert.equal(c.ageDays, 5);
+});
+
+test("two different tickets of one school are both kept; the same ticket twice is a duplicate", async () => {
+  const { win, imp } = await load();
+  win.appStore.calls = [{ id: 1, udise: "33230100501", schoolName: "PUMS KUTTITHINNI", issue: "Ticket #18980: Computer" }];
+  const [same] = imp.extractCallsFromRows([portal()]);
+  const [other] = imp.extractCallsFromRows([portal({ "Ticket ID": 18990, Asset: "Projector" })]);
+  assert.equal(imp.isDuplicateCall(same), true);
+  assert.equal(imp.isDuplicateCall(other), false);     // same school, other ticket: was wrongly treated as a duplicate
+});
+
+test("refine gives every ticket the account spelling of its district", async () => {
+  const { imp } = await load({ name: "Head", district: "HQ", role: "REPORTING_HEAD" });
+  const rows = JSON.parse(fs.readFileSync("public/data/schools.json", "utf8")).data;
+  const pick = (d) => rows.find((r) => r[2] === d)[0];
+  const calls = imp.refineCalls(["THE NILGIRIS", "KANNIYAKUMARI", "VILLUPURAM", "CHENNAI (EXT. GCC)"].map((d) => ({ udise: pick(d), schoolName: "x", block: "", district: "", issue: d })));
+  assert.deepEqual(calls.map((c) => c.district), ["Nilgiris", "Kanyakumari", "Viluppuram", "Chennai"]);
 });

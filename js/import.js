@@ -171,12 +171,16 @@ class WeeklyCallImporter {
     if (!existingCalls || existingCalls.length === 0) {
       return false;
     }
+    const ticketOf = (c) => String(c.ticketId || ((String(c.issue || '').match(/Ticket #(\d+)/) || [])[1]) || '');
+    const newTicket = ticketOf(newCall);
     const cleanUdise = (newCall.udise || '').toString().trim();
     const cleanIssue = (newCall.issue || '').toString().trim().toLowerCase();
     const cleanSchool = (newCall.schoolName || '').toString().trim().toLowerCase();
 
     return existingCalls.some(existing => {
       if (!existing) return false;
+      const existTicket = ticketOf(existing);
+      if (newTicket && existTicket) return newTicket === existTicket;   // both have a ticket number: same number = same ticket, different number = a different ticket
       const existUdise = (existing.udise || '').toString().trim();
       const existIssue = (existing.issue || '').toString().trim().toLowerCase();
       const existSchool = (existing.schoolName || '').toString().trim().toLowerCase();
@@ -251,11 +255,12 @@ class WeeklyCallImporter {
         'call_description', 'calldescription', 'ticket_description', 'ticketdescription', 'typeofissue', 'reportedissue'
       ]);
       // CCC / O&M exports describe a call over several columns: build one clear text from them
-      const equipment = getVal(['equipment']);
+      const equipment = getVal(['equipment', 'asset']);
       const issueKind = getVal(['typeofissue']);
       const reportedIssue = getVal(['reportedissue']);
       const criticality = getVal(['criticality']);
-      const slaStatus = getVal(['slastatus']);
+      const slaExceeded = getVal(['slaexceeded']);
+      const slaStatus = getVal(['slastatus']) || (/^y/i.test(slaExceeded) ? 'Exceeded' : /^n/i.test(slaExceeded) ? 'Within SLA' : '');
       {
         const parts = [];
         const add = (t) => { t = String(t || '').trim(); if (t && !/^(no answer|other|fault details unspecified)$/i.test(t) && !parts.some(p => p.toLowerCase() === t.toLowerCase())) parts.push(t); };
@@ -269,7 +274,8 @@ class WeeklyCallImporter {
       const visitedBy = getVal(['visitedby', 'fieldengineer', 'technician', 'engineer', 'assigned_to']) || '';
       const rawCategory = getVal(['category', 'callcategory', 'ticketcategory', 'categorytype', 'category_type', 'call_category']);
       const rawAge = getVal(['ageindays', 'age', 'agedays', 'ticketage', 'days', 'age_days', 'duration']);
-      const rawDate = getVal(['ticketraisedon', 'opened', 'openedon', 'opendate', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
+      const rawClosed = getVal(['closeddate', 'closedon', 'dateclosed', 'resolveddate', 'resolvedon']);
+      const rawDate = getVal(['ticketraisedon', 'opened', 'openedon', 'opendate', 'openeddate', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
 
       let finalAgeDays = null;
       let finalTicketRaisedOn = '';
@@ -317,6 +323,22 @@ class WeeklyCallImporter {
             finalAgeDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
           }
         } catch(e) {}
+      }
+
+      // a ticket the portal already closed: Completed, with its closing date; its age is how long it took
+      const stText = String(downStatus || '').trim().toLowerCase();
+      const isClosedTicket = /^(closed|resolved|completed|done)$/.test(stText);
+      let closedIso = '';
+      if (isClosedTicket && rawClosed && rawClosed !== '-') {
+        const cp = String(rawClosed).trim();
+        let cd = null;
+        if (/^\d+(\.\d+)?$/.test(cp) && Number(cp) > 30000 && Number(cp) < 60000) cd = new Date((Number(cp) - 25569) * 86400 * 1000);
+        else if (cp.includes('/')) { const q = cp.split('/'); if (q.length === 3) cd = q[0].length === 4 ? new Date(q[0] + '-' + q[1].padStart(2, '0') + '-' + q[2].padStart(2, '0')) : new Date(q[2] + '-' + q[1].padStart(2, '0') + '-' + q[0].padStart(2, '0')); }
+        else cd = new Date(cp);
+        if (cd && !isNaN(cd.getTime())) {
+          closedIso = cd.toISOString().split('T')[0];
+          if (finalTicketRaisedOn) finalAgeDays = Math.max(0, Math.round((cd - new Date(finalTicketRaisedOn)) / 86400000));
+        }
       }
 
       if (!finalTicketRaisedOn) {
@@ -377,7 +399,8 @@ class WeeklyCallImporter {
       const hasValidUdise = udise && String(udise).match(/\b33\d{9}\b|\d{11}/);
       const hasValidSchool = schoolName && schoolName.trim().length > 3 && !isHeaderOrSummary(schoolName) && !schoolName.toLowerCase().includes('legend');
 
-      const isDownReport = downStatus ? downStatus.toUpperCase().includes('DOWN') : (labId && !ticketId);
+      const isDownReport = !isClosedTicket && (downStatus ? downStatus.toUpperCase().includes('DOWN') : (labId && !ticketId));
+      const labKind = /_HL\d*$/i.test(labId) ? 'Hi-Tech Lab' : /_SC\d*$/i.test(labId) ? 'Smart Class' : '';
       const categoryText = rawCategory ? rawCategory : 'TICKETING TOOL TICKET';
 
       if (hasValidUdise || hasValidSchool) {
@@ -393,7 +416,10 @@ class WeeklyCallImporter {
           category: categoryText,
           contactNo: contactNo || '',
           zone611001: zone.toUpperCase().startsWith('Y') ? 'YES' : 'NO',
-          status: isDownReport ? '🔴 Down / Awaiting Visit' : 'Not Started',
+          status: isClosedTicket ? 'Completed' : isDownReport ? '🔴 Down / Awaiting Visit' : 'Not Started',
+          ticketId: ticketId || '',
+          labType: labKind,
+          dateClosed: closedIso,
           ticketRaisedOn: finalTicketRaisedOn || new Date().toISOString().split('T')[0],
           ageDays: finalAgeDays !== null ? finalAgeDays : 1,
           distanceKm: null,
@@ -445,6 +471,7 @@ class WeeklyCallImporter {
       }
       if (!c.block) c.block = '';
       if (!c.district) { c.district = myDistrict; c.warnings.push('District is not in the file: set to ' + myDistrict); }
+      if (window.canonicalDistrict) c.district = window.canonicalDistrict(c.district);   // one spelling per district (Nilgiris, Kanyakumari, ...)
       // the same ticket twice inside the file
       const k = (c.udise || '') + '|' + String(c.issue || '').toLowerCase().slice(0, 60);
       if (seen.has(k)) c.isDuplicate = true;
@@ -659,12 +686,16 @@ class WeeklyCallImporter {
           const cleanData = { ...callData };
           delete cleanData.isDuplicate;
 
+          const ticketOf = (c) => String(c.ticketId || ((String(c.issue || '').match(/Ticket #(\d+)/) || [])[1]) || '');
+          const newTicket = ticketOf(cleanData);
           const cleanUdise = String(cleanData.udise || '').trim();
           const cleanSchool = String(cleanData.schoolName || '').trim().toLowerCase();
           const cleanIssue = String(cleanData.issue || '').trim().toLowerCase();
 
           const existingIdx = window.appStore.calls.findIndex(c => {
             if (!c) return false;
+            const existTicket = ticketOf(c);
+            if (newTicket && existTicket) return newTicket === existTicket;   // a school with several tickets keeps each of them
             const existUdise = String(c.udise || '').trim();
             const existSchool = String(c.schoolName || '').trim().toLowerCase();
             const existIssue = String(c.issue || '').trim().toLowerCase();

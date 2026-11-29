@@ -585,13 +585,11 @@
       if (!eng) return null;
 
       const calls = (window.appStore && Array.isArray(window.appStore.calls)) ? window.appStore.calls : [];
-      const districts = (eng.assignedDistricts || []).map(d => d.toUpperCase());
+      const dKey = window.districtKey || ((x) => String(x || '').toUpperCase());
+      const districts = (eng.assignedDistricts || []).map(d => dKey(d));
 
-      // Filter calls by engineer's assigned districts
-      const assignedCalls = calls.filter(c => {
-        const cd = (c.district || '').toUpperCase();
-        return districts.includes(cd);
-      });
+      // Filter calls by engineer's assigned districts (same district whatever its spelling)
+      const assignedCalls = calls.filter(c => districts.includes(dKey(c.district)));
 
       const completed = assignedCalls.filter(c => c.status === 'Completed').length;
       const inProgress = assignedCalls.filter(c => c.status === 'In Progress').length;

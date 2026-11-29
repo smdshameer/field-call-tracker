@@ -804,3 +804,12 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #editDrawerOverlay .drawer-body > :nth-child(13), #editDrawerOverlay .drawer-body > :nth-child(14) { grid-column: span 1; }
   #editDrawerOverlay .log-call-footer { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; }
 }
+
+/* ---------- School map (Distance Finder) on tablets and laptops: district, block and search in one row ---------- */
+@media (min-width: 768px) {
+  #tnSchoolGeoModalOverlay .gd-controls > .gd-line:first-child { flex-wrap: nowrap !important; align-items: center; }
+  #tnSchoolGeoModalOverlay #geoDistrictFilter { flex: 1 1 170px !important; min-width: 0; }
+  #tnSchoolGeoModalOverlay #geoBlockFilter { flex: 1 1 130px !important; min-width: 0; }
+  #tnSchoolGeoModalOverlay #geoSearchInput { flex: 2 1 220px !important; min-width: 0; }
+  #tnSchoolGeoModalOverlay .gd-controls { gap: 6px !important; padding-top: 0.6rem !important; padding-bottom: 0.6rem !important; }
+}

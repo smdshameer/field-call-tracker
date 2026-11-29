@@ -1197,6 +1197,31 @@ class FieldCallTracker {
     }
   }
 
+  /** watch the "Show more" row: when it comes into view, the next 60 tickets are added (only the new rows are built) */
+  watchMore() {
+    if (this._moreObs) { this._moreObs.disconnect(); this._moreObs = null; }
+    const moreRow = this.tableBody.querySelector('.lg-more-row');
+    if (moreRow && 'IntersectionObserver' in window) {
+      const root = this.tableBody.closest('.table-responsive');
+      this._moreObs = new IntersectionObserver((entries) => { if (entries.some(en => en.isIntersecting)) this.showMore(); }, { root: root || null, rootMargin: '0px 0px 500px 0px' });
+      this._moreObs.observe(moreRow);
+    }
+  }
+
+  showMore() {
+    const all = this._filtered, build = this._buildRow;
+    if (!all || !build || !this.tableBody || this._shown >= all.length) return;
+    const next = all.slice(this._shown, this._shown + 30);
+    const old = this.tableBody.querySelector('.lg-more-row');
+    if (old) old.remove();
+    this.tableBody.insertAdjacentHTML('beforeend', next.map(build).join(''));
+    this._shown += next.length;
+    this._limit = this._shown;
+    const left = all.length - this._shown;
+    if (left > 0) this.tableBody.insertAdjacentHTML('beforeend', '<tr class="lg-more-row"><td colspan="12" style="text-align:center; padding: 1rem;"><button type="button" class="btn btn-outline btn-sm" onclick="window.tracker.showMore()">Show more (' + left + ' left)</button></td></tr>');
+    this.watchMore();
+  }
+
   render() {
     if (!this.tableBody) return;
 
@@ -1262,7 +1287,17 @@ class FieldCallTracker {
 
     const todayStr = new Date().toISOString().split('T')[0];
 
-    const rowsHTML = filteredCalls.map(c => {
+    // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
+    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');
+    if (limitKey !== this._limitKey) {
+      this._limitKey = limitKey; this._limit = 40;
+      const scroller = this.tableBody.closest('.table-responsive');   // a new filter or sort starts from the top
+      if (scroller) scroller.scrollTop = 0;
+    }
+    const shownCalls = filteredCalls.slice(0, this._limit || 40);
+    const hiddenCount = filteredCalls.length - shownCalls.length;
+
+    const buildRow = (c) => {
       const distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? `${c.distanceKm} km` + (window.ticketDistance ? window.ticketDistance.badge(c) : '') : '-';
       const costStr = c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined' ? `₹${c.conveyanceCost}` : '-';
 
@@ -1331,9 +1366,14 @@ class FieldCallTracker {
           </td>
         </tr>
       `;
-    }).join('');
+    };
+    const rowsHTML = shownCalls.map(buildRow).join('');
+    this._buildRow = buildRow; this._filtered = filteredCalls; this._shown = shownCalls.length;
 
-    this.tableBody.innerHTML = rowsHTML;
+    this.tableBody.innerHTML = rowsHTML + (hiddenCount > 0
+      ? '<tr class="lg-more-row"><td colspan="12" style="text-align:center; padding: 1rem;"><button type="button" class="btn btn-outline btn-sm" onclick="window.tracker.showMore()">Show more (' + hiddenCount + ' left)</button></td></tr>'
+      : '');
+    this.watchMore();
 
     // AI contacts load after login; draw the rows again once when they arrive
     if (window.aiDirectory && !this._aiLoading) {

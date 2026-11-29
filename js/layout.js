@@ -165,6 +165,31 @@
     labelTables();
   }
 
+  // ---- filters stay pinned under the top bar; on phones and tablets they fold into one "Filters" button ----
+  const FILTER_IDS = ['districtFilter', 'blockFilter', 'statusFilter', 'categoryFilter'];
+  function syncFilterCount() {
+    const b = document.getElementById('lgFilterCount');
+    if (!b) return;
+    let n = 0;
+    FILTER_IDS.forEach((id) => { const s = document.getElementById(id); if (s && s.value && s.value !== 'ALL') n++; });
+    b.textContent = String(n); b.hidden = n === 0;
+  }
+  function buildFilterToggle() {
+    const row = document.querySelector('#fieldEngineerMainView .filter-card .filter-row');
+    const sb = row && row.querySelector('.search-box');
+    if (!sb || document.getElementById('lgFilterToggle')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'lgFilterToggle'; b.className = 'btn btn-outline'; b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = '<i class="fas fa-sliders" aria-hidden="true"></i><span>Filters</span><b id="lgFilterCount" hidden>0</b>';
+    b.addEventListener('click', () => {
+      const open = row.closest('.filter-card').classList.toggle('lg-open');
+      b.setAttribute('aria-expanded', String(open));
+      b.querySelector('span').textContent = open ? 'Hide filters' : 'Filters';
+    });
+    sb.after(b);
+    syncFilterCount();
+  }
+
   function syncPin() {
     const root = document.documentElement;
     const nav = document.getElementById('appMainNavbar');
@@ -187,10 +212,11 @@
     syncPin();
     syncFeatures();
     wrapNav();
+    buildFilterToggle();
     window.lgSyncKpi();
     const sf = document.getElementById('statusFilter');
     if (sf) sf.addEventListener('change', window.lgSyncKpi);
-    document.addEventListener('click', () => setTimeout(window.lgSyncKpi, 0));   // card taps and "Clear filters"
+    document.addEventListener('click', () => setTimeout(() => { window.lgSyncKpi(); syncFilterCount(); }, 0));   // card taps and "Clear filters"
     window.addEventListener('resize', syncPin);
     window.addEventListener('appsettings:changed', () => { syncFeatures(); if (typeof window.renderAppSidebar === 'function') window.renderAppSidebar(); });
     new MutationObserver(syncFeatures).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

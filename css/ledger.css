@@ -857,3 +857,27 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #adminBulkCallsModal #bulkCallsCsvData { height: 96px !important; min-height: 0 !important; }
   #adminBulkCallsModal div[style*="linear-gradient(135deg, rgba(37,99,235,0.06)"] { padding: 0.6rem 0.9rem !important; }
 }
+
+/* ==========================================================================
+   FILTERS STAY PINNED under the top bar while the tickets scroll beneath
+   ========================================================================== */
+#fieldEngineerMainView > .filter-card {
+  position: sticky !important; top: calc(var(--lg-nav-h, 71px) + 8px); z-index: 900 !important;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12) !important;
+}
+#lgFilterToggle { display: none; align-items: center; gap: 0.4rem; white-space: nowrap; min-height: 38px; padding: 0 0.8rem !important; flex: none; }
+#lgFilterToggle b { min-width: 1.35rem; height: 1.35rem; padding: 0 0.3rem; border-radius: 999px; background: var(--lg-green); color: #fff; font-size: 0.75rem; display: inline-grid; place-items: center; }
+#lgFilterToggle b[hidden] { display: none; }
+[data-theme="dark"] #lgFilterToggle b { color: #0e131b; }
+@media (max-width: 999px) {
+  #lgFilterToggle { display: inline-flex; }
+  /* folded: only the search box and the Filters button; open: everything */
+  #fieldEngineerMainView .filter-card:not(.lg-open) .filter-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; gap: 8px !important; }
+  #fieldEngineerMainView .filter-card:not(.lg-open) .filter-row > .search-box { grid-column: 1 !important; }
+  #fieldEngineerMainView .filter-card:not(.lg-open) .filter-row > .custom-dropdown-container,
+  #fieldEngineerMainView .filter-card:not(.lg-open) .filter-row > #resetFiltersBtn { display: none !important; }
+  #fieldEngineerMainView .filter-card.lg-open .filter-row > #lgFilterToggle { grid-column: auto; }
+  #fieldEngineerMainView .filter-card.lg-open .filter-row > .search-box { grid-column: 1 / -1; }
+  #fieldEngineerMainView .filter-card.lg-open .filter-row > #lgFilterToggle { grid-column: 1 / -1; justify-content: center; order: 99; }
+  #fieldEngineerMainView .filter-card.lg-open .filter-row > #resetFiltersBtn { order: 98; }
+}

@@ -126,15 +126,15 @@
             actionBtn: `<button type="button" onclick="window.adminViews.openDefectModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> Log Defect</button>`
           },
           'reports': {
-            title: 'Historical Calendar Reports & Query Engine',
+            title: 'Reports by date',
             icon: 'fa-calendar-days',
-            sub: 'Filter calls, defects, and engineer visits across custom date ranges',
+            sub: 'Calls, defects and engineer visits in a date range',
             actionBtn: `<button type="button" onclick="if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-file-excel"></i> Export Excel</button>`
           },
           'search': {
-            title: 'Statewide Universal Search Engine',
+            title: 'Search everything',
             icon: 'fa-magnifying-glass',
-            sub: 'Search across all schools, engineers, call tickets, and defect logs',
+            sub: 'Schools, engineers, call tickets and defects',
             actionBtn: ''
           },
           'overview': {
@@ -1156,30 +1156,25 @@
         `;
       }
 
+      const qb = (label, fn) => '<button type="button" onclick="window.adminViews.quickRange(\'' + fn + '\')" class="btn btn-sm btn-outline" style="padding: 0.3rem 0.7rem; font-size: 0.8rem; border-radius: 999px; cursor: pointer;">' + label + '</button>';
       return `
-        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
-          <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
-              <div>
-                <div style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary);"><i class="fas fa-calendar-days" style="color: #2563eb;"></i> Calendar Historical Reports</div>
-                <div style="font-size: 0.76rem; color: var(--text-muted);">Query calls, defects, and engineer activity across any date range</div>
-              </div>
-              <button type="button" onclick="if(window.exporter && window.exporter.exportToExcel) window.exporter.exportToExcel();" class="btn btn-sm btn-primary" style="background: linear-gradient(135deg, #107c41, #0b5e31); font-weight: 700; border-radius: 8px; cursor: pointer;">
-                <i class="fas fa-file-excel"></i> Export Excel
-              </button>
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+          <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.7rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Quick range</span>
+              ${qb('Today', 'today')}${qb('Last 7 days', '7')}${qb('Last 30 days', '30')}${qb('This month', 'month')}
             </div>
-
-            <div style="display: flex; gap: 1rem; align-items: flex-end; flex-wrap: wrap; padding: 1rem; background: var(--bg-main, #f8fafc); border-radius: 10px;">
+            <div style="display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap;">
               <div style="display: flex; flex-direction: column; gap: 0.3rem;">
-                <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">From Date</label>
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">From</label>
                 <input type="date" id="adminReportStartDate" class="form-input" style="padding: 0.4rem 0.6rem; font-size: 0.8rem; border-radius: 6px; border: 1px solid var(--border-color, #e2e8f0);">
               </div>
               <div style="display: flex; flex-direction: column; gap: 0.3rem;">
-                <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">To Date</label>
+                <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">To</label>
                 <input type="date" id="adminReportEndDate" class="form-input" style="padding: 0.4rem 0.6rem; font-size: 0.8rem; border-radius: 6px; border: 1px solid var(--border-color, #e2e8f0);">
               </div>
               <button type="button" onclick="window.adminViews.applyDateFilter()" class="btn btn-sm btn-primary" style="padding: 0.45rem 0.9rem; font-weight: 700; border-radius: 6px; cursor: pointer;">
-                <i class="fas fa-filter"></i> Apply Date Filter
+                <i class="fas fa-filter"></i> Show records
               </button>
               ${this.filteredCalls !== null ? '<button type="button" onclick="window.adminViews.clearDateFilter()" class="btn btn-sm btn-outline" style="padding: 0.45rem 0.9rem; font-weight: 700; border-radius: 6px; cursor: pointer;"><i class="fas fa-times"></i> Clear</button>' : ''}
             </div>
@@ -1187,12 +1182,20 @@
 
           ${filteredResultsHtml}
 
-          ${!this.filteredCalls ? `<div style="padding: 2rem; text-align: center; border: 1.5px dashed var(--border-color, #e2e8f0); border-radius: 12px; color: var(--text-secondary); font-size: 0.85rem; background: var(--bg-card, #ffffff);">
-            <i class="fas fa-calendar-check" style="font-size: 2rem; color: #2563eb; display: block; margin-bottom: 0.5rem;"></i>
-            Select a date range above and click "Apply Date Filter" to query historical records.
-          </div>` : ''}
+          ${!this.filteredCalls ? `<div style="padding: 0.2rem 0.25rem; color: var(--text-muted); font-size: 0.85rem;"><i class="fas fa-circle-info"></i> Pick a date range or a quick range, then press Show records.</div>` : ''}
         </div>
       `;
+    }
+
+    quickRange(kind) {
+      const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+      const end = new Date(); let start = new Date();
+      if (kind === '7') start.setDate(end.getDate() - 6);
+      else if (kind === '30') start.setDate(end.getDate() - 29);
+      else if (kind === 'month') start = new Date(end.getFullYear(), end.getMonth(), 1);
+      const a = document.getElementById('adminReportStartDate'), b = document.getElementById('adminReportEndDate');
+      if (a) a.value = iso(start); if (b) b.value = iso(end);
+      this.applyDateFilter();
     }
 
     applyDateFilter() {
@@ -1227,19 +1230,13 @@
     // ═══════════════════════════════════════════════════════
     renderSearchTab(calls) {
       return `
-        <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
-          <div>
-            <div style="font-size: 1.05rem; font-weight: 800; color: var(--text-primary);"><i class="fas fa-magnifying-glass" style="color: #2563eb;"></i> Universal Search Engine</div>
-            <div style="font-size: 0.76rem; color: var(--text-muted);">Instant search by Engineer, UDISE, District, School, Equipment, or AI Name</div>
-          </div>
+        <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
           <div style="position: relative;">
             <i class="fas fa-search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
-            <input type="text" id="adminUniversalSearchInput" oninput="window.adminViews.handleUniversalSearch(this.value)" placeholder="Search any UDISE, Engineer, District, or School..." style="width: 100%; padding: 0.75rem 1rem 0.75rem 2.75rem; border-radius: 10px; border: 1px solid var(--border-color, #e2e8f0); background: var(--bg-main, #f8fafc); font-size: 0.88rem; color: var(--text-primary); box-sizing: border-box;">
+            <input type="text" id="adminUniversalSearchInput" autofocus oninput="window.adminViews.handleUniversalSearch(this.value)" placeholder="Search any UDISE, Engineer, District, or School..." style="width: 100%; padding: 0.75rem 1rem 0.75rem 2.75rem; border-radius: 10px; border: 1px solid var(--border-color, #e2e8f0); background: var(--bg-main, #f8fafc); font-size: 0.88rem; color: var(--text-primary); box-sizing: border-box;">
           </div>
-          <div id="adminSearchResults" style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 450px; overflow-y: auto;">
-            <div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 2rem;">
-              Type in the search bar above to find any school, engineer, or hardware defect.
-            </div>
+          <div id="adminSearchResults" style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 60vh; overflow-y: auto;">
+            <div style="color: var(--text-muted); font-size: 0.85rem; padding: 0.1rem 0.25rem;"><i class="fas fa-circle-info"></i> Try a UDISE code, a school name, an engineer or a district.</div>
           </div>
         </div>
       `;
@@ -1250,7 +1247,7 @@
       if (!resultsEl) return;
       const q = (query || '').trim().toLowerCase();
       if (!q) {
-        resultsEl.innerHTML = '<div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 2rem;">Type in the search bar above to find any school, engineer, or hardware defect.</div>';
+        resultsEl.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem; padding: 0.1rem 0.25rem;"><i class="fas fa-circle-info"></i> Try a UDISE code, a school name, an engineer or a district.</div>';
         return;
       }
 
@@ -1258,25 +1255,23 @@
       const state = store.state || {};
       const calls = (window.appStore && Array.isArray(window.appStore.calls)) ? window.appStore.calls : [];
 
-      const matchedEngineers = (state.engineers || []).filter(e => 
-        (e.name && e.name.toLowerCase().includes(q)) || (e.empId && e.empId.includes(q)) || ((e.assignedDistricts || []).some(d => d.toLowerCase().includes(q)))
+      // any value (text, number, missing) can be searched
+      const has = (v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q);
+
+      const matchedEngineers = (state.engineers || []).filter(e =>
+        has(e.name) || has(e.empId) || (Array.isArray(e.assignedDistricts) && e.assignedDistricts.some(has))
       );
 
-      const matchedSchools = (state.schoolsMaster || []).filter(s => 
-        (s.schoolName && s.schoolName.toLowerCase().includes(q)) || (s.udise && s.udise.includes(q)) || (s.aiName && s.aiName.toLowerCase().includes(q)) || (s.aiPhone && s.aiPhone.includes(q)) || (s.category && s.category.toLowerCase().includes(q))
+      const matchedSchools = (state.schoolsMaster || []).filter(s =>
+        has(s.schoolName) || has(s.udise) || has(s.aiName) || has(s.aiPhone) || has(s.category)
       );
 
-      const matchedCalls = calls.filter(c => 
-        (c.schoolName && c.schoolName.toLowerCase().includes(q)) ||
-        (c.udise && c.udise.includes(q)) ||
-        (c.issue && c.issue.toLowerCase().includes(q)) ||
-        (c.district && c.district.toLowerCase().includes(q))
+      const matchedCalls = calls.filter(c =>
+        has(c.schoolName) || has(c.udise) || has(c.issue) || has(c.district)
       );
 
       const matchedDefects = (state.defectLogs || []).filter(d =>
-        (d.itemName && d.itemName.toLowerCase().includes(q)) ||
-        (d.schoolName && d.schoolName.toLowerCase().includes(q)) ||
-        (d.defectType && d.defectType.toLowerCase().includes(q))
+        has(d.itemName) || has(d.schoolName) || has(d.defectType)
       );
 
       let html = '';

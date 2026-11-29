@@ -614,3 +614,26 @@ main.container { padding-bottom: 1.5rem !important; }
 #adminMainView [style*="padding: 0.4rem 1.25rem"] { padding: 0.1rem 1rem !important; }
 #adminMainView [style*="padding: 0.8rem 0;"] { padding: 0.5rem 0 !important; gap: 0.6rem !important; }
 @media (min-width: 1200px) { #adminMainView .admin-tab-body > div[style*="max-width: 860px"] { max-width: 1000px !important; } }
+
+/* ==========================================================================
+   SIDE MENU: narrower, with scroll buttons
+   ========================================================================== */
+@media (min-width: 1200px) {
+  html.lg-pinned:not(.auth-active) #appSidebarOverlay { width: 236px !important; }
+  html.lg-pinned:not(.auth-active) #appSidebarOverlay .sidebar-drawer { width: 236px !important; }
+  html.lg-pinned:not(.auth-active) main.container { margin-left: 236px !important; }
+  html.lg-pinned .sidebar-menu-btn { padding: 0.25rem 0.6rem !important; gap: 0.65rem !important; }
+  html.lg-pinned .sidebar-btn-title { font-size: 0.86rem !important; white-space: nowrap; }
+}
+@media (max-width: 1199px) {
+  #appSidebarOverlay .sidebar-drawer { width: 260px !important; max-width: 82vw !important; }
+}
+.lg-scrollwrap { position: sticky; height: 0; z-index: 5; display: none; pointer-events: none; flex: none; }
+.lg-scrollwrap.show { display: block; }
+.lg-scrollwrap.down { bottom: 0; }
+.lg-scrollwrap.up { top: 56px; }
+html.lg-pinned .lg-scrollwrap.up { top: 0; }
+.lg-scrollwrap button { pointer-events: auto; position: absolute; left: 50%; transform: translateX(-50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--lg-green); box-shadow: 0 2px 10px rgba(0,0,0,.18); cursor: pointer; display: grid; place-items: center; font-size: 1rem; }
+.lg-scrollwrap.down button { bottom: 10px; }
+.lg-scrollwrap.up button { top: 8px; }
+.lg-scrollwrap button:hover { background: var(--lg-green-tint); }

@@ -69,6 +69,30 @@
       else if (window.closeAppSidebar) window.closeAppSidebar();
     });
   }
+  // ---- scroll buttons: shown only when the menu is longer than the screen ----
+  function buildScrollButtons() {
+    const drawer = document.querySelector('#appSidebarOverlay .sidebar-drawer');
+    if (!drawer || document.getElementById('lgMenuDown')) return;
+    const mk = (id, cls, icon, label, dir) => {
+      const w = document.createElement('div'); w.className = 'lg-scrollwrap ' + cls;
+      w.innerHTML = '<button type="button" id="' + id + '" aria-label="' + label + '" title="' + label + '"><i class="fas ' + icon + '" aria-hidden="true"></i></button>';
+      w.firstChild.addEventListener('click', (e) => { e.stopPropagation(); drawer.scrollBy({ top: dir * Math.max(120, drawer.clientHeight * 0.7), behavior: 'smooth' }); });
+      return w;
+    };
+    drawer.insertBefore(mk('lgMenuUp', 'up', 'fa-chevron-up', 'Scroll up', -1), drawer.firstChild.nextSibling || null);
+    drawer.appendChild(mk('lgMenuDown', 'down', 'fa-chevron-down', 'Scroll down', 1));
+    const sync = () => {
+      const more = drawer.scrollHeight - drawer.clientHeight > 6;
+      const up = document.getElementById('lgMenuUp'), dn = document.getElementById('lgMenuDown');
+      if (up) up.parentNode.classList.toggle('show', more && drawer.scrollTop > 6);
+      if (dn) dn.parentNode.classList.toggle('show', more && drawer.scrollTop + drawer.clientHeight < drawer.scrollHeight - 6);
+    };
+    drawer.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    new MutationObserver(sync).observe(drawer, { childList: true, subtree: true });
+    new MutationObserver(sync).observe(document.getElementById('appSidebarOverlay'), { attributes: true, attributeFilter: ['class'] });
+    setTimeout(sync, 300); window.lgMenuSync = sync;
+  }
   function wrapToggle() {
     const orig = window.toggleAppSidebar;
     if (typeof orig !== 'function' || orig._lg) return;
@@ -133,6 +157,7 @@
   function start() {
     buildBottomBar();
     buildMenuHead();
+    buildScrollButtons();
     wrapToggle();
     try { if (localStorage.getItem(HIDE_KEY) === '1') document.documentElement.classList.add('lg-menu-hidden'); } catch (e) {}
     syncPin();

@@ -253,6 +253,12 @@ class FieldCallTracker {
       });
     }
 
+    // Add Call form: once the UDISE code is complete, prefill the distance from the engineer's base
+    const addUdiseInput = document.getElementById('addUdise');
+    if (addUdiseInput && window.ticketDistance) {
+      ['input', 'change'].forEach(evtType => addUdiseInput.addEventListener(evtType, () => window.ticketDistance.fillAdd(addUdiseInput.value)));
+    }
+
     if (addDistanceInput && addConveyanceInput) {
       ['input', 'change', 'keyup', 'paste'].forEach(evtType => {
         addDistanceInput.addEventListener(evtType, () => updateConveyanceValue(addDistanceInput, addConveyanceInput));

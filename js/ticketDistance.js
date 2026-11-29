@@ -13,7 +13,7 @@
   const GPS_FRESH_MS = 30 * 60 * 1000;     // a current-GPS reading is used for 30 minutes
 
   class TicketDistance {
-    constructor() { this.gps = null; this.call = null; }
+    constructor() { this.gps = null; this.call = null; this.kmId = 'editDistanceKm'; this.hintId = 'editDistanceHint'; }
 
     clear() { this.gps = null; this.call = null; }
 
@@ -51,14 +51,14 @@
 
     // ---------- the drawer ----------
     put(km) {
-      const el = document.getElementById('editDistanceKm');
+      const el = document.getElementById(this.kmId);
       if (!el) return;
       el.value = km;
       el.dispatchEvent(new Event('input', { bubbles: true }));   // the conveyance cost follows by itself
     }
 
     say(html) {
-      const h = document.getElementById('editDistanceHint');
+      const h = document.getElementById(this.hintId);
       if (h) h.innerHTML = html;
     }
 
@@ -67,7 +67,8 @@
     /** Called when the Log Call drawer opens. `entered` is the distance already saved on the ticket (or null). */
     fill(call, entered) {
       this.call = call;
-      const el = document.getElementById('editDistanceKm');
+      this.kmId = 'editDistanceKm'; this.hintId = 'editDistanceHint';
+      const el = document.getElementById(this.kmId);
       if (!el) return;
       const est = this.estimate(call);
       const buttons = this.btn('<i class="fas fa-road"></i> Exact road distance', 'exact()') + this.btn('<i class="fas fa-location-crosshairs"></i> From my current GPS', 'useGps()');
@@ -87,6 +88,24 @@
       } else {
         this.say('<div class="form-hint" style="font-size:.78rem;color:#047857">Matches the estimate from ' + src + ' (about ' + est.km + ' km).</div>' + buttons);
       }
+    }
+
+    /** Add Call form: once the 11-digit UDISE code is typed, the same prefill as the Log Call drawer. */
+    fillAdd(udise) {
+      const code = String(udise || '').trim();
+      const hint = document.getElementById('addDistanceHint');
+      if (!/^\d{11}$/.test(code)) { if (hint) hint.innerHTML = ''; return; }
+      const sc = window.schoolDb && window.schoolDb.get(code);
+      const call = { udise: code, district: sc ? sc.district : '', schoolName: sc ? sc.schoolName : '' };
+      const el = document.getElementById('addDistanceKm');
+      const typed = el && el.value !== '' ? parseFloat(el.value) : null;
+      this.kmId = 'addDistanceKm'; this.hintId = 'addDistanceHint';
+      this.call = call;
+      const est = this.estimate(call);
+      if (!this.school(call)) this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">This school has no GPS location, so the distance cannot be worked out. Enter it by hand.</div>');
+      else if (!est) this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">To fill this in automatically, save your base location in the Distance Finder.</div>');
+      else if (typed === null) { this.put(est.km); this.say('<div class="form-hint" style="font-size:.78rem;color:#1e40af">Filled in from ' + est.label + ' to the school: about <strong>' + est.km + ' km</strong>. Getting the exact road distance...</div>'); this.exact(true); }
+      else this.say('<div class="form-hint" style="font-size:.78rem;color:#1e40af">Entered: ' + typed + ' km. Estimate from ' + est.label + ': about <strong>' + est.km + ' km</strong>.</div>' + this.btn('Use ' + est.km + ' km', 'use(' + est.km + ')'));
     }
 
     /** Engineer picks their base on a map; it is saved on the profile and the distance is filled in from it. */

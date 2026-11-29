@@ -665,3 +665,24 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #adminMainView td div[style*="justify-content: flex-end"] { display: grid !important; grid-template-columns: repeat(2, max-content); gap: 0.3rem !important; justify-content: end; }
   #adminMainView td { vertical-align: middle; }
 }
+
+/* ---------- Reporting Head tables become one card per row on phones ---------- */
+@media (max-width: 767px) {
+  #adminMainView table.lg-cards { display: block; width: 100% !important; min-width: 0 !important; max-width: 100%; overflow: visible; }
+  #adminMainView table.lg-cards thead { display: none; }
+  #adminMainView table.lg-cards tbody { display: flex; flex-direction: column; gap: 10px; padding: 10px; }
+  #adminMainView table.lg-cards tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 0.7rem 0.85rem; background: var(--bg-card); border: 1px solid var(--border-color) !important; border-radius: 12px; }
+  #adminMainView table.lg-cards tr.lg-note { display: block; text-align: center; }
+  #adminMainView table.lg-cards td { display: block; padding: 0 !important; border: 0 !important; min-width: 0 !important; text-align: left !important; overflow-wrap: anywhere; }
+  #adminMainView table.lg-cards td[data-label]::before { content: attr(data-label); display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); margin-bottom: 1px; }
+  #adminMainView table.lg-cards td[data-label="Actions"]::before, #adminMainView table.lg-cards td[data-label="Rank"]::before { display: none; }
+  /* wide content spans the whole card: the name, the progress bar, the buttons, the districts */
+  #adminMainView table.lg-cards td:nth-child(2), #adminMainView table.lg-cards td[data-label="Completion Rate"], #adminMainView table.lg-cards td[data-label="Assigned Districts"], #adminMainView table.lg-cards td[data-label="Actions"], #adminMainView table.lg-cards td[data-label="Aging"] { grid-column: 1 / -1; }
+  #adminMainView table.lg-cards td[data-label="Actions"] { padding-top: 0.2rem !important; border-top: 1px solid var(--border-color) !important; }
+  #adminMainView table.lg-cards td div[style*="justify-content: flex-end"] { justify-content: flex-start; grid-template-columns: repeat(4, max-content); }
+  #adminMainView .table-responsive, #adminMainView div[style*="overflow-x: auto"] { overflow-x: visible !important; }
+}
+@media (max-width: 767px) {
+  #adminMainView table.lg-cards td:nth-child(2)[data-label]::before { display: none; }
+  #adminMainView table.lg-cards td:nth-child(1):not([data-label="Rank"]) { grid-column: 1 / -1; }
+}

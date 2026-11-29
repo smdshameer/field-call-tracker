@@ -142,6 +142,28 @@
     }
   };
 
+  // ---- tables on the Reporting Head pages become cards on phones: each cell carries its column name ----
+  let labelTimer = 0;
+  function labelTables() {
+    document.querySelectorAll('#adminMainView table').forEach((t) => {
+      const heads = [...t.querySelectorAll('thead th')].map((h) => h.textContent.replace(/\s+/g, ' ').trim());
+      if (!heads.length) return;
+      t.classList.add('lg-cards');
+      t.querySelectorAll('tbody tr').forEach((tr) => {
+        if (tr.dataset.lgDone === String(tr.children.length)) return;
+        tr.dataset.lgDone = String(tr.children.length);
+        if ([...tr.children].some((td) => td.colSpan > 1)) { tr.classList.add('lg-note'); return; }
+        [...tr.children].forEach((td, i) => { if (heads[i]) td.setAttribute('data-label', heads[i]); });
+      });
+    });
+  }
+  function watchTables() {
+    const root = document.getElementById('adminMainView');
+    if (!root) return;
+    new MutationObserver(() => { clearTimeout(labelTimer); labelTimer = setTimeout(labelTables, 0); }).observe(root, { childList: true, subtree: true });
+    labelTables();
+  }
+
   function syncPin() {
     const root = document.documentElement;
     const nav = document.getElementById('appMainNavbar');
@@ -158,6 +180,7 @@
     buildBottomBar();
     buildMenuHead();
     buildScrollButtons();
+    watchTables();
     wrapToggle();
     try { if (localStorage.getItem(HIDE_KEY) === '1') document.documentElement.classList.add('lg-menu-hidden'); } catch (e) {}
     syncPin();

@@ -755,3 +755,9 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 #routePreview > div[style*="padding:1.2rem"], #routePreview > div[style*="padding: 1.2rem"] { padding: 0.5rem !important; }
 #routePreview > div[style*="padding:1.2rem"] i, #routePreview > div[style*="padding: 1.2rem"] i { display: none; }
 @media (max-width: 767px) { #routePlannerOverlay .drawer-body { padding: 0.8rem 0.85rem !important; } }
+
+/* ---------- Share report on phones: the two tabs side by side ---------- */
+@media (max-width: 767px) {
+  #shareModalOverlay .share-modal-tabs { flex-direction: row !important; flex-wrap: nowrap !important; gap: 0.4rem !important; margin-bottom: 0.6rem !important; padding-bottom: 0.4rem !important; }
+  #shareModalOverlay .share-modal-tabs button { flex: 1 1 0 !important; min-width: 0; width: auto !important; font-size: 0.78rem !important; padding: 0.4rem 0.4rem !important; line-height: 1.2; white-space: normal; min-height: 40px; }
+}

@@ -569,3 +569,48 @@ main.container { padding-bottom: 1.5rem !important; }
 .drawer-overlay:not(.active) .drawer, .modal-overlay:not(.active) .drawer, .modal-overlay:not(.active) .modal { will-change: auto !important; }
 @media (max-width: 1199px) { #appSidebarOverlay:not(.active) { will-change: auto !important; } #appSidebarOverlay:not(.active) .sidebar-drawer { will-change: auto !important; } }
 .navbar { will-change: auto; }
+
+/* ==========================================================================
+   COMPACT: less empty space in the boxes people look at most
+   ========================================================================== */
+/* filters: one slim row on laptops */
+.filter-card { padding: 0.6rem 0.75rem !important; }
+.filter-card .filter-row { gap: 8px !important; align-items: center; }
+.filter-card .search-box, .filter-card .search-input, .filter-card .custom-dropdown-trigger { min-height: 38px !important; height: 38px !important; }
+.filter-card .search-input { padding-top: 0 !important; padding-bottom: 0 !important; font-size: 0.88rem !important; }
+.filter-card #resetFiltersBtn { height: 38px !important; padding: 0 0.75rem !important; white-space: nowrap; flex: none; }
+@media (min-width: 1000px) {
+  .filter-card .filter-row { flex-wrap: nowrap !important; }
+  .filter-card .search-box { flex: 1 1 200px !important; min-width: 150px !important; max-width: none !important; width: auto !important; }
+  .filter-card .custom-dropdown-container { flex: 0 1 auto !important; min-width: 0 !important; width: auto !important; }
+  .filter-card .custom-dropdown-trigger { padding: 0 0.6rem !important; white-space: nowrap; }
+}
+
+/* number cards */
+.stat-card-body { padding: 0.6rem 0.85rem 0.6rem 1rem !important; }
+.stat-value { margin-top: 0 !important; }
+
+/* chart boxes: smaller padding, shorter rows, shorter donut */
+.dashboard-overview-grid .panel { padding: 0.7rem 0.9rem !important; }
+.dashboard-overview-grid .panel-header { padding-bottom: 0.4rem !important; margin-bottom: 0 !important; }
+.summary-table th, .summary-table td { padding: 0.3rem 0.5rem !important; }
+.dashboard-overview-grid .chart-container { height: 175px !important; min-height: 0 !important; }
+
+/* ticket list on laptops: tighter rows */
+@media (min-width: 1200px) {
+  .data-table tbody td { padding: 0.4rem 0.6rem !important; }
+  .data-table thead th { padding: 0.5rem 0.6rem !important; }
+  .data-table td.td-school { min-width: 230px; line-height: 1.3; }
+  .data-table td.td-issue { line-height: 1.3; }
+  .table-header-bar { padding: 0.6rem 1rem !important; }
+}
+
+/* ---------- Reporting Head pages: slimmer banner, tables and setting rows ---------- */
+.admin-blue-banner { padding: 0.7rem 1.1rem !important; }
+.admin-blue-banner h1, .admin-blue-banner h2, .admin-blue-banner h3 { margin: 0 !important; line-height: 1.2 !important; }
+.admin-section-container { gap: 14px !important; }
+#adminMainView table th, #adminMainView table td { padding: 0.45rem 0.65rem !important; }
+#adminMainView [style*="padding: 0.9rem 1.25rem"] { padding: 0.6rem 1rem !important; }
+#adminMainView [style*="padding: 0.4rem 1.25rem"] { padding: 0.1rem 1rem !important; }
+#adminMainView [style*="padding: 0.8rem 0;"] { padding: 0.5rem 0 !important; gap: 0.6rem !important; }
+@media (min-width: 1200px) { #adminMainView .admin-tab-body > div[style*="max-width: 860px"] { max-width: 1000px !important; } }

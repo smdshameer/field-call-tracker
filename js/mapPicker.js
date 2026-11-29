@@ -265,6 +265,8 @@
                 showOffline('Saved. Showing the offline map.');
               } catch (e) { r.innerHTML = '<span style="color:#b91c1c">Could not save: ' + e.message + '</span>'; }
             });
+            // a saved map: load the map engine + style now, while online, so a later signal drop can switch over instantly
+            if (have) window.offlineMap.libs().then(() => window.offlineMap.baseStyle()).then(() => window.offlineMap.layer(offDistrict)).catch(() => {});
             if (have && !navigator.onLine) showOffline('No internet: showing your saved offline map.');
           };
           drawRow();

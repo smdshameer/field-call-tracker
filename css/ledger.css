@@ -541,3 +541,15 @@ main.container { padding-bottom: 1.5rem !important; }
   html.lg-pinned .sidebar-menu-heading { margin: 0.55rem 0.75rem 0.1rem !important; }
   html.lg-pinned .sidebar-menu-heading:first-child { margin-top: 0.35rem !important; }
 }
+
+/* ---------- laptops with display scaling (125 % / 150 %) are narrower than 1200 px, so the menu slides out:
+   with a mouse, make it a short list too (the top bar there already shows the name, settings and sign out) ---------- */
+@media (min-width: 768px) and (max-width: 1199px) and (pointer: fine) {
+  #appSidebarOverlay .sidebar-user-card { display: none !important; }
+  #appSidebarOverlay .sidebar-btn-sub { display: none !important; }
+  #appSidebarOverlay .sidebar-menu-btn { min-height: 34px !important; padding: 0.25rem 0.75rem !important; }
+  #appSidebarOverlay .sidebar-menu-heading { margin: 0.55rem 0.75rem 0.1rem !important; }
+  #appSidebarOverlay .sidebar-menu-list { padding-top: 0.25rem !important; }
+  #appSidebarOverlay .sidebar-footer { display: none !important; }
+  #lgMenuHead { padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; }
+}

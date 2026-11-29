@@ -659,3 +659,9 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 
 /* buttons inside admin tables */
 #adminMainView td .btn, #adminMainView td button.btn { min-height: 30px !important; padding: 0.2rem 0.6rem !important; font-size: 0.8rem !important; }
+
+/* ---------- admin tables on phones and tablets: action buttons two across instead of one tall stack ---------- */
+@media (max-width: 1199px) {
+  #adminMainView td div[style*="justify-content: flex-end"] { display: grid !important; grid-template-columns: repeat(2, max-content); gap: 0.3rem !important; justify-content: end; }
+  #adminMainView td { vertical-align: middle; }
+}

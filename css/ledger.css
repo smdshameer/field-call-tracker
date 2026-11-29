@@ -522,3 +522,12 @@ main.container { padding-bottom: 1.5rem !important; }
   #fieldEngineerMainView:not([style*="none"]) { gap: 12px !important; }
   .dashboard-overview-grid { gap: 12px !important; }
 }
+
+/* ---------- side menu: one scroll for the whole menu, and on laptops every item fits on a 768 px high screen ---------- */
+#appSidebarMenuList { flex: none !important; overflow: visible !important; }
+@media (min-width: 1200px) {
+  html.lg-pinned .sidebar-menu-btn { min-height: 36px !important; padding: 0.3rem 0.75rem !important; }
+  html.lg-pinned .sidebar-menu-heading { margin: 0.6rem 0.75rem 0.15rem !important; }
+  html.lg-pinned .sidebar-user-card { margin: 0.6rem 0.6rem 0.1rem !important; padding: 0.6rem !important; gap: 0.5rem !important; }
+  html.lg-pinned .sidebar-action-btn { height: 34px !important; }
+}

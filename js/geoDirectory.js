@@ -1423,6 +1423,14 @@
       if (el) el.classList.toggle('open');
     }
 
+    /** Google Maps trip from the point the distances are measured from (not from the device's own guess), to compare numbers. */
+    compareOnGoogle(udise) {
+      const s = this.schools.find(x => x.udise === udise);
+      const o = this.getOrigin();
+      if (!s || !o.set) return;
+      window.open('https://www.google.com/maps/dir/?api=1&origin=' + o.lat + ',' + o.lng + '&destination=' + s.lat + ',' + s.lng + '&travelmode=driving', '_blank');
+    }
+
     navigateToSchool(udise) {
       const s = this.schools.find(x => x.udise === udise);
       if (s) this.openGoogleMapsNavigation(s.lat, s.lng, s.schoolName);
@@ -1515,6 +1523,7 @@
           ${hasGps ? `<button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.navigateToSchool('${u}')"><i class="fas fa-diamond-turn-right"></i> Navigate</button>` : ''}
           <button type="button" class="gd-btn gd-icon" title="More actions" onclick="window.tnGeoDirectory.toggleRowExtra(${idx})"><i class="fas fa-ellipsis-vertical"></i></button>
           <div class="gd-extra" id="gdExtra${idx}">
+            ${hasGps && this.getOrigin().set ? `<div class="gd-note" style="width:100%"><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.compareOnGoogle('${u}')" title="Opens Google Maps from the point shown in Measuring from, so you can compare the km"><i class="fas fa-scale-balanced"></i> Same trip on Google Maps</button></div>` : ''}
             ${aiExtra}
             ${hmExtra}
             ${hmFixed}

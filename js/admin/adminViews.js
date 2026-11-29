@@ -1389,7 +1389,7 @@
             <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Full Name</label>
             <input type="text" id="editEngName" value="${eng.name}" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;"></div>
             <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Emp ID</label>
-            <input type="text" value="${eng.empId}" disabled class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; background: var(--bg-main); box-sizing:border-box;"></div>
+            <input type="text" id="editEngEmpId" value="${eng.empId}" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;"></div>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
             <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Phone</label>
@@ -1400,7 +1400,16 @@
           <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Base Location</label>
           <input type="text" id="editEngBase" value="${eng.baseLocation}" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;"></div>
         </div>
-      `, () => {
+      `, async () => {
+        const newId = (document.getElementById('editEngEmpId').value || '').trim();
+        if (!newId) { alert('Employee ID cannot be empty.'); return; }
+        if (newId !== empId) {
+          const clash = window.adminStore.changeEngineerEmpId(empId, newId);   // checks the admin list first, then the login account
+          if (!clash.success) { alert(clash.message); return; }
+          try { await window.authStore.adminChangeEmpId(empId, newId); }
+          catch (e) { window.adminStore.changeEngineerEmpId(newId, empId); alert(e.message); return; }
+          empId = newId;
+        }
         const res = window.adminStore.updateEngineer(empId, {
           name: document.getElementById('editEngName').value,
           phone: document.getElementById('editEngPhone').value,

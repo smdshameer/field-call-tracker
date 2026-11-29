@@ -304,6 +304,21 @@
       return { success: true, message: `Engineer ${newEng.name} added successfully!` };
     }
 
+    /** Local admin-list part of an employee ID correction (the login account is changed by authStore.adminChangeEmpId). */
+    changeEngineerEmpId(oldId, newId) {
+      newId = String(newId || '').trim();
+      const eng = (this.state.engineers || []).find(e => e.empId === oldId);
+      if (!eng) return { success: false, message: 'Engineer not found.' };
+      if (!newId) return { success: false, message: 'Employee ID cannot be empty.' };
+      const clash = (this.state.engineers || []).find(e => e !== eng && e.empId === newId);
+      if (clash) return { success: false, message: `Employee ID ${newId} already belongs to ${clash.name}.` };
+      eng.empId = newId;
+      this.rebuildDistrictMap();
+      this.addAuditLog('CHANGE_EMP_ID', `Changed employee ID of ${eng.name}: #${oldId} -> #${newId}`);
+      this.saveLocal();
+      return { success: true };
+    }
+
     updateEngineer(empId, updates) {
       const eng = (this.state.engineers || []).find(e => e.empId === empId);
       if (!eng) return { success: false, message: 'Engineer not found.' };

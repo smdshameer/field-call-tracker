@@ -272,6 +272,24 @@ class AuthStore {
     await this.refreshUsers();
   }
 
+  /** Correct a wrong employee ID on a login account (Reporting Head only). Does nothing when the account has no such ID. */
+  async adminChangeEmpId(oldId, newId) {
+    if (!this.isReportingHead()) throw new Error('Only the Reporting Head can change employee IDs.');
+    newId = String(newId || '').trim();
+    if (!newId) throw new Error('Employee ID cannot be empty.');
+    await this.refreshUsers();
+    const list = this.users.map(u => ({ ...u }));
+    const idx = list.findIndex(u => String(u.empId) === String(oldId));
+    if (idx < 0) return false;
+    if (list.some((u, i) => i !== idx && String(u.empId) === newId)) throw new Error('Employee ID ' + newId + ' already belongs to ' + (list.find((u, i) => i !== idx && String(u.empId) === newId).name || 'another account') + '.');
+    list[idx].empId = newId;
+    const res = await this.authFetch('/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ users: list }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) throw new Error(data.error || 'Could not save the new employee ID.');
+    await this.refreshUsers();
+    return true;
+  }
+
   getAllEngineers() {
     return this.users.filter(u => u.role === 'FIELD_ENGINEER');
   }

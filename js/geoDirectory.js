@@ -344,7 +344,7 @@
       const near = this.selectedDistrict && this.selectedDistrict !== 'ALL' && this.schools
         ? this.schools.filter(s => s.district && s.district.toUpperCase() === this.selectedDistrict.toUpperCase() && s.lat !== null && s.lat !== undefined).map(s => ({ lat: s.lat, lng: s.lng, name: s.schoolName }))
         : [];
-      const p = await window.mapPicker.pick({ lat: o.set ? o.lat : null, lng: o.set ? o.lng : null, title: head ? 'Pick the spot to measure from' : 'Pick your base location', schools: near });
+      const p = await window.mapPicker.pick({ district: this.selectedDistrict && this.selectedDistrict !== 'ALL' ? this.selectedDistrict : '', lat: o.set ? o.lat : null, lng: o.set ? o.lng : null, title: head ? 'Pick the spot to measure from' : 'Pick your base location', schools: near });
       if (!p) return;
       this.showLocInput = false; this.gpsStatus = ''; this.pendingGps = null; this.stopGps();
       if (head) { this.origin = { ...p, label: 'the spot picked on the map' }; }
@@ -520,7 +520,7 @@
       this.pendingGps = null;
       this.gpsStatus = '';
       if (!window.mapPicker) return;
-      window.mapPicker.pick({ locate: true, title: 'Your current location', saveLabel: 'Use this location' }).then((p) => {
+      window.mapPicker.pick({ district: this.selectedDistrict && this.selectedDistrict !== 'ALL' ? this.selectedDistrict : '', locate: true, title: 'Your current location', saveLabel: 'Use this location' }).then((p) => {
         if (!p) return;
         this.origin = { lat: p.lat, lng: p.lng, acc: p.acc || 0, label: 'your current GPS location' };
         this.sortBy = 'near';

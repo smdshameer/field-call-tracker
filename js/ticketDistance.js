@@ -94,7 +94,7 @@
       if (!window.mapPicker) return;
       const call = this.call;
       const s = this.school(call);
-      const p = await window.mapPicker.pick({ title: 'Pick your base location', schools: s ? [{ lat: s.lat, lng: s.lng, name: (call && call.schoolName) || 'This school' }] : [] });
+      const p = await window.mapPicker.pick({ district: (call && call.district) || '', title: 'Pick your base location', schools: s ? [{ lat: s.lat, lng: s.lng, name: (call && call.schoolName) || 'This school' }] : [] });
       if (!p) return;
       try { await window.authStore.updateProfile({ homeGps: p.lat + ',' + p.lng }); }
       catch (e) { this.say('<div class="form-hint" style="font-size:.78rem;color:#b91c1c">' + e.message + '</div>'); return; }
@@ -129,7 +129,7 @@
     async useGps() {
       if (!window.mapPicker) return;
       const s = this.school(this.call);
-      const p = await window.mapPicker.pick({ locate: true, title: 'Your current location', saveLabel: 'Use this location',
+      const p = await window.mapPicker.pick({ district: (this.call && this.call.district) || '', locate: true, title: 'Your current location', saveLabel: 'Use this location',
         schools: s ? [{ lat: s.lat, lng: s.lng, name: (this.call && this.call.schoolName) || 'This school' }] : [] });
       if (p) this.take(p.lat, p.lng, p.acc);
     }

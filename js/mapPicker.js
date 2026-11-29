@@ -76,6 +76,7 @@
               '<div style="font-weight:800;font-size:1rem">' + (opts.title || 'Pick your base location') + '</div>' +
               '<div style="font-size:.8rem;color:var(--text-muted,#64748b)">Move the map so the red cross is on your exact spot and press "Use the centre", or click the spot. Zoom in fully and use Satellite to see buildings.</div>' +
               '<div id="mapPickerHint" style="font-size:.78rem;color:#92400e;margin-top:.3rem"></div>' +
+              '<div id="mapPickerOffline" style="font-size:.78rem;margin-top:.3rem"></div>' +
             '</div>' +
             '<div style="flex:1;min-height:0;position:relative"><div id="mapPickerMap" style="position:absolute;inset:0"><div id="mapPickerLoading" style="padding:1rem;font-weight:700">Loading the map...</div></div>' +
               '<div style="position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:500;pointer-events:none"><div style="position:absolute;left:16px;top:0;width:2px;height:34px;background:#dc2626"></div><div style="position:absolute;top:16px;left:0;height:2px;width:34px;background:#dc2626"></div><div style="position:absolute;left:11px;top:11px;width:12px;height:12px;border:2px solid #dc2626;border-radius:50%"></div></div>' +
@@ -230,6 +231,48 @@
           let layersCtl = null;
           map = L.map('mapPickerMap', { layers: [sat], maxZoom: 21 }).setView(start ? [opts.lat, opts.lng] : [TN.lat, TN.lng], start ? 16 : TN.zoom);
           layersCtl = L.control.layers({ 'Map': street, 'Satellite': sat }, null, { collapsed: false }).addTo(map);
+
+          // ---- offline map: free OpenStreetMap street map of the district, saved in this browser ----
+          const offDistrict = opts.district || (window.authStore && window.authStore.currentUser && window.authStore.currentUser.district) || '';
+          let offLayer = null, offInfo = null, tileErrors = 0;
+          const row = () => $('mapPickerOffline');
+          const showOffline = async (why) => {
+            try {
+              if (!offLayer) { offLayer = await window.offlineMap.layer(offDistrict); layersCtl.addBaseLayer(offLayer, 'Offline map'); }
+              if (!map || !map.getContainer() || !document.body.contains(map.getContainer())) return;
+              map.eachLayer((l) => { if (l === street || l === sat || l === freeStreet || l === freeSat) map.removeLayer(l); });
+              if (!map.hasLayer(offLayer)) offLayer.addTo(map);
+              if (why && row()) row().insertAdjacentHTML('afterbegin', '<div style="color:#047857;font-weight:700">' + why + '</div>');
+            } catch (e) { if (row()) row().insertAdjacentHTML('afterbegin', '<div style="color:#b91c1c">Offline map could not start: ' + e.message + '</div>'); }
+          };
+          const drawRow = async () => {
+            const r = row(); if (!r || !window.offlineMap) return;
+            offInfo = await window.offlineMap.info(offDistrict);
+            if (!offInfo) { r.innerHTML = ''; return; }
+            const have = await window.offlineMap.saved(offInfo.slug);
+            const mb = (offInfo.bytes / 1048576).toFixed(0);
+            r.innerHTML = have
+              ? 'Offline map of <strong>' + offInfo.district + '</strong> is saved on this device. <button type="button" class="btn btn-xs btn-outline" id="mapOffUse">Use it</button> <button type="button" class="btn btn-xs btn-outline" id="mapOffDel">Remove</button>'
+              : '<button type="button" class="btn btn-xs btn-outline" id="mapOffSave"><i class="fas fa-download"></i> Save ' + offInfo.district + ' map for offline use (' + mb + ' MB)</button> <span style="color:var(--text-muted,#64748b)">works with no internet. Street map only: no satellite.</span>';
+            const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
+            on('mapOffUse', () => showOffline('Showing the offline map.'));
+            on('mapOffDel', async () => { await window.offlineMap.remove(offDistrict); drawRow(); });
+            on('mapOffSave', async () => {
+              const b = $('mapOffSave'); if (b) b.disabled = true;
+              try {
+                await window.offlineMap.save(offDistrict, (p) => { if (b) b.textContent = 'Saving... ' + Math.round(p * 100) + '%'; });
+                await drawRow();
+                showOffline('Saved. Showing the offline map.');
+              } catch (e) { r.innerHTML = '<span style="color:#b91c1c">Could not save: ' + e.message + '</span>'; }
+            });
+            if (have && !navigator.onLine) showOffline('No internet: showing your saved offline map.');
+          };
+          drawRow();
+          // no internet, or the picture tiles keep failing: switch to the saved map by itself
+          const failOver = async () => { if (!offInfo) return; if (await window.offlineMap.saved(offInfo.slug)) showOffline('Connection problem: showing your saved offline map.'); };
+          sat.on('tileerror', () => { if (++tileErrors === 4) failOver(); });
+          street.on('tileerror', () => { if (++tileErrors === 4) failOver(); });
+          window.addEventListener('offline', failOver, { once: true });
           (opts.schools || []).forEach(s => L.circleMarker([s.lat, s.lng], { radius: 4, color: '#2563eb', weight: 1, fillOpacity: .7 }).bindTooltip(s.name).addTo(map));
           if (start) setSpot(opts.lat, opts.lng);
           else if ((opts.schools || []).length) map.fitBounds(L.latLngBounds(opts.schools.map(s => [s.lat, s.lng])), { padding: [20, 20], maxZoom: 15 });

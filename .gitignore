@@ -37,3 +37,7 @@ reports/
 
 # Contains personal phone numbers - never commit
 private/
+
+# offline map files are large and rebuilt by tools/build-offline-maps.mjs (deployed with wrangler from this folder)
+public/maps/*.pmtiles
+public/maps/*.tmp

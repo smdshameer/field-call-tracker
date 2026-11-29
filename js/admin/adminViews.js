@@ -674,7 +674,7 @@
       if (window.mapPicker) {   // pick the engineer's spot on a map
         const u = (window.authStore.users || []).find(x => String(x.empId) === String(empId)) || {};
         const cur = String(u.homeGps || '').split(',').map(parseFloat);
-        const p = await window.mapPicker.pick({ lat: cur[0], lng: cur[1], title: 'Base location of ' + (u.name || 'this engineer') });
+        const p = await window.mapPicker.pick({ district: u.district || '', lat: cur[0], lng: cur[1], title: 'Base location of ' + (u.name || 'this engineer') });
         if (!p) return;
         try { await window.authStore.adminUpsertUser(empId, { homeGps: p.lat + ',' + p.lng }); await this.loadAccountsTable(); if (s) { s.textContent = 'Base location saved.'; s.style.color = '#047857'; } }
         catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }

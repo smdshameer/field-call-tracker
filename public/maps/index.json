@@ -1,0 +1,428 @@
+{
+ "build": "20261128",
+ "attribution": "© OpenStreetMap contributors, Protomaps",
+ "overview": {
+  "file": "tn.pmtiles",
+  "maxzoom": 10
+ },
+ "districts": {
+  "ariyalur": {
+   "district": "ARIYALUR",
+   "bbox": [
+    78.8447,
+    10.7779,
+    79.6242,
+    11.5286
+   ],
+   "maxzoom": 15,
+   "bytes": 11605793
+  },
+  "chengalpattu": {
+   "district": "CHENGALPATTU",
+   "bbox": [
+    79.5343,
+    12.1137,
+    80.3694,
+    13.127
+   ],
+   "maxzoom": 14,
+   "bytes": 12241271
+  },
+  "chennai-ext-gcc": {
+   "district": "CHENNAI (EXT. GCC)",
+   "bbox": [
+    80.0194,
+    12.7491,
+    80.4484,
+    13.3501
+   ],
+   "maxzoom": 15,
+   "bytes": 20100160
+  },
+  "coimbatore": {
+   "district": "COIMBATORE",
+   "bbox": [
+    76.5961,
+    10.1337,
+    77.3993,
+    11.5184
+   ],
+   "maxzoom": 14,
+   "bytes": 16604746
+  },
+  "cuddalore": {
+   "district": "CUDDALORE",
+   "bbox": [
+    78.7952,
+    11.0548,
+    79.916,
+    12.0154
+   ],
+   "maxzoom": 15,
+   "bytes": 18252049
+  },
+  "dharmapuri": {
+   "district": "DHARMAPURI",
+   "bbox": [
+    77.5763,
+    11.6915,
+    78.8382,
+    12.6179
+   ],
+   "maxzoom": 15,
+   "bytes": 15386230
+  },
+  "dindigul": {
+   "district": "DINDIGUL",
+   "bbox": [
+    77.1896,
+    9.9307,
+    78.4567,
+    10.9352
+   ],
+   "maxzoom": 15,
+   "bytes": 21344618
+  },
+  "erode": {
+   "district": "ERODE",
+   "bbox": [
+    76.7664,
+    10.916,
+    78.0349,
+    12.0169
+   ],
+   "maxzoom": 14,
+   "bytes": 15787853
+  },
+  "kallakurichi": {
+   "district": "KALLAKURICHI",
+   "bbox": [
+    78.5359,
+    11.4034,
+    79.5849,
+    12.1826
+   ],
+   "maxzoom": 15,
+   "bytes": 11775950
+  },
+  "kancheepuram": {
+   "district": "KANCHEEPURAM",
+   "bbox": [
+    79.4489,
+    12.4224,
+    80.273,
+    13.158
+   ],
+   "maxzoom": 14,
+   "bytes": 12675074
+  },
+  "kanniyakumari": {
+   "district": "KANNIYAKUMARI",
+   "bbox": [
+    76.9835,
+    7.9646,
+    77.7026,
+    8.6361
+   ],
+   "maxzoom": 15,
+   "bytes": 11625671
+  },
+  "karur": {
+   "district": "KARUR",
+   "bbox": [
+    77.6458,
+    10.4546,
+    78.6922,
+    11.2109
+   ],
+   "maxzoom": 15,
+   "bytes": 15917964
+  },
+  "krishnagiri": {
+   "district": "KRISHNAGIRI",
+   "bbox": [
+    77.4073,
+    12.0493,
+    78.7861,
+    12.9935
+   ],
+   "maxzoom": 14,
+   "bytes": 20368327
+  },
+  "madurai": {
+   "district": "MADURAI",
+   "bbox": [
+    77.538,
+    9.5161,
+    78.5921,
+    10.4247
+   ],
+   "maxzoom": 15,
+   "bytes": 16061112
+  },
+  "mayiladuthurai": {
+   "district": "MAYILADUTHURAI",
+   "bbox": [
+    79.3943,
+    10.8498,
+    79.9751,
+    11.5025
+   ],
+   "maxzoom": 15,
+   "bytes": 7415648
+  },
+  "nagapattinam": {
+   "district": "NAGAPATTINAM",
+   "bbox": [
+    79.5147,
+    10.1665,
+    79.98,
+    11.0424
+   ],
+   "maxzoom": 15,
+   "bytes": 6081229
+  },
+  "namakkal": {
+   "district": "NAMAKKAL",
+   "bbox": [
+    76.9867,
+    10.8985,
+    78.5687,
+    11.7065
+   ],
+   "maxzoom": 14,
+   "bytes": 16451295
+  },
+  "perambalur": {
+   "district": "PERAMBALUR",
+   "bbox": [
+    77.88,
+    10.9562,
+    79.269,
+    11.6372
+   ],
+   "maxzoom": 15,
+   "bytes": 16285747
+  },
+  "pudukkottai": {
+   "district": "PUDUKKOTTAI",
+   "bbox": [
+    78.3131,
+    9.7342,
+    79.3672,
+    10.8468
+   ],
+   "maxzoom": 14,
+   "bytes": 14240323
+  },
+  "ramanathapuram": {
+   "district": "RAMANATHAPURAM",
+   "bbox": [
+    78.106,
+    8.9759,
+    79.534,
+    10.046
+   ],
+   "maxzoom": 15,
+   "bytes": 13325109
+  },
+  "ranipet": {
+   "district": "RANIPET",
+   "bbox": [
+    79.0818,
+    12.5111,
+    79.904,
+    13.3212
+   ],
+   "maxzoom": 15,
+   "bytes": 12607066
+  },
+  "salem": {
+   "district": "SALEM",
+   "bbox": [
+    77.5345,
+    11.2087,
+    78.9481,
+    12.0919
+   ],
+   "maxzoom": 15,
+   "bytes": 19951426
+  },
+  "sivagangai": {
+   "district": "SIVAGANGAI",
+   "bbox": [
+    78.0061,
+    9.4049,
+    79.1102,
+    10.519
+   ],
+   "maxzoom": 15,
+   "bytes": 21500438
+  },
+  "tenkasi": {
+   "district": "TENKASI",
+   "bbox": [
+    77.0694,
+    8.5011,
+    78.0096,
+    9.4671
+   ],
+   "maxzoom": 15,
+   "bytes": 12562615
+  },
+  "thanjavur": {
+   "district": "THANJAVUR",
+   "bbox": [
+    78.6874,
+    10.0172,
+    79.6792,
+    11.2931
+   ],
+   "maxzoom": 14,
+   "bytes": 15522513
+  },
+  "the-nilgiris": {
+   "district": "THE NILGIRIS",
+   "bbox": [
+    76.1277,
+    11.0995,
+    77.1235,
+    11.7227
+   ],
+   "maxzoom": 15,
+   "bytes": 12518857
+  },
+  "theni": {
+   "district": "THENI",
+   "bbox": [
+    77.0792,
+    9.4774,
+    77.8464,
+    10.3104
+   ],
+   "maxzoom": 15,
+   "bytes": 12154746
+  },
+  "thoothukkudi": {
+   "district": "THOOTHUKKUDI",
+   "bbox": [
+    77.5628,
+    8.217,
+    78.4794,
+    9.4788
+   ],
+   "maxzoom": 15,
+   "bytes": 12588250
+  },
+  "tiruchirappalli": {
+   "district": "TIRUCHIRAPPALLI",
+   "bbox": [
+    78.0592,
+    10.1903,
+    79.1214,
+    11.5121
+   ],
+   "maxzoom": 14,
+   "bytes": 15705796
+  },
+  "tirunelveli": {
+   "district": "TIRUNELVELI",
+   "bbox": [
+    77.2163,
+    8.0381,
+    78.0586,
+    9.1849
+   ],
+   "maxzoom": 15,
+   "bytes": 14271987
+  },
+  "tirupathur": {
+   "district": "TIRUPATHUR",
+   "bbox": [
+    78.3045,
+    12.2008,
+    79.0115,
+    13.1207
+   ],
+   "maxzoom": 15,
+   "bytes": 9683838
+  },
+  "tiruppur": {
+   "district": "TIRUPPUR",
+   "bbox": [
+    76.9366,
+    10.1949,
+    78.0057,
+    11.4602
+   ],
+   "maxzoom": 14,
+   "bytes": 17616654
+  },
+  "tiruvallur": {
+   "district": "TIRUVALLUR",
+   "bbox": [
+    79.166,
+    12.835,
+    80.4532,
+    13.6613
+   ],
+   "maxzoom": 14,
+   "bytes": 15266662
+  },
+  "tiruvannamalai": {
+   "district": "TIRUVANNAMALAI",
+   "bbox": [
+    78.5284,
+    11.8809,
+    79.8607,
+    12.9843
+   ],
+   "maxzoom": 15,
+   "bytes": 23210370
+  },
+  "tiruvarur": {
+   "district": "TIRUVARUR",
+   "bbox": [
+    79.1508,
+    10.2605,
+    79.8489,
+    11.1342
+   ],
+   "maxzoom": 15,
+   "bytes": 13141752
+  },
+  "vellore": {
+   "district": "VELLORE",
+   "bbox": [
+    78.5454,
+    12.5475,
+    79.5073,
+    13.2768
+   ],
+   "maxzoom": 15,
+   "bytes": 12019362
+  },
+  "villupuram": {
+   "district": "VILLUPURAM",
+   "bbox": [
+    79.0589,
+    11.666,
+    80.1125,
+    12.5559
+   ],
+   "maxzoom": 15,
+   "bytes": 14032157
+  },
+  "virudhunagar": {
+   "district": "VIRUDHUNAGAR",
+   "bbox": [
+    77.3388,
+    9.0897,
+    78.5302,
+    9.8829
+   ],
+   "maxzoom": 15,
+   "bytes": 11799297
+  }
+ }
+}

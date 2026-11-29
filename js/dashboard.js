@@ -132,7 +132,7 @@ class FieldCallDashboard {
             <td style="text-align: center; font-weight: 600; color: var(--status-completed-text);">${bComp}</td>
             <td>
               <div class="progress-bar-container" style="width: 70px; height: 6px; margin-right: 0.35rem;">
-                <div class="progress-bar-fill" style="width: ${percent}%; background: ${percent === 100 ? '#166534' : '#14532d'}"></div>
+                <div class="progress-bar-fill" style="width: ${percent}%; background: ${percent === 100 ? '#166534' : '#1565d8'}"></div>
               </div>
               <span style="font-weight: 700; font-size: 0.75rem;">${percent}%</span>
             </td>

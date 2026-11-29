@@ -1,5 +1,5 @@
 /* ==========================================================================
-   "Field ledger" design layer (loaded last, after styles.css and the inline styles).
+   "Field ledger" design layer (main colour changed from green to KS blue at the user's request) (loaded last, after styles.css and the inline styles).
    For engineers in bright sun on cheap phones and reporting heads on laptops.
    Colours: blackboard green (main), marigold (waiting 7+ days), brick (30+ days / errors),
    ink (text), paper (background). One font: Atkinson Hyperlegible Next, tabular figures for km and Rs.
@@ -7,16 +7,17 @@
    ========================================================================== */
 
 :root {
-  --lg-green: #14532d;
-  --lg-green-2: #0f3f22;
-  --lg-green-tint: #e6f1ea;
+  --lg-green: #1565d8;   /* main colour: KS blue (name kept for the existing rules) */
+  --lg-green-2: #0f4fb0;
+  --lg-green-tint: #e8f0fc;
+  --lg-ok: #166534;       /* green now only means done / on time */
   --lg-marigold: #e8a317;
   --lg-marigold-tint: #fdf3dc;
   --lg-brick: #b42318;
   --lg-brick-tint: #fbe9e7;
   --lg-ink: #1c2430;
-  --lg-paper: #f5f7f6;
-  --lg-line: #d9e1dc;
+  --lg-paper: #f5f7fa;
+  --lg-line: #d8dfe8;
   --lg-tap: 44px;
   --lg-bar: 64px;
 
@@ -62,22 +63,23 @@
 }
 
 [data-theme="dark"] {
-  --lg-green: #6cc58c;
-  --lg-green-2: #8fd6a7;
-  --lg-green-tint: rgba(108, 197, 140, 0.14);
+  --lg-green: #6ea8ff;
+  --lg-green-2: #9cc3ff;
+  --lg-green-tint: rgba(110, 168, 255, 0.14);
+  --lg-ok: #6cc58c;
   --lg-marigold: #f0b941;
   --lg-marigold-tint: rgba(240, 185, 65, 0.14);
   --lg-brick: #f08a7e;
   --lg-brick-tint: rgba(240, 138, 126, 0.14);
-  --lg-ink: #e9efeb;
-  --lg-paper: #0f1612;
-  --lg-line: #26332b;
+  --lg-ink: #e8edf5;
+  --lg-paper: #0e131b;
+  --lg-line: #253041;
   --bg-main: var(--lg-paper);
-  --bg-card: #16201a;
-  --bg-glass: rgba(22, 32, 26, 0.94);
+  --bg-card: #151c27;
+  --bg-glass: rgba(21, 28, 39, 0.94);
   --text-primary: var(--lg-ink);
-  --text-secondary: #c4cfc8;
-  --text-muted: #94a39a;
+  --text-secondary: #c3ccd8;
+  --text-muted: #8e9aab;
   --primary: var(--lg-green);
   --primary-hover: var(--lg-green-2);
   --primary-light: var(--lg-green-tint);
@@ -114,7 +116,7 @@ button, input, select, textarea { font-family: inherit !important; }
   background: var(--lg-green) !important; border-color: var(--lg-green) !important; color: #fff !important;
   box-shadow: none !important; background-image: none !important;
 }
-[data-theme="dark"] .btn-primary, [data-theme="dark"] .btn.btn-primary { color: #0f1612 !important; }
+[data-theme="dark"] .btn-primary, [data-theme="dark"] .btn.btn-primary { color: #0e131b !important; }
 .btn-primary:hover { background: var(--lg-green-2) !important; }
 .btn-outline { border-color: var(--border-color) !important; }
 @media (pointer: coarse) {
@@ -139,7 +141,7 @@ button, input, select, textarea { font-family: inherit !important; }
 #topNavGeoBtn { background: var(--lg-green) !important; color: #fff !important; }
 #topNavRouteBtn { background: var(--lg-marigold-tint) !important; color: #8a5a00 !important; border-color: transparent !important; }
 #topNavAddCallBtn { background: var(--lg-green) !important; color: #fff !important; }
-[data-theme="dark"] #topNavGeoBtn, [data-theme="dark"] #topNavAddCallBtn { color: #0f1612 !important; }
+[data-theme="dark"] #topNavGeoBtn, [data-theme="dark"] #topNavAddCallBtn { color: #0e131b !important; }
 
 /* ---------- KPI numbers ---------- */
 .kpi-grid { gap: 10px !important; }
@@ -148,7 +150,7 @@ button, input, select, textarea { font-family: inherit !important; }
 
 /* ---------- ticket table: coloured edge = how long the ticket has waited ---------- */
 .data-table tbody tr td:first-child { box-shadow: inset 4px 0 0 var(--lg-age, transparent); }
-.data-table tr[data-age="fresh"] { --lg-age: var(--lg-green); }
+.data-table tr[data-age="fresh"] { --lg-age: var(--lg-ok); }
 .data-table tr[data-age="week"]  { --lg-age: var(--lg-marigold); }
 .data-table tr[data-age="month"] { --lg-age: var(--lg-brick); }
 .data-table tr[data-age="done"]  { --lg-age: #9aa59f; }
@@ -159,7 +161,7 @@ button, input, select, textarea { font-family: inherit !important; }
 [data-theme="dark"] .data-table tr[data-age="week"] .td-age { color: var(--lg-marigold) !important; }
 
 /* ---------- drawers and pop-ups ---------- */
-.drawer-overlay.active, .sidebar-overlay.active { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(15, 22, 18, 0.55) !important; }
+.drawer-overlay.active, .sidebar-overlay.active { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(14, 19, 27, 0.55) !important; }
 .drawer { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg) !important; }
 .drawer-header { background: var(--bg-card) !important; }
 .drawer-footer { position: sticky; bottom: 0; background: var(--bg-card) !important; z-index: 2; }
@@ -242,7 +244,7 @@ button, input, select, textarea { font-family: inherit !important; }
   .data-table td.td-age::before { content: "Waiting "; font-weight: 400; color: var(--text-muted); }
   .data-table td.td-action { grid-area: action; }
   .data-table td.td-action .btn { width: 100%; justify-content: center; min-height: var(--lg-tap); background: var(--lg-green) !important; color: #fff !important; border-color: var(--lg-green) !important; font-size: 0.95rem !important; }
-  [data-theme="dark"] .data-table td.td-action .btn { color: #0f1612 !important; }
+  [data-theme="dark"] .data-table td.td-action .btn { color: #0e131b !important; }
   .table-header-bar { flex-wrap: wrap; gap: 0.4rem; }
   .data-table td.is-empty { display: none !important; }
 }
@@ -278,8 +280,8 @@ button, input, select, textarea { font-family: inherit !important; }
   }
   #ledgerBottomBar button i { font-size: 1.15rem; }
   #ledgerBottomBar button:focus-visible { outline: 3px solid var(--lg-marigold); outline-offset: -3px; }
-  #ledgerBottomBar .lg-add i { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-green); color: #fff; font-size: 1.3rem; margin-top: -18px; box-shadow: 0 3px 10px rgba(20, 83, 45, 0.35); }
-  [data-theme="dark"] #ledgerBottomBar .lg-add i { color: #0f1612; }
+  #ledgerBottomBar .lg-add i { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-green); color: #fff; font-size: 1.3rem; margin-top: -18px; box-shadow: 0 3px 10px rgba(21, 101, 216, 0.35); }
+  [data-theme="dark"] #ledgerBottomBar .lg-add i { color: #0e131b; }
 }
 
 /* ==========================================================================
@@ -390,9 +392,9 @@ button, input, select, textarea { font-family: inherit !important; }
 
 /* ---------- Distance Finder and map picker in the same palette ---------- */
 #tnSchoolGeoModalOverlay .gd-head { background: var(--lg-green) !important; background-image: none !important; }
-[data-theme="dark"] #tnSchoolGeoModalOverlay .gd-head { background: #16301f !important; }
+[data-theme="dark"] #tnSchoolGeoModalOverlay .gd-head { background: #13284a !important; }
 #tnSchoolGeoModalOverlay .gd-seg.on, #tnSchoolGeoModalOverlay .gd-primary { background: var(--lg-green) !important; border-color: var(--lg-green) !important; color: #fff !important; }
-[data-theme="dark"] #tnSchoolGeoModalOverlay .gd-seg.on, [data-theme="dark"] #tnSchoolGeoModalOverlay .gd-primary { color: #0f1612 !important; }
+[data-theme="dark"] #tnSchoolGeoModalOverlay .gd-seg.on, [data-theme="dark"] #tnSchoolGeoModalOverlay .gd-primary { color: #0e131b !important; }
 #tnSchoolGeoModalOverlay .gd-sum { color: var(--lg-green) !important; background: var(--lg-green-tint) !important; border-bottom-color: var(--border-color) !important; }
 #tnSchoolGeoModalOverlay .gd-dist b { color: var(--lg-ink) !important; font-variant-numeric: tabular-nums; }
 #tnSchoolGeoModalOverlay [style*="color:#1e40af"], #tnSchoolGeoModalOverlay [style*="color: #1e40af"] { color: var(--lg-green) !important; }
@@ -410,7 +412,7 @@ button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
 .auth-login-btn { background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important; }
 .auth-login-btn:hover { background: var(--lg-green-2) !important; }
 .auth-login-btn .fa-arrow-right { display: none !important; }
-[data-theme="dark"] .auth-login-btn { color: #0f1612 !important; }
+[data-theme="dark"] .auth-login-btn { color: #0e131b !important; }
 .auth-orb-1, .auth-orb-2, [class^="auth-orb"] { display: none !important; }
 #fullAuthPage { background: var(--bg-main) !important; background-image: none !important; }
 .auth-glass-container, .auth-card-section { box-shadow: var(--shadow-md) !important; backdrop-filter: none !important; }
@@ -426,10 +428,10 @@ button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
 #adminMainView [style*="linear-gradient(135deg, #0f172a"], #adminMainView [style*="linear-gradient(135deg, #1e3a8a"] {
   background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important;
 }
-[data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #1e40af"], [data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #2563eb"] { background: #16301f !important; }
+[data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #1e40af"], [data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #2563eb"] { background: #13284a !important; }
 #adminMainView table th { text-transform: none !important; letter-spacing: 0 !important; }
 @media (max-width: 767px) {
   #adminMainView table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 }
 #adminMainView .admin-blue-banner, .admin-blue-banner { background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important; }
-[data-theme="dark"] .admin-blue-banner { background: #16301f !important; }
+[data-theme="dark"] .admin-blue-banner { background: #13284a !important; }

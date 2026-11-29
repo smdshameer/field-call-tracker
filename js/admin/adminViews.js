@@ -638,7 +638,8 @@
           row('Shortest password allowed (characters)', 'Applies to new accounts, password resets and passwords you set.', num('setMinPw', v.accounts.minPasswordLength, 8, 20, 1)) +
           row('Wrong passwords before an account is locked', 'After this many wrong passwords in 15 minutes the account is locked for a while.', num('setMaxFails', v.accounts.maxFailedLogins, 3, 30, 1))) +
         '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; margin-bottom: 1rem;">' +
-          '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">Engineer accounts</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">Switch a login off or on, or give someone a new password. A switched-off engineer is signed out within seconds. These buttons act at once and do not need Save.</div></div>' +
+          '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">Engineer accounts</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">Switch a login off or on, or give someone a new password. A switched-off engineer is signed out within seconds. These buttons act at once and do not need Save.</div>' +
+            '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem;"><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadEngineerSheet()"><i class="fas fa-file-excel"></i> Download engineers &amp; schools (Excel)</button><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadAccountsBackup()"><i class="fas fa-floppy-disk"></i> Back up accounts (JSON)</button></div></div>' +
           '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><thead><tr style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);"><th style="padding: 0.6rem 1rem;">Name</th><th style="padding: 0.6rem 1rem;">Employee ID</th><th style="padding: 0.6rem 1rem;">District</th><th style="padding: 0.6rem 1rem;">Base location (GPS)</th><th style="padding: 0.6rem 1rem;">Login</th><th style="padding: 0.6rem 1rem; text-align: right;">Actions</th></tr></thead><tbody id="adminAccountsBody"><tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">Loading...</td></tr></tbody></table></div></div>' +
         card('Features for engineers', 'Switch parts of the app off for engineers. They disappear from the menus.',
           row('Route planner', 'Multi-stop route planning and the conveyance calculation.', sw('setRoute', v.features.routePlanner)) +
@@ -650,6 +651,52 @@
         '<div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">' + (S.meta.updatedAt ? 'Last changed by <strong>' + S.meta.updatedBy + '</strong> on ' + new Date(S.meta.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'No changes yet: standard values are in use.') + ' Engineers get new settings when they next open the app or return to it.</div>' +
         (hist ? '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.75rem 1.25rem;"><div style="font-weight: 800; font-size: 0.85rem; margin-bottom: 0.25rem;">Recent changes</div>' + hist + '</div>' : '') +
         '</div>';
+    }
+
+    /** Excel: one sheet of engineers, one sheet of the schools (with ticket counts) each engineer handles. */
+    async downloadEngineerSheet() {
+      if (!window.authStore || !window.XLSX) { alert('The Excel library has not loaded yet. Try again in a moment.'); return; }
+      await window.authStore.refreshUsers();
+      const dk = (d) => (window.districtKey ? window.districtKey(d) : String(d || '').toLowerCase());
+      const canon = (d) => (window.canonicalDistrict ? window.canonicalDistrict(d) : d);
+      const calls = (window.appStore && window.appStore.calls) || [];
+      const engs = window.authStore.users.filter(u => u.role === 'FIELD_ENGINEER');
+      const engRows = [], schoolRows = [];
+      engs.forEach(u => {
+        const names = [...new Set([u.district].concat(u.districts || []).filter(Boolean).map(canon))];
+        const keys = new Set(names.map(dk));
+        const mine = calls.filter(c => keys.has(dk(c.district)));
+        const open = mine.filter(c => c.status !== 'Completed').length;
+        const bySchool = new Map();
+        mine.forEach(c => {
+          const k = (c.udise || '') + '|' + (c.schoolName || '');
+          const r = bySchool.get(k) || { Engineer: u.name, 'Employee ID': u.empId, District: canon(c.district), Block: c.block || '', UDISE: c.udise || '', School: c.schoolName || '', Tickets: 0, Open: 0 };
+          r.Tickets++; if (c.status !== 'Completed') r.Open++;
+          bySchool.set(k, r);
+        });
+        schoolRows.push(...bySchool.values());
+        engRows.push({ Name: u.name, 'Employee ID': u.empId, Email: u.email || '', Phone: u.contactNo || '', Districts: names.join(', '), 'Base location (GPS)': u.homeGps || '', Login: u.disabled ? 'Off' : 'On', Schools: bySchool.size, Tickets: mine.length, 'Open tickets': open });
+      });
+      schoolRows.sort((a, b) => a.Engineer.localeCompare(b.Engineer) || a.District.localeCompare(b.District) || a.Block.localeCompare(b.Block) || a.School.localeCompare(b.School));
+      const wb = XLSX.utils.book_new();
+      const w1 = XLSX.utils.json_to_sheet(engRows); w1['!cols'] = [28, 12, 30, 14, 44, 20, 8, 9, 9, 12].map(w => ({ wch: w }));
+      const w2 = XLSX.utils.json_to_sheet(schoolRows); w2['!cols'] = [26, 12, 16, 18, 13, 46, 9, 7].map(w => ({ wch: w }));
+      XLSX.utils.book_append_sheet(wb, w1, 'Engineers');
+      XLSX.utils.book_append_sheet(wb, w2, 'Schools handled');
+      XLSX.writeFile(wb, 'Engineers_and_Schools_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+    }
+
+    /** JSON copy of every account (names, IDs, districts, base locations, on/off). Passwords are never included. */
+    async downloadAccountsBackup() {
+      if (!window.authStore) return;
+      await window.authStore.refreshUsers();
+      const users = window.authStore.users.map(u => { const { passHash, password, ...rest } = u; return rest; });
+      const blob = new Blob([JSON.stringify({ savedAt: new Date().toISOString(), note: 'Passwords are not included; set new ones in App Settings after restoring.', users }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Engineer_accounts_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }
 
     async loadAccountsTable() {

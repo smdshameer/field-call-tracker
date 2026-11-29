@@ -792,3 +792,14 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #editDrawerOverlay .log-call-footer-btns { flex: 1 1 auto; }
   #editDrawerOverlay .log-call-footer-btns .btn { flex: 1 1 0; }
 }
+
+/* ---------- Ticket drawer on tablets: two columns, footer on one row ---------- */
+@media (min-width: 768px) and (max-width: 1199px) {
+  #editDrawerOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem !important; align-content: start; grid-auto-flow: row dense; }
+  #editDrawerOverlay .drawer-body > * { grid-column: span 2; margin: 0 !important; min-width: 0; }
+  #editDrawerOverlay .drawer-body > :nth-child(2), #editDrawerOverlay .drawer-body > :nth-child(3), #editDrawerOverlay .drawer-body > :nth-child(4),
+  #editDrawerOverlay .drawer-body > :nth-child(5), #editDrawerOverlay .drawer-body > :nth-child(6),
+  #editDrawerOverlay .drawer-body > :nth-child(9), #editDrawerOverlay .drawer-body > :nth-child(10), #editDrawerOverlay .drawer-body > :nth-child(11),
+  #editDrawerOverlay .drawer-body > :nth-child(13), #editDrawerOverlay .drawer-body > :nth-child(14) { grid-column: span 1; }
+  #editDrawerOverlay .log-call-footer { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; }
+}

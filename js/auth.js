@@ -228,6 +228,20 @@ class AuthStore {
     return this.currentUser;
   }
 
+  // Engineers whose account has no district list yet get the one the Reporting Head already assigned them (once per page load).
+  _backfillDistricts() {
+    if (this._districtsBackfilled || !window.adminStore || !window.adminStore.state) return;
+    const engs = window.adminStore.state.engineers || [];
+    const todo = engs.filter(e => (e.assignedDistricts || []).length > 1 && this.users.some(u => String(u.empId) === String(e.empId) && !Array.isArray(u.districts)));
+    this._districtsBackfilled = true;
+    (async () => {   // one after another: each save rewrites the whole user list
+      for (const e of todo) {
+        const names = e.assignedDistricts.map(d => (window.canonicalDistrict ? window.canonicalDistrict(d) : d));
+        try { await this.adminUpsertUser(e.empId, { districts: names }); } catch (err) {}
+      }
+    })();
+  }
+
   // ---- Reporting Head user administration ----
   async refreshUsers() {
     if (!this.isReportingHead()) return [];
@@ -236,6 +250,7 @@ class AuthStore {
       const data = await res.json();
       if (res.ok && Array.isArray(data.users)) this.users = data.users;
     } catch (e) {}
+    this._backfillDistricts();
     return this.users;
   }
 

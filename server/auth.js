@@ -123,7 +123,7 @@ export async function authenticate(request, env) {
 async function loadUsers(env) {
   return (await env.CALLS_KV.get(USERS_KEY, { type: "json" })) || [];
 }
-const saveUsers = (env, users) => { forgetDisabledCache(); return env.CALLS_KV.put(USERS_KEY, JSON.stringify(users)); };
+const saveUsers = (env, users) => { forgetDisabledCache(); districtsCache = { at: 0, map: new Map() }; return env.CALLS_KV.put(USERS_KEY, JSON.stringify(users)); };
 
 /** "lat,lng" inside Tamil Nadu, normalised to 6 decimals; "" clears it; null = invalid. */
 export function cleanGps(v) {
@@ -211,15 +211,30 @@ export function districtKey(name) {
   return DISTRICT_ALIAS[s] || s;
 }
 /** The tickets a signed-in person may see: everything for the Reporting Head, their own district for an engineer. */
-export function callsForSession(calls, session, isHead) {
-  if (isHead) return calls;
-  const mine = districtKey(session && session.district);
-  return calls.filter((c) => districtKey(c.district) === mine);
+/** An engineer's districts: their profile district plus any extra ones the Reporting Head assigned (user.districts). */
+function districtKeys(district, extra) {
+  return new Set([district].concat(Array.isArray(extra) ? extra : []).map(districtKey).filter(Boolean));
 }
-function mergeCallsForEngineer(existing, submitted, district) {
-  const key = districtKey(district);
-  const mine = (c) => districtKey(c.district) === key;
+function cleanDistricts(list) {
+  return [...new Set((Array.isArray(list) ? list : []).map((d) => String(d || "").trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
+}
+export function callsForSession(calls, session, isHead, extraDistricts) {
+  if (isHead) return calls;
+  const mine = districtKeys(session && session.district, extraDistricts);
+  return calls.filter((c) => mine.has(districtKey(c.district)));
+}
+export function mergeCallsForEngineer(existing, submitted, district, extraDistricts) {
+  const keys = districtKeys(district, extraDistricts);
+  const mine = (c) => keys.has(districtKey(c.district));
   return existing.filter((c) => !mine(c)).concat(submitted.filter(mine));
+}
+let districtsCache = { at: 0, map: new Map() };
+async function extraDistrictsOf(env, uid) {
+  if (Date.now() - districtsCache.at > 15000) {
+    const users = (await env.CALLS_KV.get(USERS_KEY, { type: "json" })) || [];
+    districtsCache = { at: Date.now(), map: new Map(users.map((u) => [u.id, u.districts])) };
+  }
+  return districtsCache.map.get(uid) || [];
 }
 
 // ---------- router ----------
@@ -411,6 +426,7 @@ export async function handleAuthRoutes(request, env, url) {
             if (g === null) return J({ success: false, error: "Base location must be coordinates inside Tamil Nadu, like 10.8658, 79.7966" }, 400);
             rest.homeGps = g;
           }
+          if (rest.districts !== undefined) rest.districts = cleanDistricts(rest.districts);
           const prev = byId.get(rest.id);
           let hash = prev && prev.passHash;
           if (password) {
@@ -433,13 +449,13 @@ export async function handleAuthRoutes(request, env, url) {
       if (m === "GET") {
         const v = parseInt(url.searchParams.get("v") || "-1", 10);
         if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version });
-        const calls = callsForSession(db.calls, session, isHead);
+        const calls = callsForSession(db.calls, session, isHead, isHead ? [] : await extraDistrictsOf(env, session.uid));
         return J({ success: true, modified: true, version: db.version, calls, updatedAt: db.updatedAt });
       }
       if (m === "POST") {
         const body = await request.json();
         const submitted = Array.isArray(body) ? body : body.calls || [];
-        const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district);
+        const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district, await extraDistrictsOf(env, session.uid));
         const next = { version: (db.version || 1) + 1, calls, updatedAt: Date.now() };
         await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
         return J({ success: true, version: next.version, count: calls.length, updatedAt: next.updatedAt });

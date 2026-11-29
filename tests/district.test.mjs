@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import fs from "node:fs";
-import { districtKey, callsForSession } from "../server/auth.js";
+import { districtKey, callsForSession, mergeCallsForEngineer } from "../server/auth.js";
 
 const clientCtx = {};
 vm.createContext(clientCtx);
@@ -36,4 +36,15 @@ test("an engineer sees only their own district's tickets, in any spelling; the h
   assert.deepEqual(callsForSession(calls, { district: "Madurai" }, false).map((c) => c.id), [3]);
   assert.equal(callsForSession(calls, { district: "" }, true).length, 4);
   assert.equal(callsForSession(calls, { district: "Salem" }, false).length, 0);
+});
+
+test("an engineer sees and saves tickets of every assigned district, not only the profile one", () => {
+  const calls = [{ id: 1, district: "Nagapattinam" }, { id: 2, district: "Mayiladuthurai" }, { id: 3, district: "Salem" }];
+  const extra = ["MAYILADUTHURAI"];
+  assert.deepEqual(callsForSession(calls, { district: "Nagapattinam" }, false, extra).map((c) => c.id), [1, 2]);
+  assert.deepEqual(callsForSession(calls, { district: "Nagapattinam" }, false).map((c) => c.id), [1]);
+  const merged = mergeCallsForEngineer(calls, [{ id: 2, district: "Mayiladuthurai", x: 1 }, { id: 3, district: "Salem", x: 1 }], "Nagapattinam", extra);
+  assert.deepEqual(merged.map((c) => c.id).sort(), [2, 3]);
+  assert.equal(merged.find((c) => c.id === 2).x, 1);
+  assert.equal(merged.find((c) => c.id === 3).x, undefined);
 });

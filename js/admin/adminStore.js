@@ -343,6 +343,11 @@
       this.rebuildDistrictMap();
       this.addAuditLog('ASSIGN_DISTRICTS', `Assigned districts [${eng.assignedDistricts.join(', ')}] to ${eng.name}`);
       this.saveLocal();
+      // the server shows this engineer the tickets of every assigned district, so save the list on their account
+      if (window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()) {
+        const names = eng.assignedDistricts.map(d => (window.canonicalDistrict ? window.canonicalDistrict(d) : d));
+        window.authStore.adminUpsertUser(empId, { districts: names }).catch((err) => this._authSyncFail(eng.name, err));
+      }
       return { success: true, message: `Districts assigned to ${eng.name} successfully!` };
     }
 

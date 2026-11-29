@@ -132,7 +132,7 @@ class FieldCallDashboard {
             <td style="text-align: center; font-weight: 600; color: var(--status-completed-text);">${bComp}</td>
             <td>
               <div class="progress-bar-container" style="width: 70px; height: 6px; margin-right: 0.35rem;">
-                <div class="progress-bar-fill" style="width: ${percent}%; background: ${percent === 100 ? '#10b981' : '#2563eb'}"></div>
+                <div class="progress-bar-fill" style="width: ${percent}%; background: ${percent === 100 ? '#166534' : '#14532d'}"></div>
               </div>
               <span style="font-weight: 700; font-size: 0.75rem;">${percent}%</span>
             </td>
@@ -202,12 +202,15 @@ class FieldCallDashboard {
         const chartData = [completedCalls, inProgressCalls, notStartedCalls, incompleteCalls];
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         const textColor = isDark ? '#cbd5e1' : '#475569';
-        const borderColor = isDark ? '#131b2e' : '#ffffff';
+        const borderColor = isDark ? '#16201a' : '#ffffff';
+        // field ledger colours: done green, in progress marigold, not started slate, incomplete brick
+        const sliceColours = isDark ? ['#6cc58c', '#f0b941', '#94a39a', '#f08a7e'] : ['#166534', '#e8a317', '#7b8794', '#b42318'];
         
         const existingChart = Chart.getChart(ctx);
         if (existingChart) {
           existingChart.data.datasets[0].data = chartData;
           existingChart.data.datasets[0].borderColor = borderColor;
+          existingChart.data.datasets[0].backgroundColor = sliceColours;
           existingChart.options.plugins.legend.labels.color = textColor;
           existingChart.update();
           this.statusChartRef = existingChart;
@@ -219,12 +222,7 @@ class FieldCallDashboard {
               labels: ['Completed', 'In Progress', 'Not Started', 'Incomplete'],
               datasets: [{
                 data: chartData,
-                backgroundColor: [
-                  '#10b981', // Completed
-                  '#f59e0b', // In Progress
-                  '#6366f1', // Not Started
-                  '#f43f5e'  // Incomplete
-                ],
+                backgroundColor: sliceColours,
                 borderWidth: 2,
                 borderColor: borderColor
               }]

@@ -1,0 +1,435 @@
+/* ==========================================================================
+   "Field ledger" design layer (loaded last, after styles.css and the inline styles).
+   For engineers in bright sun on cheap phones and reporting heads on laptops.
+   Colours: blackboard green (main), marigold (waiting 7+ days), brick (30+ days / errors),
+   ink (text), paper (background). One font: Atkinson Hyperlegible Next, tabular figures for km and Rs.
+   Many old styles are inline attributes, so some rules here need !important.
+   ========================================================================== */
+
+:root {
+  --lg-green: #14532d;
+  --lg-green-2: #0f3f22;
+  --lg-green-tint: #e6f1ea;
+  --lg-marigold: #e8a317;
+  --lg-marigold-tint: #fdf3dc;
+  --lg-brick: #b42318;
+  --lg-brick-tint: #fbe9e7;
+  --lg-ink: #1c2430;
+  --lg-paper: #f5f7f6;
+  --lg-line: #d9e1dc;
+  --lg-tap: 44px;
+  --lg-bar: 64px;
+
+  /* the old names, pointed at the new palette */
+  --bg-main: var(--lg-paper);
+  --bg-card: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.94);
+  --border-color: var(--lg-line);
+  --border-focus: var(--lg-green);
+  --text-primary: var(--lg-ink);
+  --text-secondary: #3d4a56;
+  --text-muted: #5f6b77;
+  --primary: var(--lg-green);
+  --primary-hover: var(--lg-green-2);
+  --primary-light: var(--lg-green-tint);
+  --status-completed-bg: #e3f3e8;
+  --status-completed-text: #166534;
+  --status-completed-border: #9fd5b1;
+  --status-progress-bg: var(--lg-marigold-tint);
+  --status-progress-text: #8a5a00;
+  --status-progress-border: #efc770;
+  --status-pending-bg: #eef1ef;
+  --status-pending-text: #3d4a56;
+  --status-pending-border: #c9d2cd;
+  --status-incomplete-bg: var(--lg-brick-tint);
+  --status-incomplete-text: var(--lg-brick);
+  --status-incomplete-border: #eba59d;
+  --accent-blue: var(--lg-green);
+  --accent-emerald: #166534;
+  --accent-amber: var(--lg-marigold);
+  --accent-rose: var(--lg-brick);
+  --accent-indigo: var(--lg-green);
+  --accent-purple: var(--lg-green);
+  --shadow-sm: 0 1px 0 rgba(28, 36, 48, 0.05);
+  --shadow-md: 0 1px 2px rgba(28, 36, 48, 0.08);
+  --shadow-lg: 0 6px 20px rgba(28, 36, 48, 0.12);
+  --shadow-glass: 0 1px 2px rgba(28, 36, 48, 0.08);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --font-main: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-main);
+}
+
+[data-theme="dark"] {
+  --lg-green: #6cc58c;
+  --lg-green-2: #8fd6a7;
+  --lg-green-tint: rgba(108, 197, 140, 0.14);
+  --lg-marigold: #f0b941;
+  --lg-marigold-tint: rgba(240, 185, 65, 0.14);
+  --lg-brick: #f08a7e;
+  --lg-brick-tint: rgba(240, 138, 126, 0.14);
+  --lg-ink: #e9efeb;
+  --lg-paper: #0f1612;
+  --lg-line: #26332b;
+  --bg-main: var(--lg-paper);
+  --bg-card: #16201a;
+  --bg-glass: rgba(22, 32, 26, 0.94);
+  --text-primary: var(--lg-ink);
+  --text-secondary: #c4cfc8;
+  --text-muted: #94a39a;
+  --primary: var(--lg-green);
+  --primary-hover: var(--lg-green-2);
+  --primary-light: var(--lg-green-tint);
+  --border-color: var(--lg-line);
+  --status-completed-bg: rgba(108, 197, 140, 0.16);
+  --status-completed-text: #8fd6a7;
+  --status-progress-bg: var(--lg-marigold-tint);
+  --status-progress-text: #f0b941;
+  --status-pending-bg: rgba(196, 207, 200, 0.1);
+  --status-pending-text: #c4cfc8;
+  --status-incomplete-bg: var(--lg-brick-tint);
+  --status-incomplete-text: #f08a7e;
+}
+
+/* ---------- base ---------- */
+html, body { font-family: var(--font-main) !important; background: var(--bg-main) !important; color: var(--text-primary); }
+body { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+button, input, select, textarea { font-family: inherit !important; }
+.font-mono, .font-mono :not(i):not([class*="fa-"]) { font-family: var(--font-main) !important; font-variant-numeric: tabular-nums; }
+:where(h1, h2, h3, .drawer-title, .table-title) { letter-spacing: -0.005em; }
+
+/* calm surfaces: no gradients, one flat border, a hairline shadow */
+.stat-card, .table-card, .filter-card, .chart-card, .card, .dashboard-overview-grid > * {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-color) !important;
+  box-shadow: var(--shadow-md) !important;
+  border-radius: var(--radius-lg) !important;
+}
+.stat-card:before, .stat-card:after { display: none !important; }
+.stat-card:hover { transform: none !important; }
+
+/* buttons: the main action is solid green, the rest outlined; big enough to hit with a thumb */
+.btn-primary, .btn.btn-primary {
+  background: var(--lg-green) !important; border-color: var(--lg-green) !important; color: #fff !important;
+  box-shadow: none !important; background-image: none !important;
+}
+[data-theme="dark"] .btn-primary, [data-theme="dark"] .btn.btn-primary { color: #0f1612 !important; }
+.btn-primary:hover { background: var(--lg-green-2) !important; }
+.btn-outline { border-color: var(--border-color) !important; }
+@media (pointer: coarse) {
+  .btn, button.topbar-icon-btn, .settings-tab-btn, .sidebar-menu-btn { min-height: var(--lg-tap); }
+  input.form-control, select.form-control, .form-control { min-height: var(--lg-tap); font-size: 16px !important; }   /* 16px stops iPhone zooming in */
+}
+
+/* visible keyboard focus everywhere */
+:focus-visible { outline: 3px solid var(--lg-marigold) !important; outline-offset: 2px !important; }
+
+/* ---------- top bar ---------- */
+.navbar {
+  background: var(--bg-glass) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  padding: 0.6rem 1rem !important;
+  gap: 0.75rem;
+}
+.brand-title { font-weight: 700 !important; }
+.badge-location { background: var(--lg-green-tint) !important; color: var(--lg-green) !important; border: 0 !important; }
+#topNavbarActionCluster { border-color: var(--border-color) !important; box-shadow: none !important; }
+.topbar-action-pill { background-image: none !important; box-shadow: none !important; }
+#topNavGeoBtn { background: var(--lg-green) !important; color: #fff !important; }
+#topNavRouteBtn { background: var(--lg-marigold-tint) !important; color: #8a5a00 !important; border-color: transparent !important; }
+#topNavAddCallBtn { background: var(--lg-green) !important; color: #fff !important; }
+[data-theme="dark"] #topNavGeoBtn, [data-theme="dark"] #topNavAddCallBtn { color: #0f1612 !important; }
+
+/* ---------- KPI numbers ---------- */
+.kpi-grid { gap: 10px !important; }
+.stat-card { border-left-width: 1px !important; }
+.stat-card .stat-value, .stat-card [class*="value"] { font-variant-numeric: tabular-nums; }
+
+/* ---------- ticket table: coloured edge = how long the ticket has waited ---------- */
+.data-table tbody tr td:first-child { box-shadow: inset 4px 0 0 var(--lg-age, transparent); }
+.data-table tr[data-age="fresh"] { --lg-age: var(--lg-green); }
+.data-table tr[data-age="week"]  { --lg-age: var(--lg-marigold); }
+.data-table tr[data-age="month"] { --lg-age: var(--lg-brick); }
+.data-table tr[data-age="done"]  { --lg-age: #9aa59f; }
+.data-table thead th { background: var(--bg-main) !important; color: var(--text-secondary) !important; font-weight: 700 !important; text-transform: none !important; letter-spacing: 0 !important; position: sticky; top: 0; z-index: 2; }
+.data-table tbody tr:hover { background: var(--lg-green-tint) !important; }
+.data-table tr[data-age="month"] .td-age { color: var(--lg-brick) !important; font-weight: 800 !important; }
+.data-table tr[data-age="week"] .td-age { color: #8a5a00 !important; font-weight: 800 !important; }
+[data-theme="dark"] .data-table tr[data-age="week"] .td-age { color: var(--lg-marigold) !important; }
+
+/* ---------- drawers and pop-ups ---------- */
+.drawer-overlay.active, .sidebar-overlay.active { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(15, 22, 18, 0.55) !important; }
+.drawer { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg) !important; }
+.drawer-header { background: var(--bg-card) !important; }
+.drawer-footer { position: sticky; bottom: 0; background: var(--bg-card) !important; z-index: 2; }
+
+/* settings tabs never run off the screen */
+.settings-tab-btn { white-space: nowrap; }
+.settings-tab-btn:first-child { margin-left: 0; }
+#settingsTabTrack { flex-wrap: wrap !important; overflow: visible !important; }
+
+/* ==========================================================================
+   PHONE  (up to 767 px)
+   ========================================================================== */
+@media (max-width: 767px) {
+  .container { padding: 0.75rem !important; gap: 0.85rem !important; }
+
+  /* top bar: logo, district, alerts. The big actions move to the bottom bar */
+  .brand-subtitle { display: none !important; }
+  .brand-title { font-size: 1rem !important; }
+  .brand-icon { width: 34px !important; height: 34px !important; }
+  .navbar { padding: 0.5rem 0.75rem !important; }
+  html:not(.auth-active) #topNavbarActionCluster { display: none !important; }
+  .nav-actions { gap: 0.35rem !important; min-width: 0; }
+  .topbar-controls-island > *:not(.notification-wrapper) { display: none !important; }
+
+  /* order: numbers, filters, tickets, then the charts */
+  #fieldEngineerMainView { display: flex; flex-direction: column; gap: 0.85rem; }
+  #fieldEngineerMainView > * { order: 5; }
+  #fieldEngineerMainView > .kpi-grid { order: 1; }
+  #fieldEngineerMainView > .filter-card { order: 2; }
+  #fieldEngineerMainView > .table-card { order: 3; }
+  #fieldEngineerMainView > .dashboard-overview-grid { order: 4; }
+
+  /* numbers: 3 across, compact */
+  .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px !important; }
+  .stat-card { min-width: 0; }
+  .stat-card * { min-width: 0; }
+  .stat-card [class*="subtitle"], .stat-card [class*="sub"], .stat-card small { display: none !important; }
+
+  /* filters stack, full width */
+  .filter-card > *, .filter-card .filter-row, .filter-card .filters-grid { flex-wrap: wrap !important; }
+  .filter-card input, .filter-card select { width: 100% !important; min-width: 0 !important; flex: 1 1 100% !important; }
+
+}
+
+/* tickets become cards on phones (one column) and tablets (two columns) */
+@media (max-width: 1199px) {
+  .table-responsive { overflow: visible !important; }
+  .data-table, .data-table tbody { display: block !important; width: 100% !important; min-width: 0 !important; }
+  .data-table thead { display: none !important; }
+  .data-table tbody tr {
+    display: grid !important;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "school status"
+      "issue  issue"
+      "place  place"
+      "meta   meta"
+      "action action";
+    gap: 0.35rem 0.6rem;
+    padding: 0.8rem 0.85rem 0.8rem 1rem;
+    margin: 0 0 0.6rem;
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-lg);
+    box-shadow: inset 5px 0 0 var(--lg-age, var(--border-color)), var(--shadow-md) !important;
+  }
+  .data-table tbody td { display: block !important; padding: 0 !important; border: 0 !important; max-width: none !important; box-shadow: none !important; background: transparent !important; }
+  .data-table td.td-id, .data-table td.td-cat, .data-table td.td-contact { display: none !important; }
+  .data-table td.td-school { grid-area: school; min-width: 0; }
+  .data-table td.td-school > div:first-child { font-size: 1rem !important; }
+  .data-table td.td-status { grid-area: status; justify-self: end; }
+  .data-table td.td-issue { grid-area: issue; font-size: 0.9rem !important; color: var(--text-secondary) !important; }
+  .data-table td.td-place { grid-area: place; }
+  .data-table td.td-place > div { display: inline-block; margin: 0 0 0 0.3rem !important; }
+  .data-table td.td-age, .data-table td.td-dist, .data-table td.td-cost { display: inline-block !important; }
+  .data-table tbody tr { grid-auto-flow: row; }
+  .data-table td.td-age { grid-area: meta; }
+  .data-table td.td-dist { grid-area: meta; justify-self: center; }
+  .data-table td.td-cost { grid-area: meta; justify-self: end; }
+  .data-table td.td-age::before { content: "Waiting "; font-weight: 400; color: var(--text-muted); }
+  .data-table td.td-action { grid-area: action; }
+  .data-table td.td-action .btn { width: 100%; justify-content: center; min-height: var(--lg-tap); background: var(--lg-green) !important; color: #fff !important; border-color: var(--lg-green) !important; font-size: 0.95rem !important; }
+  [data-theme="dark"] .data-table td.td-action .btn { color: #0f1612 !important; }
+  .table-header-bar { flex-wrap: wrap; gap: 0.4rem; }
+  .data-table td.is-empty { display: none !important; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .data-table tbody { display: grid !important; grid-template-columns: 1fr 1fr; gap: 0.7rem; align-items: start; }
+  .data-table tbody tr { margin: 0 !important; }
+}
+
+@media (max-width: 767px) {
+
+  /* pop-ups fill the screen like a phone sheet */
+  .drawer-overlay { padding: 0 !important; align-items: flex-end !important; }
+  .drawer { max-width: 100% !important; width: 100% !important; max-height: 94vh !important; border-radius: 16px 16px 0 0 !important; margin: 0 !important; }
+  .drawer-body { padding: 1rem !important; }
+  .drawer-body [style*="grid-template-columns: 1fr 1fr"], .drawer-body .form-row, .drawer-body .grid-2 { grid-template-columns: 1fr !important; }
+
+  /* room for the bottom bar */
+  html:not(.auth-active) body { padding-bottom: calc(var(--lg-bar) + env(safe-area-inset-bottom)); }
+}
+
+/* bottom bar (built by js/layout.js), phones only */
+#ledgerBottomBar { display: none; }
+@media (max-width: 767px) {
+  html:not(.auth-active) #ledgerBottomBar {
+    display: grid; grid-template-columns: repeat(5, 1fr); align-items: end;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9989;
+    height: calc(var(--lg-bar) + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
+    background: var(--bg-card); border-top: 1px solid var(--border-color);
+  }
+  #ledgerBottomBar button {
+    all: unset; box-sizing: border-box; height: var(--lg-bar); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 0.72rem; font-weight: 700; color: var(--text-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  #ledgerBottomBar button i { font-size: 1.15rem; }
+  #ledgerBottomBar button:focus-visible { outline: 3px solid var(--lg-marigold); outline-offset: -3px; }
+  #ledgerBottomBar .lg-add i { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-green); color: #fff; font-size: 1.3rem; margin-top: -18px; box-shadow: 0 3px 10px rgba(20, 83, 45, 0.35); }
+  [data-theme="dark"] #ledgerBottomBar .lg-add i { color: #0f1612; }
+}
+
+/* ==========================================================================
+   TABLET  (768 - 1199 px)
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .kpi-grid { grid-template-columns: repeat(3, 1fr) !important; }
+  .brand-subtitle { display: none !important; }
+  #topNavGeoBtn span { display: none; }
+  .dashboard-overview-grid { grid-template-columns: 1fr 1fr !important; }
+  .dashboard-overview-grid > *:first-child { grid-column: 1 / -1; }
+  .table-responsive { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+  .data-table td.td-cat, .data-table th:nth-child(5), .data-table td.td-contact, .data-table th:nth-child(6) { display: none !important; }
+}
+
+/* ==========================================================================
+   LAPTOP / PC  (1200 px and up): the menu stays open on the left
+   ========================================================================== */
+@media (min-width: 1200px) {
+  html.lg-pinned:not(.auth-active) #appSidebarOverlay {
+    opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
+    right: auto !important; width: 272px !important; background: transparent !important;
+    backdrop-filter: none !important; -webkit-backdrop-filter: none !important; z-index: 9000 !important;
+    top: var(--lg-nav-h, 64px) !important; height: calc(100vh - var(--lg-nav-h, 64px)) !important;
+  }
+  html.lg-pinned:not(.auth-active) #appSidebarOverlay .sidebar-drawer {
+    transform: none !important; width: 272px !important; max-width: none !important;
+    box-shadow: none !important; border-right: 1px solid var(--border-color); background: var(--bg-card) !important; overflow-y: auto;
+  }
+  html.lg-pinned:not(.auth-active) #mobileMenuToggleBtn { display: none !important; }
+  html.lg-pinned:not(.auth-active) main.container { margin-left: 272px !important; max-width: none !important; }
+  html.lg-pinned:not(.auth-active) .sidebar-menu-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  html.lg-pinned:not(.auth-active) .sidebar-menu-btn:hover { background: var(--lg-green-tint) !important; }
+  .container { padding: 1.25rem 1.5rem !important; }
+}
+@media (min-width: 1600px) {
+  html.lg-pinned:not(.auth-active) main.container > * { max-width: 1480px; }
+}
+
+/* sidebar: same calm look at every size */
+.sidebar-btn-icon { background: var(--lg-green-tint) !important; color: var(--lg-green) !important; box-shadow: none !important; }
+.sidebar-btn-title { color: var(--text-primary) !important; }
+.sidebar-menu-btn { border-color: var(--border-color) !important; box-shadow: none !important; }
+.sidebar-menu-heading { text-transform: none !important; letter-spacing: 0 !important; }
+
+/* ---------- motion: only when asked for ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- print: tickets as a plain list ---------- */
+@media print {
+  #ledgerBottomBar, #appSidebarOverlay, .navbar { display: none !important; }
+  html.lg-pinned main.container { margin-left: 0 !important; }
+}
+
+/* ---------- second pass: labels, numbers, side menu, charts row ---------- */
+.stat-label, .panel-title, .data-table th, .summary-table th, .sidebar-menu-heading, .form-label, .badge-location {
+  text-transform: none !important; letter-spacing: 0 !important;
+}
+.stat-label { font-size: 0.85rem !important; font-weight: 600 !important; color: var(--text-secondary) !important; }
+.panel-title { font-size: 1rem !important; font-weight: 700 !important; }
+.form-label { font-size: 0.85rem !important; font-weight: 600 !important; color: var(--text-secondary) !important; }
+.stat-value { color: var(--text-primary) !important; font-weight: 800 !important; }
+.stat-icon { background: var(--lg-green-tint) !important; color: var(--lg-green) !important; box-shadow: none !important; }
+.stat-icon.amber { background: var(--lg-marigold-tint) !important; color: #8a5a00 !important; }
+.stat-icon.red { background: var(--lg-brick-tint) !important; color: var(--lg-brick) !important; }
+[data-theme="dark"] .stat-icon.amber { color: var(--lg-marigold) !important; }
+.stat-card.blue, .stat-card.green, .stat-card.amber, .stat-card.purple, .stat-card.red { border-left-color: var(--border-color) !important; }
+.stat-card:hover { box-shadow: var(--shadow-md) !important; border-color: var(--lg-green) !important; }
+.progress-bar-fill { background: var(--lg-green) !important; }
+
+@media (min-width: 1200px) {
+  html.lg-pinned:not(.auth-active) #appSidebarOverlay .sidebar-drawer { padding-top: 0.75rem !important; }
+  html.lg-pinned:not(.auth-active) .dashboard-overview-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)) !important; }
+  html.lg-pinned:not(.auth-active) .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+}
+
+/* ---------- third pass: table fit, tags, touch size of call buttons ---------- */
+.data-table td.td-age, .data-table td.td-dist, .data-table td.td-cost { white-space: nowrap; }
+.data-table td.td-place .badge { background: var(--lg-green-tint) !important; color: var(--lg-green) !important; border: 0 !important; }
+.data-table td.td-place > div .badge { background: var(--bg-main) !important; color: var(--text-secondary) !important; border: 1px solid var(--border-color) !important; }
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .data-table td.td-cat, .data-table th:nth-child(5), .data-table td.td-contact, .data-table th:nth-child(6) { display: none !important; }
+}
+@media (pointer: coarse) {
+  .ai-chip a, .hm-chip a { min-width: 40px !important; height: 40px !important; }
+}
+
+/* ---------- phone, fourth pass ---------- */
+@media (max-width: 767px) {
+  #fieldEngineerMainView[style*="block"], #fieldEngineerMainView { display: flex !important; flex-direction: column; }
+  #fieldEngineerMainView[style*="none"] { display: none !important; }
+  .stat-icon { display: none !important; }
+  .stat-card-body { padding: 0.6rem 0.65rem !important; }
+  .stat-label { font-size: 0.78rem !important; line-height: 1.2; }
+  .stat-value { font-size: 1.35rem !important; line-height: 1.15; }
+  .brand-text-container { min-width: 0; }
+  .brand-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- cards: let the list grow with the page; finished tickets are not "waiting" ---------- */
+@media (max-width: 1199px) {
+  .table-responsive { max-height: none !important; height: auto !important; overflow: visible !important; }
+  .table-card { overflow: visible !important; }
+  .data-table tr[data-age="done"] td.td-age::before { content: "Took "; }
+}
+
+/* ---------- Distance Finder and map picker in the same palette ---------- */
+#tnSchoolGeoModalOverlay .gd-head { background: var(--lg-green) !important; background-image: none !important; }
+[data-theme="dark"] #tnSchoolGeoModalOverlay .gd-head { background: #16301f !important; }
+#tnSchoolGeoModalOverlay .gd-seg.on, #tnSchoolGeoModalOverlay .gd-primary { background: var(--lg-green) !important; border-color: var(--lg-green) !important; color: #fff !important; }
+[data-theme="dark"] #tnSchoolGeoModalOverlay .gd-seg.on, [data-theme="dark"] #tnSchoolGeoModalOverlay .gd-primary { color: #0f1612 !important; }
+#tnSchoolGeoModalOverlay .gd-sum { color: var(--lg-green) !important; background: var(--lg-green-tint) !important; border-bottom-color: var(--border-color) !important; }
+#tnSchoolGeoModalOverlay .gd-dist b { color: var(--lg-ink) !important; font-variant-numeric: tabular-nums; }
+#tnSchoolGeoModalOverlay [style*="color:#1e40af"], #tnSchoolGeoModalOverlay [style*="color: #1e40af"] { color: var(--lg-green) !important; }
+#tnSchoolGeoModalOverlay { font-family: var(--font-main); }
+#mapPickerOverlay .btn-primary { background: var(--lg-green) !important; border-color: var(--lg-green) !important; }
+@media (max-width: 767px) {
+  #tnSchoolGeoModalOverlay { padding: 0 !important; }
+  #tnSchoolGeoModalOverlay > div { width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; border-radius: 0 !important; }
+}
+
+/* settings tabs wrap now, so the left/right scroll arrows are not needed */
+button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
+
+/* ---------- sign-in screen ---------- */
+.auth-login-btn { background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important; }
+.auth-login-btn:hover { background: var(--lg-green-2) !important; }
+.auth-login-btn .fa-arrow-right { display: none !important; }
+[data-theme="dark"] .auth-login-btn { color: #0f1612 !important; }
+.auth-orb-1, .auth-orb-2, [class^="auth-orb"] { display: none !important; }
+#fullAuthPage { background: var(--bg-main) !important; background-image: none !important; }
+.auth-glass-container, .auth-card-section { box-shadow: var(--shadow-md) !important; backdrop-filter: none !important; }
+.auth-input-wrapper:focus-within, .auth-input-control:focus { border-color: var(--lg-green) !important; box-shadow: 0 0 0 3px var(--lg-green-tint) !important; }
+#fullAuthPage span[style*="#1877f2"] { color: var(--lg-green) !important; }
+#fullAuthPage a, .auth-link { color: var(--lg-green) !important; }
+
+/* ---------- Reporting Head (admin) pages: one green banner style, no gradients ---------- */
+#adminMainView [style*="linear-gradient(135deg, #1e40af"], #adminMainView [style*="linear-gradient(135deg, #2563eb"],
+#adminMainView [style*="linear-gradient(135deg, #1d4ed8"], #adminMainView [style*="linear-gradient(135deg, #3b82f6"],
+#adminMainView [style*="linear-gradient(135deg,#1e40af"], #adminMainView [style*="linear-gradient(135deg,#2563eb"],
+#adminMainView [style*="linear-gradient(135deg, #4f46e5"], #adminMainView [style*="linear-gradient(135deg, #6366f1"],
+#adminMainView [style*="linear-gradient(135deg, #0f172a"], #adminMainView [style*="linear-gradient(135deg, #1e3a8a"] {
+  background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important;
+}
+[data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #1e40af"], [data-theme="dark"] #adminMainView [style*="linear-gradient(135deg, #2563eb"] { background: #16301f !important; }
+#adminMainView table th { text-transform: none !important; letter-spacing: 0 !important; }
+@media (max-width: 767px) {
+  #adminMainView table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+}
+#adminMainView .admin-blue-banner, .admin-blue-banner { background: var(--lg-green) !important; background-image: none !important; box-shadow: none !important; }
+[data-theme="dark"] .admin-blue-banner { background: #16301f !important; }

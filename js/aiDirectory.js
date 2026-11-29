@@ -202,7 +202,7 @@
       const btn = 'display:inline-flex;align-items:center;justify-content:center;min-width:' + (big ? '38px' : '28px') + ';height:' + (big ? '38px' : '28px') + ';border-radius:8px;text-decoration:none;font-size:' + (big ? '1rem' : '.8rem') + ';';
       const stop = 'event.stopPropagation()';
       const actions = a.phone
-        ? '<a href="' + this.telUrl(a.phone) + '" onclick="' + stop + '" title="Call ' + a.name + '" style="' + btn + 'background:#2563eb;color:#fff"><i class="fas fa-phone"></i></a>' +
+        ? '<a href="' + this.telUrl(a.phone) + '" onclick="' + stop + '" title="Call ' + a.name + '" style="' + btn + 'background:var(--lg-green,#14532d);color:#fff"><i class="fas fa-phone"></i></a>' +
           '<a href="' + this.whatsappUrl(a.phone, this.visitMessage(a.name, call)) + '" target="_blank" rel="noopener" onclick="' + stop + '" title="WhatsApp ' + a.name + ' that you are coming" style="' + btn + 'background:#16a34a;color:#fff"><i class="fab fa-whatsapp"></i></a>'
         : '<span style="font-size:.72rem;color:#b45309;font-weight:700">no phone on file</span>';
       return '<div class="ai-chip" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.25rem;font-size:' + (big ? '.9rem' : '.75rem') + ';color:#047857;font-weight:700">' +

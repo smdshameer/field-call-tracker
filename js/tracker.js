@@ -1292,11 +1292,13 @@ class FieldCallTracker {
       }
 
       const rowStyle = isTodayCall ? 'style="background: rgba(239, 68, 68, 0.04); border-left: 3px solid #ef4444;"' : '';
+      const ageN = parseInt(c.ageDays, 10) || 0;
+      const ageBand = /complet/i.test(c.status || '') ? 'done' : ageN >= 30 ? 'month' : ageN >= 7 ? 'week' : 'fresh';
 
       return `
-        <tr data-id="${c.id}" ${rowStyle}>
-          <td class="font-mono" style="font-weight: 700;">#${c.id}</td>
-          <td>
+        <tr data-id="${c.id}" data-age="${ageBand}" ${rowStyle}>
+          <td class="font-mono td-id" style="font-weight: 700;">#${c.id}</td>
+          <td class="td-school">
             <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
               <span style="cursor: pointer; color: var(--text-primary);" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
               ${todayBadgeHTML}
@@ -1311,18 +1313,18 @@ class FieldCallTracker {
               ${escalationBadgeHTML}
             </div>
           </td>
-          <td>
+          <td class="td-place">
             <span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.2); font-weight: 800;">${c.district || 'Nagapattinam'}</span>
             <div style="margin-top: 0.2rem;"><span class="badge" style="background: var(--bg-main); border: 1px solid var(--border-color);">${c.block}</span></div>
           </td>
-          <td style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">${c.issue || '-'}</td>
-          <td><span style="font-size: 0.75rem; color: var(--text-muted);">${c.category}</span></td>
-          <td class="font-mono">${c.contactNo || '-'}</td>
-          <td class="font-mono" style="font-weight: 600;">${c.ageDays} d</td>
-          <td>${this.getStatusBadgeHTML(c.status)}</td>
-          <td class="font-mono" style="font-weight: 600;">${distStr}</td>
-          <td class="font-mono" style="font-weight: 700; color: var(--primary);">${costStr}</td>
-          <td>
+          <td class="td-issue" style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">${c.issue || '-'}</td>
+          <td class="td-cat"><span style="font-size: 0.75rem; color: var(--text-muted);">${c.category}</span></td>
+          <td class="font-mono td-contact">${c.contactNo || '-'}</td>
+          <td class="font-mono td-age" style="font-weight: 600;">${c.ageDays} d</td>
+          <td class="td-status">${this.getStatusBadgeHTML(c.status)}</td>
+          <td class="font-mono td-dist${distStr === '-' ? ' is-empty' : ''}" style="font-weight: 600;">${distStr}</td>
+          <td class="font-mono td-cost${costStr === '-' ? ' is-empty' : ''}" style="font-weight: 700; color: var(--primary);">${costStr}</td>
+          <td class="td-action">
             <button type="button" class="btn btn-outline btn-sm edit-btn" data-id="${c.id}" onclick="window.openLogCallDrawer(${c.id})" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;" title="Edit Call Log">
               <i class="fas fa-edit"></i> Log Call
             </button>

@@ -16,7 +16,7 @@
   const ALIAS = {
     thenilgiris: 'nilgiris', kancheepuram: 'kanchipuram', kanniyakumari: 'kanyakumari', thoothukkudi: 'thoothukudi',
     villupuram: 'viluppuram', tirupattur: 'tirupathur', tiruchirapalli: 'tiruchirappalli', trichy: 'tiruchirappalli',
-    pudukottai: 'pudukkottai', chengalpet: 'chengalpattu'
+    pudukottai: 'pudukkottai', chengalpet: 'chengalpattu', sivagangai: 'sivaganga'
   };
   function districtKey(name) {
     let s = String(name || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z]/g, '');

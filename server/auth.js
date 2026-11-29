@@ -205,7 +205,7 @@ async function sendOtpEmail(env, user, otp) {
 // ---------- calls: who sees which ticket ----------
 // One key per district, whatever the spelling (the school list says THE NILGIRIS / KANNIYAKUMARI, accounts say Nilgiris / Kanyakumari).
 // Keep in step with districtKey() in js/districts.js (tests/district.test.mjs checks they agree).
-const DISTRICT_ALIAS = { thenilgiris: "nilgiris", kancheepuram: "kanchipuram", kanniyakumari: "kanyakumari", thoothukkudi: "thoothukudi", villupuram: "viluppuram", tirupattur: "tirupathur", tiruchirapalli: "tiruchirappalli", trichy: "tiruchirappalli", pudukottai: "pudukkottai", chengalpet: "chengalpattu" };
+const DISTRICT_ALIAS = { thenilgiris: "nilgiris", kancheepuram: "kanchipuram", kanniyakumari: "kanyakumari", thoothukkudi: "thoothukudi", villupuram: "viluppuram", tirupattur: "tirupathur", tiruchirapalli: "tiruchirappalli", trichy: "tiruchirappalli", pudukottai: "pudukkottai", chengalpet: "chengalpattu", sivagangai: "sivaganga" };
 export function districtKey(name) {
   let s = String(name || "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/[^a-z]/g, "");
   s = s.replace(/^thiru/, "tiru");

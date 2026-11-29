@@ -48,3 +48,9 @@ test("an engineer sees and saves tickets of every assigned district, not only th
   assert.equal(merged.find((c) => c.id === 2).x, 1);
   assert.equal(merged.find((c) => c.id === 3).x, undefined);
 });
+
+test("Sivagangai (tickets) and Sivaganga (accounts) are one district", () => {
+  assert.equal(districtKey("Sivagangai"), districtKey("Sivaganga"));
+  assert.equal(client.districtKey("SIVAGANGAI"), client.districtKey("Sivaganga"));
+  assert.equal(client.canonicalDistrict("Sivagangai"), "Sivaganga");
+});

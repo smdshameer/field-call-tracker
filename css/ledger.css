@@ -813,3 +813,16 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
   #tnSchoolGeoModalOverlay #geoSearchInput { flex: 2 1 220px !important; min-width: 0; }
   #tnSchoolGeoModalOverlay .gd-controls { gap: 6px !important; padding-top: 0.6rem !important; padding-bottom: 0.6rem !important; }
 }
+
+/* ---------- Route planner on tablets and laptops: calls in two columns (twice as many visible) ---------- */
+@media (min-width: 768px) {
+  #availableCallsList { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.6rem; align-content: start; max-height: min(300px, 42vh) !important; }
+  #availableCallsList > * { margin: 0 !important; min-width: 0; }
+}
+
+/* Route planner header on tablets: one line, with the Reset label kept */
+@media (min-width: 768px) and (max-width: 1199px) {
+  #routePlannerOverlay .route-modal-header { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; padding: 0.6rem 1rem !important; gap: 0.6rem; }
+  #routePlannerOverlay .route-modal-title { min-width: 0; flex: 1 1 auto; }
+  #routePlannerOverlay .route-modal-header-actions { flex: none; margin-left: auto; }
+}

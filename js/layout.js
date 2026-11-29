@@ -56,6 +56,37 @@
     const b = document.getElementById('lgMenuClose');
     if (b) b.setAttribute('aria-label', pinned() ? 'Hide menu' : 'Close menu');
   }
+  // ---- laptops: the menu is hidden to give the page the full width; it slides out when the cursor reaches the left edge ----
+  const root = document.documentElement;
+  let hideTimer = 0;
+  const peeking = () => root.classList.contains('lg-menu-peek');
+  function setPeek(on) {
+    clearTimeout(hideTimer);
+    root.classList.toggle('lg-menu-peek', !!on);
+    const t = document.getElementById('mobileMenuToggleBtn');
+    if (t) t.setAttribute('aria-expanded', String(!!on));
+  }
+  const later = () => { clearTimeout(hideTimer); hideTimer = setTimeout(() => setPeek(false), 320); };
+  function buildEdge() {
+    if (document.getElementById('lgMenuEdge')) return;
+    const e = document.createElement('div');
+    e.id = 'lgMenuEdge'; e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<span></span>';
+    document.body.appendChild(e);
+    e.addEventListener('mouseenter', () => { if (pinned()) setPeek(true); });
+    e.addEventListener('mouseleave', () => { if (pinned()) later(); });
+    const side = document.getElementById('appSidebarOverlay');
+    if (side) {
+      side.addEventListener('mouseenter', () => { if (pinned()) clearTimeout(hideTimer); });
+      side.addEventListener('mouseleave', () => { if (pinned() && peeking()) later(); });
+      side.addEventListener('click', (ev) => { if (pinned() && ev.target.closest('.sidebar-menu-btn, .sidebar-action-btn')) setTimeout(() => setPeek(false), 120); });
+    }
+    document.addEventListener('click', (ev) => {
+      if (!pinned() || !peeking()) return;
+      if (ev.target.closest('#appSidebarOverlay, #mobileMenuToggleBtn, #lgMenuEdge')) return;
+      setPeek(false);
+    });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && pinned() && peeking()) setPeek(false); });
+  }
   function buildMenuHead() {
     const drawer = document.querySelector('#appSidebarOverlay .sidebar-drawer');
     if (!drawer || document.getElementById('lgMenuHead')) return;
@@ -65,7 +96,7 @@
     drawer.insertBefore(head, drawer.firstChild);
     head.querySelector('button').addEventListener('click', (e) => {
       e.stopPropagation();
-      if (pinned()) setHidden(true);
+      if (pinned()) setPeek(false);
       else if (window.closeAppSidebar) window.closeAppSidebar();
     });
   }
@@ -98,7 +129,7 @@
     if (typeof orig !== 'function' || orig._lg) return;
     // on wide screens the menu button shows / hides the pinned menu instead of sliding a drawer
     window.toggleAppSidebar = function (e) {
-      if (pinned()) { if (e && e.stopPropagation) e.stopPropagation(); setHidden(!document.documentElement.classList.contains('lg-menu-hidden')); return; }
+      if (pinned()) { if (e && e.stopPropagation) e.stopPropagation(); setPeek(!peeking()); return; }
       return orig.apply(this, arguments);
     };
     window.toggleAppSidebar._lg = true;
@@ -236,7 +267,9 @@
     buildScrollButtons();
     watchTables();
     wrapToggle();
-    try { if (localStorage.getItem(HIDE_KEY) === '1') document.documentElement.classList.add('lg-menu-hidden'); } catch (e) {}
+    try { localStorage.removeItem(HIDE_KEY); } catch (e) {}   // the old pinned/hidden choice is replaced by hover-to-open
+    document.documentElement.classList.remove('lg-menu-hidden');
+    buildEdge();
     syncPin();
     syncFeatures();
     wrapNav();

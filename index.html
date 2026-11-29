@@ -2607,6 +2607,7 @@
         event.preventDefault();
       }
       window._notifDismissed = true;
+      if (window._notifMarkSeen) window._notifMarkSeen();
       var badge = document.getElementById('notificationBadge');
       if (badge) badge.style.display = 'none';
       var listEl = document.getElementById('notificationList');
@@ -2726,6 +2727,61 @@
           }
         });
       }
+
+      // 0. New tickets / newly assigned district (engineers only; baseline is recorded silently the first time)
+      try {
+        var me = window.authStore && window.authStore.currentUser;
+        var isHeadUser = window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead();
+        if (me && !isHeadUser && calls.length) {
+          var seenKey = 'KSSMART_SEEN_V1_' + (me.id || me.empId || 'me');
+          var seen = null;
+          try { seen = JSON.parse(localStorage.getItem(seenKey) || 'null'); } catch (e) {}
+          var dName = function(c) { return (window.canonicalDistrict ? window.canonicalDistrict(c.district) : c.district) || 'Unknown'; };
+          var saveSeen = function() {
+            try { localStorage.setItem(seenKey, JSON.stringify({ ids: calls.map(function(c) { return c.id; }), districts: Array.from(new Set(calls.map(dName))) })); } catch (e) {}
+          };
+          if (!seen) { saveSeen(); }
+          else {
+            var seenIds = new Set(seen.ids || []), seenDist = new Set(seen.districts || []);
+            var fresh = calls.filter(function(c) { return !seenIds.has(c.id) && !(window._ownNewIds && window._ownNewIds.has(c.id)); });
+            // tickets this person adds on this device are not "new" to them
+            if (window.appStore && !window.appStore._addCallWrapped) {
+              var origAdd = window.appStore.addCall.bind(window.appStore);
+              window._ownNewIds = window._ownNewIds || new Set();
+              window.appStore.addCall = function() {
+                var before = new Set((window.appStore.calls || []).map(function(c) { return c.id; }));
+                var r = origAdd.apply(null, arguments);
+                (window.appStore.calls || []).forEach(function(c) { if (!before.has(c.id)) window._ownNewIds.add(c.id); });
+                return r;
+              };
+              window.appStore._addCallWrapped = true;
+            }
+            if (fresh.length) {
+              var byD = {};
+              fresh.forEach(function(c) { var d = dName(c); byD[d] = (byD[d] || 0) + 1; });
+              var newDist = Object.keys(byD).filter(function(d) { return !seenDist.has(d); });
+              var list = Object.keys(byD).map(function(d) { return d + ' ' + byD[d]; }).join(', ');
+              notifs.unshift({
+                id: 'new_tickets',
+                type: 'warning',
+                icon: newDist.length ? 'fa-location-dot' : 'fa-ticket',
+                iconBg: 'rgba(21, 101, 216, 0.12)',
+                iconColor: '#1565d8',
+                title: newDist.length ? ('District assigned: ' + newDist.join(', ')) : (fresh.length + ' new ticket' + (fresh.length > 1 ? 's' : '')),
+                desc: fresh.length + ' new ticket' + (fresh.length > 1 ? 's' : '') + ' (' + list + '). Tap to mark as seen.',
+                time: 'New',
+                action: function() {
+                  saveSeen();
+                  if (window.renderNotifications) window.renderNotifications();
+                  var sec = document.getElementById('trackerSection');
+                  if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+                }
+              });
+            }
+          }
+          window._notifMarkSeen = saveSeen;
+        }
+      } catch (e) { console.warn('[notifications] new tickets check failed', e); }
 
       // Update badge
       var urgentCount = notifs.filter(function(n) { return n.type === 'critical' || n.type === 'warning'; }).length;

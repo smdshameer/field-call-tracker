@@ -17,5 +17,5 @@ const b64 = Buffer.from(html, "utf8").toString("base64");
 const worker = readFileSync("worker.js", "utf8");
 const re = /const HTML_B64 = "[^"]*";/;
 if (!re.test(worker)) throw new Error("HTML_B64 not found in worker.js");
-writeFileSync("worker.js", worker.replace(re, () => `const HTML_B64 = "${b64}";`));
+writeFileSync("worker.js", worker.replace(re, () => `const HTML_B64 = "${b64}";`).replace(/const BUILD_AT = [0-9]+;/, () => `const BUILD_AT = ${Date.now()};`));
 console.log(`worker.js updated: ${(html.length / 1024).toFixed(0)} KB html -> ${(b64.length / 1024).toFixed(0)} KB base64`);

@@ -17,6 +17,7 @@ import { handleLiveLocRoutes } from "./server/liveloc.js";
 let GLOBAL_CALLS_STORE = null;
 let GLOBAL_USERS_STORE = null;
 
+const BUILD_AT = 1796059704741;   // set by build_worker.mjs: when the page was built (used for Last-Modified)
 let APP_HTML = null;
 let APP_ETAG = null;
 function getAppHtml() {
@@ -308,15 +309,19 @@ self.addEventListener('fetch', e => {
     const rawHtml = getAppHtml();
     const etag = await getAppEtag(rawHtml);
     const sent = (request.headers.get("If-None-Match") || "").split(",").map((x) => x.trim().replace("W/", ""));
-    if (sent.includes(etag.replace("W/", ""))) {
-      return new Response(null, { status: 304, headers: { "ETag": etag, "Cache-Control": "no-cache" } });
+    const lastModified = new Date(BUILD_AT).toUTCString();
+    const since = Date.parse(request.headers.get("If-Modified-Since") || "");
+    // Cloudflare drops the ETag of a compressed response, so Last-Modified (the build time) is the validator that survives
+    if (sent.includes(etag.replace("W/", "")) || (BUILD_AT > 0 && !Number.isNaN(since) && since >= Math.floor(BUILD_AT / 1000) * 1000)) {
+      return new Response(null, { status: 304, headers: { "ETag": etag, "Last-Modified": lastModified, "Cache-Control": "no-cache" } });
     }
     return new Response(rawHtml, {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",
-        "ETag": etag
+        "ETag": etag,
+        "Last-Modified": lastModified
       }
     });
   }

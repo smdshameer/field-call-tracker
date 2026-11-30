@@ -12,6 +12,16 @@ class TeamPlan {
     this.limit = 120;
     this.status = '';
     this._timer = null;
+    this.view = 'list';   // 'list' | 'map'
+    this._map = null;
+    this._view = null;    // remembered map centre and zoom, so a change does not jump the map
+  }
+
+  static COLOURS() { return ['#1565d8', '#e8a317', '#b42318', '#0e7c66', '#7a3db8', '#c2410c', '#0891b2', '#be185d']; }
+  colour(engineerId) {
+    const cur = this.current();
+    const i = cur ? cur.engineers.findIndex((e) => e.id === engineerId) : -1;
+    return i < 0 ? '#8a94a3' : TeamPlan.COLOURS()[i % TeamPlan.COLOURS().length];
   }
 
   esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -89,6 +99,7 @@ class TeamPlan {
     if (!this.current()) this.district = shared[0].name;
     this.resetDraft();
     this.status = '';
+    this._view = null;
     this.ensureModal();
     this.render();
     document.getElementById('teamPlanModalOverlay').classList.add('active');
@@ -130,6 +141,7 @@ class TeamPlan {
   render() {
     const body = document.getElementById('teamPlanBody');
     if (!body) return;
+    if (this._map) { try { this._map.remove(); } catch (e) {} this._map = null; }
     const shared = this.sharedDistricts();
     const cur = this.current();
     if (!cur) { body.innerHTML = '<p>No shared district.</p>'; return; }
@@ -140,7 +152,7 @@ class TeamPlan {
     const dirty = this.changes().length;
     const noBase = engs.filter((e) => !(window.splitPlanner && window.splitPlanner.parseGps(e.homeGps)));
     const chip = (e) => '<div style="flex: 1 1 150px; min-width: 150px; border: 1.5px solid var(--border-color); border-radius: 12px; padding: 0.55rem 0.75rem; background: var(--bg-card);">' +
-      '<div style="font-weight: 800; font-size: 0.88rem;">' + this.esc(e.name) + (e.id === meId ? ' <span style="font-size:0.7rem;color:var(--primary);">(you)</span>' : '') + '</div>' +
+      '<div style="font-weight: 800; font-size: 0.88rem;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:' + this.colour(e.id) + ';"></span>' + this.esc(e.name) + (e.id === meId ? ' <span style="font-size:0.7rem;color:var(--primary);">(you)</span>' : '') + '</div>' +
       '<div style="font-size: 1.35rem; font-weight: 800; color: var(--primary);">' + (counts[e.id] || 0) + '</div>' +
       '<div style="font-size: 0.72rem; color: var(--text-muted);">open tickets' + (window.splitPlanner && window.splitPlanner.parseGps(e.homeGps) ? '' : ' &middot; <span style="color:#b45309;font-weight:700;">no base saved</span>') + '</div></div>';
     const opts = (sel) => '<option value="">Unassigned</option>' + engs.map((e) => '<option value="' + this.esc(e.id) + '"' + (sel === e.id ? ' selected' : '') + '>' + this.esc(e.name) + '</option>').join('');
@@ -149,7 +161,7 @@ class TeamPlan {
       const want = this.draft[c.id] || '';
       const changed = (c.ownerId || '') !== want;
       return '<tr style="border-top: 1px solid var(--border-color);' + (changed ? 'background: rgba(21,101,216,0.06);' : '') + '">' +
-        '<td style="padding: 0.45rem 0.5rem;"><div style="font-weight: 700; font-size: 0.82rem;">' + this.esc(c.schoolName) + '</div><div style="font-size: 0.72rem; color: var(--text-muted);">' + this.esc(c.block || '') + (this.km[c.id] != null ? ' &middot; ' + this.km[c.id] + ' km from base' : '') + '</div></td>' +
+        '<td style="padding: 0.45rem 0.5rem;"><div style="font-weight: 700; font-size: 0.82rem;"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + this.colour(want) + ';"></span>' + this.esc(c.schoolName) + '</div><div style="font-size: 0.72rem; color: var(--text-muted);">' + this.esc(c.block || '') + (this.km[c.id] != null ? ' &middot; ' + this.km[c.id] + ' km from base' : '') + '</div></td>' +
         '<td style="padding: 0.45rem 0.5rem; text-align: right;"><select onchange="window.teamPlan.setOwner(' + c.id + ', this.value)" style="max-width: 170px; padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border-color); font-size: 0.8rem;">' + opts(want) + '</select></td></tr>';
     }).join('');
 
@@ -158,7 +170,10 @@ class TeamPlan {
       '<div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem;">' +
         '<label style="font-weight: 700; font-size: 0.82rem;">District</label>' +
         '<select onchange="window.teamPlan.setDistrict(this.value)" style="padding: 0.4rem; border-radius: 8px; border: 1px solid var(--border-color);">' + shared.map((x) => '<option value="' + this.esc(x.name) + '"' + (x.key === cur.key ? ' selected' : '') + '>' + this.esc(x.name) + ' (' + x.engineers.length + ' engineers)</option>').join('') + '</select>' +
-        '<span style="font-size: 0.8rem; color: var(--text-muted);">' + tickets.length + ' open tickets</span></div>' +
+        '<span style="font-size: 0.8rem; color: var(--text-muted);">' + tickets.length + ' open tickets</span>' +
+        '<span style="margin-left: auto; display: inline-flex; border: 1.5px solid var(--border-color); border-radius: 10px; overflow: hidden;">' +
+          '<button type="button" onclick="window.teamPlan.setView(\'list\')" style="padding: 0.35rem 0.8rem; border: 0; font-weight: 700; font-size: 0.8rem; cursor: pointer; background: ' + (this.view === 'list' ? 'var(--primary)' : 'transparent') + '; color: ' + (this.view === 'list' ? '#fff' : 'var(--text-primary)') + ';"><i class="fas fa-list"></i> List</button>' +
+          '<button type="button" onclick="window.teamPlan.setView(\'map\')" style="padding: 0.35rem 0.8rem; border: 0; font-weight: 700; font-size: 0.8rem; cursor: pointer; background: ' + (this.view === 'map' ? 'var(--primary)' : 'transparent') + '; color: ' + (this.view === 'map' ? '#fff' : 'var(--text-primary)') + ';"><i class="fas fa-map-location-dot"></i> Map</button></span></div>' +
       '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">' + engs.map(chip).join('') + '<div style="flex: 1 1 110px; min-width: 110px; border: 1.5px dashed var(--border-color); border-radius: 12px; padding: 0.55rem 0.75rem;"><div style="font-weight: 800; font-size: 0.88rem;">Unassigned</div><div style="font-size: 1.35rem; font-weight: 800;">' + (counts[''] || 0) + '</div></div></div>' +
       (noBase.length ? '<div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 0.5rem 0.75rem; font-size: 0.8rem; margin-bottom: 0.75rem;">' + noBase.map((e) => this.esc(e.name)).join(', ') + ' ' + (noBase.length > 1 ? 'have' : 'has') + ' not saved a base location, so ' + (noBase.length > 1 ? 'they get' : 'they get') + ' no suggested tickets. Save it in Settings (engineer) or App settings (head). Until then, tickets can still be given by hand.</div>' : '') +
       '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">' +
@@ -169,14 +184,61 @@ class TeamPlan {
         '<select id="tpFrom" style="padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border-color);">' + engs.map((e) => '<option value="' + this.esc(e.id) + '">' + this.esc(e.name) + '</option>').join('') + '</select> to ' +
         '<select id="tpTo" style="padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border-color);">' + engs.map((e, i) => '<option value="' + this.esc(e.id) + '"' + (i === 1 ? ' selected' : '') + '>' + this.esc(e.name) + '</option>').join('') + '</select>' +
         ' <button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.cover()">Move</button></div>' : '') +
-      '<div style="max-height: 46vh; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 12px;"><table style="width: 100%; border-collapse: collapse;"><tbody>' + (rows || '<tr><td style="padding: 1rem; color: var(--text-muted);">No open tickets in this district.</td></tr>') + '</tbody></table>' +
-        (tickets.length > shown.length ? '<div style="padding: 0.6rem; text-align: center;"><button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.more()">Show ' + Math.min(120, tickets.length - shown.length) + ' more (' + (tickets.length - shown.length) + ' hidden)</button></div>' : '') + '</div>' +
+      (this.view === 'map'
+        ? '<div id="tpMap" style="height: 50vh; min-height: 280px; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; background: #e8eef5;"></div><div id="tpMapNote" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.35rem;">Each dot is an open ticket, coloured by its owner (grey = unassigned). Squares are the engineers&#39; bases. Tap a dot to give it to someone.</div>'
+        : '<div style="max-height: 46vh; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 12px;"><table style="width: 100%; border-collapse: collapse;"><tbody>' + (rows || '<tr><td style="padding: 1rem; color: var(--text-muted);">No open tickets in this district.</td></tr>') + '</tbody></table>' +
+          (tickets.length > shown.length ? '<div style="padding: 0.6rem; text-align: center;"><button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.more()">Show ' + Math.min(120, tickets.length - shown.length) + ' more (' + (tickets.length - shown.length) + ' hidden)</button></div>' : '') + '</div>') +
       '<div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.85rem;">' +
         '<button type="button" class="btn btn-primary" id="tpSave" ' + (dirty ? '' : 'disabled') + ' onclick="window.teamPlan.save()"><i class="fas fa-floppy-disk"></i> Save plan' + (dirty ? ' (' + dirty + ' changes)' : '') + '</button>' +
         '<span id="tpStatus" style="font-size: 0.82rem; font-weight: 700;">' + this.esc(this.status) + '</span></div>';
+    if (this.view === 'map') this.drawMap();
   }
 
-  setDistrict(name) { this.district = name; this.resetDraft(); this.status = ''; this.render(); }
+  /** Map of the district's open tickets (dot colour = owner) and the engineers' bases. */
+  async drawMap() {
+    const box = document.getElementById('tpMap');
+    if (!box) return;
+    try { await window.mapPicker.load(); }
+    catch (e) { box.innerHTML = '<div style="padding: 1rem; font-size: 0.85rem;">' + this.esc(e.message) + ' The list view still works.</div>'; return; }
+    const el = document.getElementById('tpMap');
+    if (!el || this.view !== 'map') return;
+    if (this._map) { try { this._map.remove(); } catch (e) {} this._map = null; }
+    const L = window.L, cur = this.current();
+    if (!cur) return;
+    const map = L.map(el);
+    this._map = map;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    const pts = [];
+    let noGps = 0;
+    this.openTickets().forEach((c) => {
+      const g = window.schoolDb && window.schoolDb.coords ? window.schoolDb.coords(c.udise) : null;
+      if (!g) { noGps++; return; }
+      const owner = this.draft[c.id] || null;
+      const who = owner ? (cur.engineers.find((e) => e.id === owner) || {}).name : 'Unassigned';
+      const buttons = cur.engineers.map((e) => '<button type="button" onclick="window.teamPlan.setOwner(' + c.id + ', \'' + e.id + '\')" style="margin: 2px 2px 0 0; padding: 3px 8px; border-radius: 8px; border: 1.5px solid ' + this.colour(e.id) + '; background: ' + (owner === e.id ? this.colour(e.id) : '#fff') + '; color: ' + (owner === e.id ? '#fff' : '#1c2430') + '; font-size: 12px; font-weight: 700; cursor: pointer;">' + this.esc(e.name) + '</button>').join('') +
+        '<button type="button" onclick="window.teamPlan.setOwner(' + c.id + ', \'\')" style="margin-top: 2px; padding: 3px 8px; border-radius: 8px; border: 1.5px solid #8a94a3; background: #fff; font-size: 12px; cursor: pointer;">Unassign</button>';
+      L.circleMarker([g.lat, g.lng], { radius: 7, color: '#fff', weight: 1.5, fillColor: this.colour(owner), fillOpacity: 0.95 }).addTo(map)
+        .bindPopup('<div style="min-width: 190px;"><div style="font-weight: 800;">' + this.esc(c.schoolName) + '</div><div style="font-size: 12px; color: #5b6573; margin-bottom: 4px;">' + this.esc(c.block || '') + (this.km[c.id] != null ? ' &middot; ' + this.km[c.id] + ' km from base' : '') + '<br>Now: <b>' + this.esc(who) + '</b></div>' + buttons + '</div>');
+      pts.push([g.lat, g.lng]);
+    });
+    cur.engineers.forEach((e) => {
+      const b = window.splitPlanner && window.splitPlanner.parseGps(e.homeGps);
+      if (!b) return;
+      L.marker([b.lat, b.lng], { icon: L.divIcon({ className: '', iconSize: null, html: '<div style="transform: translate(-50%, -50%); background: ' + this.colour(e.id) + '; color: #fff; border: 2px solid #fff; border-radius: 6px; padding: 2px 6px; font: 800 11px sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.4); white-space: nowrap;">' + this.esc(String(e.name).slice(0, 16)) + '</div>' }) }).addTo(map).bindTooltip(this.esc(e.name) + ' base');
+      pts.push([b.lat, b.lng]);
+    });
+    if (this._view) map.setView(this._view.c, this._view.z);
+    else if (pts.length) map.fitBounds(pts, { padding: [24, 24], maxZoom: 15 });
+    else map.setView([11.1271, 78.6569], 7);
+    this._view = { c: map.getCenter(), z: map.getZoom() };   // keep this view when a change redraws the map
+    map.on('moveend', () => { this._view = { c: map.getCenter(), z: map.getZoom() }; });
+    setTimeout(() => { if (this._map === map) map.invalidateSize(); }, 80);
+    const note = document.getElementById('tpMapNote');
+    if (note && noGps) note.textContent += ' ' + noGps + ' ticket' + (noGps === 1 ? ' has' : 's have') + ' no school location, so ' + (noGps === 1 ? 'it is' : 'they are') + ' only in the list.';
+  }
+
+  setDistrict(name) { this.district = name; this.resetDraft(); this.status = ''; this._view = null; this.render(); }
+  setView(v) { this.view = v; this.render(); }
   setOwner(callId, uid) { this.draft[callId] = uid || null; delete this.km[callId]; this.render(); }
   more() { this.limit += 120; this.render(); }
   reset() { this.resetDraft(); this.status = ''; this.render(); }

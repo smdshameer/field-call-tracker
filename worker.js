@@ -307,8 +307,8 @@ self.addEventListener('fetch', e => {
     // each time, so every open of the app on a phone downloaded everything again.
     const rawHtml = getAppHtml();
     const etag = await getAppEtag(rawHtml);
-    const sent = (request.headers.get("If-None-Match") || "").split(",").map((x) => x.trim().replace(/^W//, ""));
-    if (sent.includes(etag.replace(/^W//, ""))) {
+    const sent = (request.headers.get("If-None-Match") || "").split(",").map((x) => x.trim().replace("W/", ""));
+    if (sent.includes(etag.replace("W/", ""))) {
       return new Response(null, { status: 304, headers: { "ETag": etag, "Cache-Control": "no-cache" } });
     }
     return new Response(rawHtml, {

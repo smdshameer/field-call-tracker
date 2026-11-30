@@ -1041,3 +1041,30 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   #fieldEngineerMainView .table-card { overflow: visible !important; }
   #fieldEngineerMainView { padding-bottom: 5.5rem; }   /* room under the last card for the bottom bar */
 }
+
+/* ---- Phones: search box and filter button stay at the top while the tickets scroll ---- */
+#lgFilterBtn { display: none; }
+@media (max-width: 767px) {
+  #fieldEngineerMainView > .filter-card {
+    position: sticky !important; top: var(--lg-nav-h, 69px) !important; z-index: 60;
+    margin-left: -0.25rem; margin-right: -0.25rem; padding: 0.5rem 0.6rem !important;
+    box-shadow: 0 6px 14px -10px rgba(28, 36, 48, 0.45);
+  }
+  #fieldEngineerMainView .filter-card .filter-row { grid-template-columns: minmax(0, 1fr) 44px !important; }
+  #fieldEngineerMainView .filter-card .filter-row > .search-box { grid-column: 1 !important; }
+  #lgFilterBtn { display: inline-flex; grid-column: 2; position: relative; align-items: center; justify-content: center; width: 44px; height: 38px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--bg-card, #fff); color: var(--text-primary); font-size: 1rem; cursor: pointer; }
+  #lgFilterBtn.has-filters, .filter-card.lg-filters-open #lgFilterBtn { background: var(--primary); border-color: var(--primary); color: #fff; }
+  #lgFilterCount { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #b42318; color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+  #lgFilterCount[hidden] { display: none; }
+  /* the drop-downs and Clear filters are hidden until the button is pressed */
+  #fieldEngineerMainView .filter-card:not(.lg-filters-open) .filter-row > :not(.search-box):not(#lgFilterBtn) { display: none !important; }
+  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row > :not(.search-box):not(#lgFilterBtn):not(select) { grid-column: span 1; }
+  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row > .search-box { grid-column: 1 / 2 !important; }
+  #fieldEngineerMainView .filter-card.lg-filters-open #lgFilterBtn { grid-column: 2 !important; justify-self: end; width: 44px; }
+  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row > #resetFiltersBtn { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  /* body{overflow-x:hidden} turned the body into its own scroll box, which stops position:sticky; html{overflow-x:clip} (above) already prevents sideways scrolling */
+  body { overflow-x: visible !important; overflow-y: visible !important; }
+}

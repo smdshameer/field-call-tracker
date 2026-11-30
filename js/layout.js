@@ -195,6 +195,30 @@
     grid.parentNode.insertBefore(b, grid);
   }
 
+  // phones: the search box and one filter button stay at the top while you scroll; the four drop-downs open under the button
+  function buildFilterToggle() {
+    const row = document.querySelector('#fieldEngineerMainView .filter-card .filter-row');
+    if (!row || document.getElementById('lgFilterBtn')) return;
+    const card = row.closest('.filter-card');
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'lgFilterBtn'; b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'Filters');
+    b.innerHTML = '<i class="fas fa-sliders" aria-hidden="true"></i><span id="lgFilterCount" hidden>0</span>';
+    const sb = row.querySelector('.search-box');
+    if (sb) sb.after(b); else row.prepend(b);
+    b.addEventListener('click', () => { const open = card.classList.toggle('lg-filters-open'); b.setAttribute('aria-expanded', String(open)); });
+    const count = () => {
+      const t = window.tracker || {};
+      const n = ['filterDistrict', 'filterBlock', 'filterStatus', 'filterCategory', 'filterOwner', 'filterZone'].filter((k) => t[k] && t[k] !== 'ALL').length;
+      const c = document.getElementById('lgFilterCount');
+      if (c) { c.textContent = n; c.hidden = !n; }
+      b.classList.toggle('has-filters', n > 0);
+    };
+    card.addEventListener('change', () => setTimeout(count, 50));
+    card.addEventListener('click', () => setTimeout(count, 80));
+    setInterval(count, 1500);   // also follows filters set by the KPI cards and the bell
+    count();
+  }
+
   function watchTicketList() {
     let t = 0;
     const run = () => { clearTimeout(t); t = setTimeout(sizeTicketList, 30); };
@@ -248,6 +272,7 @@
     syncFeatures();
     wrapNav();
     buildChartsToggle();
+    buildFilterToggle();
     watchTicketList();
     window.lgSyncKpi();
     const sf = document.getElementById('statusFilter');

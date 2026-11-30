@@ -13,6 +13,7 @@ class TeamPlan {
     this.status = '';
     this._timer = null;
     this.view = 'list';   // 'list' | 'map'
+    this.balance = false; // false = every ticket to the nearest base; true = also even out the number of tickets
     this._map = null;
     this._view = null;    // remembered map centre and zoom, so a change does not jump the map
   }
@@ -166,7 +167,7 @@ class TeamPlan {
     }).join('');
 
     body.innerHTML =
-      '<p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 0.75rem;">Engineers who cover this district decide together who visits which school. The app suggests a split by nearest base and even load; change anything, then save. Everyone can still open every ticket.</p>' +
+      '<p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0 0 0.75rem;">Engineers who cover this district decide together who visits which school. The app suggests a split by nearest base (you can also ask it to even out the numbers); change anything, then save. Everyone can still open every ticket.</p>' +
       '<div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem;">' +
         '<label style="font-weight: 700; font-size: 0.82rem;">District</label>' +
         '<select onchange="window.teamPlan.setDistrict(this.value)" style="padding: 0.4rem; border-radius: 8px; border: 1px solid var(--border-color);">' + shared.map((x) => '<option value="' + this.esc(x.name) + '"' + (x.key === cur.key ? ' selected' : '') + '>' + this.esc(x.name) + ' (' + x.engineers.length + ' engineers)</option>').join('') + '</select>' +
@@ -179,7 +180,8 @@ class TeamPlan {
       '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">' +
         '<button type="button" class="btn btn-primary btn-sm" onclick="window.teamPlan.suggest(false)"><i class="fas fa-wand-magic-sparkles"></i> Suggest for unassigned</button>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.suggest(true)">Re-plan all</button>' +
-        '<button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.reset()">Undo changes</button></div>' +
+        '<button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.reset()">Undo changes</button>' +
+        '<label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; margin-left: 0.25rem;"><input type="checkbox" ' + (this.balance ? 'checked ' : '') + 'onchange="window.teamPlan.balance = this.checked"> Also even out the number of tickets</label></div>' +
       (engs.length > 1 ? '<div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.8rem;">Cover for leave: give all open tickets of ' +
         '<select id="tpFrom" style="padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border-color);">' + engs.map((e) => '<option value="' + this.esc(e.id) + '">' + this.esc(e.name) + '</option>').join('') + '</select> to ' +
         '<select id="tpTo" style="padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border-color);">' + engs.map((e, i) => '<option value="' + this.esc(e.id) + '"' + (i === 1 ? ' selected' : '') + '>' + this.esc(e.name) + '</option>').join('') + '</select>' +
@@ -255,10 +257,10 @@ class TeamPlan {
       this.openTickets().filter((c) => this.draft[c.id]).forEach((c) => { load[this.draft[c.id]] = (load[this.draft[c.id]] || 0) + 1; });
     }
     const tickets = pool.map((c) => { const g = window.schoolDb && window.schoolDb.coords ? window.schoolDb.coords(c.udise) : null; return { id: c.id, lat: g ? g.lat : null, lng: g ? g.lng : null }; });
-    const r = window.splitPlanner.suggestSplit({ tickets, engineers: cur.engineers, load });
+    const r = window.splitPlanner.suggestSplit({ tickets, engineers: cur.engineers, load, balance: this.balance });
     Object.keys(r.assign).forEach((id) => { this.draft[id] = r.assign[id]; });
     this.km = Object.assign(all ? {} : this.km, r.km);
-    this.status = pool.length ? ('Suggested ' + pool.length + ' tickets' + (r.mode === 'load' ? ' by even load (fewer than two engineers have a base saved)' : ' by nearest base') + '. Check it, then save.') : 'Every ticket already has an owner.';
+    this.status = pool.length ? ('Suggested ' + pool.length + ' tickets' + (r.mode === 'load' ? ' by even load (fewer than two engineers have a base saved)' : (this.balance ? ' by nearest base, evened out' : ' by nearest base only') ) + '. Check it, then save.') : 'Every ticket already has an owner.';
     this.render();
   }
 

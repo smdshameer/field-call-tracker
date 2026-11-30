@@ -137,3 +137,12 @@ test("an engineer already carrying a lot gets none, and the rest are shared even
   assert.ok(Math.abs(r.counts.n - r.counts.s) <= 2, JSON.stringify(r.counts));
   assert.equal(r.counts.n + r.counts.s, 14);
 });
+
+test("balance: false gives every ticket to the nearest base, however uneven", () => {
+  const t = [];
+  for (let i = 0; i < 9; i++) t.push(mk(i + 1, 13.19 - i * 0.01, 80.29));
+  t.push(mk(100, 12.9, 80.2));
+  const r = suggestSplit({ tickets: t, engineers: [north, south], balance: false });
+  const nearest = (tk) => (Math.abs(tk.lat - 13.2) + Math.abs(tk.lng - 80.3) < Math.abs(tk.lat - 12.9) + Math.abs(tk.lng - 80.2) ? "n" : "s");
+  t.forEach((tk) => assert.equal(r.assign[tk.id], nearest(tk)));
+});

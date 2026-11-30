@@ -5,8 +5,8 @@
  * suggestSplit({ tickets: [{id, lat, lng}], engineers: [{id, name, homeGps}], load: {engineerId: openTicketsElsewhere} })
  *   -> { assign: {ticketId: engineerId}, mode: 'distance' | 'load', skipped: [names with no usable base], counts: {engineerId: n}, km: {ticketId: km} }
  *
- * distance mode: every ticket goes to the engineer with the nearest saved base, then the busiest engineers hand tickets over
- *   (the ones that cost the least extra distance) until nobody is above a fair share.
+ * distance mode: every ticket goes to the engineer with the nearest saved base. With balance !== false the busiest engineers then
+ *   hand tickets over (the ones that cost the least extra distance) until nobody is above a fair share; balance: false = purely nearest.
  * load mode (fewer than two engineers have a base): tickets are dealt to whoever has the fewest open tickets.
  */
 (function (root) {
@@ -63,9 +63,9 @@
       usable.forEach((e) => { const d = dist(t, e); if (d < bd) { bd = d; best = e; } });
       give(t, best); kmOf[t.id] = Math.round(bd * 10) / 10;
     });
-    // hand over from the busiest engineers, cheapest extra distance first
-    const byId = new Map(usable.map((e) => [e.id, e]));
-    for (let guard = 0; guard < placed.length * 2; guard++) {
+    // hand over from the busiest engineers, cheapest extra distance first (skipped when balance is false: purely nearest)
+    const rounds = opts && opts.balance === false ? 0 : placed.length * 2;
+    for (let guard = 0; guard < rounds; guard++) {
       const over = usable.filter((e) => load[e.id] > capOf(e)).sort((a, b) => (load[b.id] - capOf(b)) - (load[a.id] - capOf(a)))[0];
       if (!over) break;
       let move = null;

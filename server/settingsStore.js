@@ -8,6 +8,7 @@ export const DEFAULTS = {
   contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersOtherDistricts: false },
   features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true },
   accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
+  allocation: { auto: true },   // new tickets of districts shared by several engineers go to the nearest base
 };
 
 const bool = (v) => typeof v === "boolean" && (v ? "T" : "F");
@@ -28,6 +29,7 @@ const RULES = {
     minPasswordLength: int(8, 20),
     maxFailedLogins: int(3, 30),       // wrong passwords allowed per account per 15 minutes
   },
+  allocation: { auto: bool },
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));

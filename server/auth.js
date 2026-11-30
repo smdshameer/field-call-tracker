@@ -538,7 +538,7 @@ export async function handleAuthRoutes(request, env, url) {
           // new tickets in a district shared by several engineers get an owner straight away (fewest open tickets)
           const known = new Set(db.calls.map((c) => c.id));
           const fresh = calls.filter((c) => !known.has(c.id));
-          if (fresh.length) {
+          if (fresh.length && (await getSettings(env)).values.allocation.auto) {
             const users = await loadUsers(env);
             const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
             const geo = await schoolCoords(env, request.url);

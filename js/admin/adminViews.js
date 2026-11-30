@@ -602,6 +602,7 @@
     // ═══════════════════════════════════════════════════════
     renderSettingsTab() {
       setTimeout(() => this.loadAccountsTable(), 80);
+      setTimeout(() => this.loadAllocationTable(), 120);
       const S = window.appSettings;
       if (!S) return '<div style="padding: 1.5rem;">Settings are not available.</div>';
       if (!S.loaded) { S.load().then(() => { if (this.currentTab === 'settings') this.render(); }); return '<div style="padding: 1.5rem; color: var(--text-muted, #64748b);">Loading settings...</div>'; }
@@ -616,7 +617,7 @@
       const sw = (id, on) => '<label style="display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; font-size: 0.85rem; cursor: pointer;"><input type="checkbox" id="' + id + '" ' + (on ? 'checked' : '') + ' style="width: 20px; height: 20px; cursor: pointer;"> <span>On</span></label>';
       const aiOn = v.features.aiContacts && v.contacts.engineersSeeAi;
       const hmOn = v.features.hmContacts && v.contacts.engineersSeeHm;
-      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts' };
+      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'allocation.auto': 'Automatic allocation', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts' };
       const show = (x) => (x === true ? 'on' : x === false ? 'off' : x === '' ? '(own district)' : x);
       const hist = (S.meta.history || []).slice(0, 5).map(h => '<div style="font-size: 0.78rem; padding: 0.35rem 0; border-top: 1px solid var(--border-color, #f1f5f9);"><strong>' + h.byName + '</strong> &middot; ' + new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.reset ? ' &middot; <em>reset to standard values</em>' : '') +
         '<div style="color: var(--text-muted, #64748b);">' + h.diff.map(d => (labels[d.key] || d.key) + ': ' + show(d.from) + ' to ' + show(d.to)).join(' &middot; ') + '</div></div>').join('');
@@ -641,6 +642,15 @@
           '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">Engineer accounts</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">Switch a login off or on, or give someone a new password. A switched-off engineer is signed out within seconds. These buttons act at once and do not need Save.</div>' +
             '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem;"><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadEngineerSheet()"><i class="fas fa-file-excel"></i> Download engineers &amp; schools (Excel)</button><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadAccountsBackup()"><i class="fas fa-floppy-disk"></i> Back up accounts (JSON)</button></div></div>' +
           '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><thead><tr style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);"><th style="padding: 0.6rem 1rem;">Name</th><th style="padding: 0.6rem 1rem;">Employee ID</th><th style="padding: 0.6rem 1rem;">District</th><th style="padding: 0.6rem 1rem;">Base location (GPS)</th><th style="padding: 0.6rem 1rem;">Login</th><th style="padding: 0.6rem 1rem; text-align: right;">Actions</th></tr></thead><tbody id="adminAccountsBody"><tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">Loading...</td></tr></tbody></table></div></div>' +
+        card('Ticket allocation', 'Districts covered by two or more engineers: each ticket goes to the engineer whose base is nearest to the school.',
+          row('Allocate new tickets automatically', 'On = every new ticket in a shared district gets an owner straight away. Off = tickets stay unassigned until you use Team plan. Tickets you or the team already assigned are never changed.', sw('setAllocAuto', v.allocation.auto)) +
+          '<div style="padding: 0.8rem 0;"><div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 0.15rem;">Base locations of engineers in shared districts</div>' +
+          '<div style="font-size: 0.75rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">The split needs each engineer&#39;s starting point. Type a 6-digit pincode (the centre of that pincode&#39;s schools is used) or coordinates like 13.0827, 80.2707, then Save. Or pick the spot on the map. Without a base an engineer gets no tickets by distance.</div>' +
+          '<div id="adminAllocBody" style="font-size: 0.85rem; color: var(--text-muted, #64748b);">Loading...</div>' +
+          '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem;">' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="window.teamPlan && window.teamPlan.allocateAll()"><i class="fas fa-bolt"></i> Auto-allocate all open tickets now</button>' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="window.openTeamPlan && window.openTeamPlan()"><i class="fas fa-people-arrows"></i> Open Team plan</button>' +
+            '<span id="adminAllocStatus" style="font-size: 0.82rem; font-weight: 700;"></span></div></div>') +
         card('Features for engineers', 'Switch parts of the app off for engineers. They disappear from the menus.',
           row('Route planner', 'Multi-stop route planning and the conveyance calculation.', sw('setRoute', v.features.routePlanner)) +
           row('Distance finder', 'The school directory with distances, AI contacts and visit plans.', sw('setFinder', v.features.distanceFinder))) +
@@ -715,6 +725,86 @@
       }).join('');
     }
 
+    /** Engineers who share a district with another engineer, with the shared district names. */
+    sharedEngineers() {
+      const users = (window.authStore.users || []).filter(u => u.role === 'FIELD_ENGINEER' && !u.disabled);
+      const key = d => (window.districtKey ? window.districtKey(d) : String(d || '').toLowerCase());
+      const canon = d => (window.canonicalDistrict ? window.canonicalDistrict(d) : d);
+      const byD = new Map();
+      users.forEach(u => {
+        const seen = new Set();
+        [u.district].concat(u.districts || []).filter(Boolean).forEach(d => {
+          const k = key(d);
+          if (!k || seen.has(k)) return;
+          seen.add(k);
+          if (!byD.has(k)) byD.set(k, { name: canon(d), list: [] });
+          byD.get(k).list.push(u);
+        });
+      });
+      const rows = new Map();
+      [...byD.values()].filter(x => x.list.length > 1).forEach(x => x.list.forEach(u => {
+        if (!rows.has(u.id)) rows.set(u.id, { u, districts: [] });
+        rows.get(u.id).districts.push(x.name);
+      }));
+      return [...rows.values()].sort((a, b) => a.districts[0].localeCompare(b.districts[0]) || a.u.name.localeCompare(b.u.name));
+    }
+
+    async loadAllocationTable() {
+      const body = document.getElementById('adminAllocBody');
+      if (!body || !window.authStore) return;
+      await window.authStore.refreshUsers();
+      const rows = this.sharedEngineers();
+      if (!rows.length) { body.innerHTML = 'No district is covered by more than one engineer yet.'; return; }
+      const have = rows.filter(r => r.u.homeGps).length;
+      const idOf = u => 'allocIn_' + String(u.empId).replace(/\W/g, '_');
+      const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      body.innerHTML = '<div style="margin-bottom: 0.4rem; font-weight: 700; color: ' + (have === rows.length ? '#047857' : '#b45309') + ';">' + have + ' of ' + rows.length + ' engineers have a base saved.</div>' +
+        '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><tbody>' + rows.map(r => {
+          const emp = String(r.u.empId).replace(/'/g, "\\'");
+          return '<tr style="border-top: 1px solid var(--border-color, #f1f5f9);"><td style="padding: 0.5rem 0.6rem 0.5rem 0; font-weight: 700; color: var(--text-primary, #0f172a);">' + esc(r.u.name) + '<div style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b);">' + esc(r.districts.join(', ')) + '</div></td>' +
+            '<td style="padding: 0.5rem 0.6rem; font-size: 0.8rem; white-space: nowrap;">' + (r.u.homeGps ? '<span style="font-family: monospace; color: #047857;">' + esc(r.u.homeGps) + '</span>' : '<span style="color: #b45309; font-weight: 700;">not set</span>') + '</td>' +
+            '<td style="padding: 0.5rem 0; white-space: nowrap;"><input type="text" id="' + idOf(r.u) + '" placeholder="Pincode or 13.08, 80.27" style="width: 150px; height: 34px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.5rem; font-size: 0.82rem;"> ' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="window.adminViews.setBaseFor(\'' + emp + '\', \'text\')">Save</button> ' +
+            '<button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.setBaseFor(\'' + emp + '\', \'map\')">Map</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    /** Save an engineer's base from a pincode, typed coordinates or the map, then read it back from the server to prove it was kept. */
+    async setBaseFor(empId, mode) {
+      const say = (t, ok) => { const s = document.getElementById('adminAllocStatus'); if (s) { s.textContent = t; s.style.color = ok ? '#047857' : '#b91c1c'; } };
+      const u = (window.authStore.users || []).find(x => String(x.empId) === String(empId));
+      if (!u) { say('Engineer not found.', false); return; }
+      let gps = null;
+      try {
+        if (mode === 'map') {
+          const cur = String(u.homeGps || '').split(',').map(parseFloat);
+          const p = await window.mapPicker.pick({ district: u.district || '', lat: cur[0], lng: cur[1], title: 'Base location of ' + (u.name || 'this engineer') });
+          if (!p) { say('Cancelled. Nothing saved.', false); return; }
+          gps = p.lat + ',' + p.lng;
+        } else {
+          const el = document.getElementById('allocIn_' + String(u.empId).replace(/\W/g, '_'));
+          const text = ((el && el.value) || '').trim();
+          if (!text) { say('Type a pincode or coordinates first.', false); return; }
+          if (/^\d{6}$/.test(text)) {
+            const pts = window.schoolDb && window.schoolDb.byUdise ? [...window.schoolDb.byUdise.values()].filter(s => String(s.pincode || '').trim() === text && typeof s.lat === 'number') : [];
+            if (!pts.length) { say('No school with pincode ' + text + ' has a location. Use the Map button instead.', false); return; }
+            gps = (pts.reduce((a, s) => a + s.lat, 0) / pts.length).toFixed(6) + ',' + (pts.reduce((a, s) => a + s.lng, 0) / pts.length).toFixed(6);
+          } else {
+            const m = text.match(/(-?\d{1,2}\.\d{2,})\s*[,/ ]\s*(-?\d{2,3}\.\d{2,})/);
+            if (!m) { say('Could not read that. Type a 6-digit pincode or coordinates like 13.0827, 80.2707.', false); return; }
+            gps = m[1] + ',' + m[2];
+          }
+        }
+        say('Saving...', true);
+        await window.authStore.adminUpsertUser(empId, { homeGps: gps });
+        await window.authStore.refreshUsers();
+        const back = ((window.authStore.users || []).find(x => String(x.empId) === String(empId)) || {}).homeGps;
+        if (!back) throw new Error('The server did not keep the base location. Please try again.');
+        await this.loadAllocationTable();
+        say('Saved for ' + u.name + ': ' + back + '.', true);
+      } catch (e) { say(e.message, false); }
+    }
+
     /** Reporting Head: save an engineer's base location on the map (paste coordinates or a Google Maps link; empty clears it). */
     async setAccountBase(empId) {
       const s = document.getElementById('adminSettingsStatus');
@@ -781,6 +871,7 @@
         distance: { roadFactor: parseFloat(g('setRoadFactor').value), ratePerKm: parseFloat(g('setRate').value), dailyTarget: parseInt(g('setTarget').value, 10) },
         contacts: { engineersSeeAi: ai, engineersSeeHm: hm, engineersCanReport: g('setReport').checked, engineersOtherDistricts: g('setOther').checked },
         features: { routePlanner: g('setRoute').checked, distanceFinder: g('setFinder').checked, aiContacts: ai, hmContacts: hm },
+        allocation: { auto: g('setAllocAuto').checked },
         accounts: { allowSignup: g('setSignup').checked, sessionMinutes: parseInt(g('setSessionMin').value, 10), tokenHours: parseInt(g('setTokenHours').value, 10), minPasswordLength: parseInt(g('setMinPw').value, 10), maxFailedLogins: parseInt(g('setMaxFails').value, 10) }
       };
       for (const k of ['roadFactor', 'ratePerKm', 'dailyTarget']) if (Number.isNaN(change.distance[k])) { say('Please fill in every number.', false); return; }

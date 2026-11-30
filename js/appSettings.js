@@ -9,6 +9,7 @@
     contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersOtherDistricts: false },
     features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true },
     accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
+    allocation: { auto: true },
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
 

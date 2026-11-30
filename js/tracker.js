@@ -1056,7 +1056,12 @@ class FieldCallTracker {
         if (c !== container) c.classList.remove('open');
       });
       container.classList.toggle('open');
-      if (container.classList.contains('open')) renderItems(searchInput ? searchInput.value : '');   // the options may have been rebuilt since the list was drawn
+      if (container.classList.contains('open')) renderItems(searchInput ? searchInput.value : '');
+      if (container.classList.contains('open')) requestAnimationFrame(() => {   // keep the menu inside the screen (a menu on the right half used to run off the edge)
+        menu.style.marginLeft = '';
+        const r = menu.getBoundingClientRect(), over = r.right - (window.innerWidth - 8);
+        if (over > 0) menu.style.marginLeft = (-over) + 'px';
+      });   // the options may have been rebuilt since the list was drawn
       if (container.classList.contains('open') && searchInput) {
         setTimeout(() => searchInput.focus(), 100);
       }

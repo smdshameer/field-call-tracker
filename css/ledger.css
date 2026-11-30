@@ -1001,3 +1001,33 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 .lg-owner-tag.is-mine { background: #1565d8 !important; color: #fff !important; }
 tr.lg-teammate { opacity: .62; }
 tr.lg-teammate:hover, tr.lg-teammate:focus-within { opacity: 1; }
+
+/* ---- Phones: nothing may make the page wider than the screen ----
+   Hidden pop-ups (visibility:hidden) still count towards the page width, so the notification list and the filter menus were
+   pushing the page 29 px wider than a 375 px phone (everything looked cut off or zoomed out). */
+@media (max-width: 767px) {
+  html { overflow-x: clip; }
+  #notificationDropdown.notification-dropdown { position: fixed !important; left: 8px !important; right: 8px !important; top: 62px !important; width: auto !important; max-width: none !important; }
+  .custom-dropdown-menu { max-width: calc(100vw - 16px) !important; box-sizing: border-box; }
+}
+
+/* ---- Audit fixes (phone, tablet, laptop) ---- */
+.stat-card .stat-sub { white-space: normal !important; overflow-wrap: anywhere; }
+#adminMainView table.lg-cards td[data-label="Actions"], #adminMainView table.lg-cards td[data-label="Actions"] > div { flex-wrap: wrap !important; row-gap: 0.35rem; }
+#adminMainView table.lg-cards td[data-label="Actions"] .btn { white-space: normal; }
+@media (max-width: 767px) {
+  .gd-seg { min-height: 36px !important; }
+  #teamPlanBody button { min-height: 36px; }
+  .badge-location, .notification-badge { font-size: 10.5px !important; }
+  #deleteCallBtn { min-width: 44px; }
+}
+@media (max-width: 767px) {
+  #adminMainView table.lg-cards td[data-label="Actions"] { white-space: normal !important; text-align: left !important; }
+  #adminMainView table.lg-cards td[data-label="Actions"] .btn { margin-bottom: 0.3rem; }
+}
+@media (max-width: 767px) {
+  #adminMainView table.lg-cards td a[href*="google.com/maps"] { display: inline-block; padding: 8px 6px; }
+}
+@media (max-width: 767px) {
+  .gd-btn { min-height: 36px !important; min-width: 34px !important; }
+}

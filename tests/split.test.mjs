@@ -127,3 +127,13 @@ test("work in a district an engineer covers alone counts as their load, in the s
   assert.equal(owners.i100.uid, "b");
   assert.equal(owners.i101.uid, "b");   // A is already carrying 10, so B takes both
 });
+
+test("an engineer already carrying a lot gets none, and the rest are shared evenly", () => {
+  const t = [];
+  for (let i = 0; i < 14; i++) t.push(mk(i + 1, 13.12 - i * 0.004, 80.24));   // mostly closest to the north engineer
+  const central = { id: "c", name: "Central", homeGps: "13.03,80.27" };
+  const r = suggestSplit({ tickets: t, engineers: [north, central, south], load: { c: 27 } });
+  assert.equal(r.counts.c, 0);
+  assert.ok(Math.abs(r.counts.n - r.counts.s) <= 2, JSON.stringify(r.counts));
+  assert.equal(r.counts.n + r.counts.s, 14);
+});

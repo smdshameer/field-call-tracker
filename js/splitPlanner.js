@@ -35,8 +35,17 @@
     const skipped = engineers.filter((e) => !bases.has(e.id)).map((e) => e.name);
     const load = {};
     engineers.forEach((e) => { load[e.id] = load0[e.id] || 0; });
-    const total = tickets.length + engineers.reduce((a, e) => a + load[e.id], 0);
-    const cap = Math.max(1, Math.ceil((total / engineers.length) * 1.15));   // a fair share, with a little room for nearness
+    // Fair level: fill the least-loaded engineers up to a common level L so that the new tickets exactly fit (water-filling).
+    // Someone already above L takes no more; everyone else may go one above L to keep tickets with the nearest engineer.
+    const loads = engineers.map((e) => load[e.id]).sort((a, b) => a - b);
+    let level = loads[0] + tickets.length, left = tickets.length;
+    for (let i = 0; i < loads.length; i++) {
+      const next = i + 1 < loads.length ? loads[i + 1] : Infinity;
+      if (loads[i] + left / (i + 1) <= next || next === Infinity) { level = loads[i] + left / (i + 1); break; }
+      left -= (next - loads[i]) * (i + 1);
+      loads[i + 1] = next;
+    }
+    const capOf = (e) => (load0[e.id] || 0) >= level ? (load0[e.id] || 0) : Math.ceil(level) + 1;
 
     const leastLoaded = (list) => list.slice().sort((a, b) => load[a.id] - load[b.id] || a.name.localeCompare(b.name))[0];
     const give = (t, e) => { assign[t.id] = e.id; load[e.id]++; counts[e.id]++; };
@@ -57,11 +66,11 @@
     // hand over from the busiest engineers, cheapest extra distance first
     const byId = new Map(usable.map((e) => [e.id, e]));
     for (let guard = 0; guard < placed.length * 2; guard++) {
-      const over = usable.filter((e) => load[e.id] > cap).sort((a, b) => load[b.id] - load[a.id])[0];
+      const over = usable.filter((e) => load[e.id] > capOf(e)).sort((a, b) => (load[b.id] - capOf(b)) - (load[a.id] - capOf(a)))[0];
       if (!over) break;
       let move = null;
       placed.filter((t) => assign[t.id] === over.id).forEach((t) => {
-        usable.filter((e) => e !== over && load[e.id] < cap).forEach((e) => {
+        usable.filter((e) => e !== over && load[e.id] < capOf(e)).forEach((e) => {
           const extra = dist(t, e) - dist(t, over);
           if (!move || extra < move.extra) move = { t, e, extra };
         });

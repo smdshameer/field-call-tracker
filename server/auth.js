@@ -17,7 +17,7 @@
 import { getSettings } from "./settingsStore.js";
 
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
-import { OWNERS_KEY, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign } from "./owners.js";
+import { OWNERS_KEY, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
 const CALLS_KEY = "central_db_v2";
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -458,8 +458,11 @@ export async function handleAuthRoutes(request, env, url) {
       // colleagues who share a district with the caller (the head gets every engineer): who can be given tickets
       const users = await loadUsers(env);
       const mine = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
+      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { calls: [] };
+      const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+      const loads = loadsByEngineer(db.calls, owners, users, districtKey);   // open tickets per district key, worked out here: a phone cannot see a colleague's other districts
       const team = users.filter((u) => u.role === "FIELD_ENGINEER" && !u.disabled && (!mine || [u.district].concat(u.districts || []).some((d) => mine.has(districtKey(d)))))
-        .map((u) => ({ id: u.id, name: u.name, empId: u.empId, homeGps: u.homeGps || "", districts: [...new Set([u.district].concat(u.districts || []).filter(Boolean))] }));
+        .map((u) => ({ id: u.id, name: u.name, empId: u.empId, homeGps: u.homeGps || "", districts: [...new Set([u.district].concat(u.districts || []).filter(Boolean))], load: loads[u.id] || {} }));
       return J({ success: true, team });
     }
 

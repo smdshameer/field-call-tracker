@@ -27,10 +27,33 @@ export function overlayOwners(calls, owners, users, districtKey) {
   });
 }
 
-/** Give new tickets of shared districts to the covering engineer with the fewest open tickets (counted over all their districts). */
+/**
+ * Open tickets each engineer is responsible for, per district key: tickets they own, plus open tickets of districts only they cover.
+ * Tickets of shared districts that nobody owns yet count for no one.
+ */
+export function loadsByEngineer(calls, owners, users, districtKey) {
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const out = {};
+  const add = (uid, dk) => { (out[uid] || (out[uid] = {}))[dk] = ((out[uid] || {})[dk] || 0) + 1; };
+  const coverCache = new Map();
+  for (const c of calls) {
+    if (!isOpen(c)) continue;
+    const dk = districtKey(c.district);
+    let cover = coverCache.get(dk);
+    if (!cover) { cover = coveringEngineers(users, c.district, districtKey); coverCache.set(dk, cover); }
+    const o = owners[ticketKey(c)];
+    const u = o && byId.get(o.uid);
+    if (u && !u.disabled && cover.some((e) => e.id === u.id)) add(u.id, dk);
+    else if (cover.length === 1) add(cover[0].id, dk);
+  }
+  return out;
+}
+
+/** Give new tickets of shared districts to the covering engineer with the fewest open tickets (counted over all their districts, single-engineer districts included). */
 export function autoOwnNew(newCalls, allCalls, owners, users, districtKey) {
   const load = new Map();
-  for (const c of allCalls) { const o = owners[ticketKey(c)]; if (o && isOpen(c)) load.set(o.uid, (load.get(o.uid) || 0) + 1); }
+  const per = loadsByEngineer(allCalls, owners, users, districtKey);
+  for (const uid of Object.keys(per)) load.set(uid, Object.values(per[uid]).reduce((a, n) => a + n, 0));
   const assigned = [];
   for (const c of newCalls) {
     if (owners[ticketKey(c)]) continue;

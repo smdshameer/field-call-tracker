@@ -109,3 +109,21 @@ test("grouped activity text", () => {
   assert.equal(ev[0].text, "5 tickets assigned to B");
   assert.equal(ownerEvents(list.slice(0, 2), "Head", "h", 1000).length, 2);
 });
+
+import { loadsByEngineer } from "../server/owners.js";
+test("work in a district an engineer covers alone counts as their load, in the split and for new tickets", () => {
+  const us = [
+    { id: "a", role: "FIELD_ENGINEER", name: "A", district: "Chennai", districts: ["Chennai", "Tiruvallur"] },
+    { id: "b", role: "FIELD_ENGINEER", name: "B", district: "Chennai", districts: ["Chennai"] },
+  ];
+  const calls = [];
+  for (let i = 0; i < 10; i++) calls.push({ id: i + 1, district: "Tiruvallur", status: "Not Started" });   // only A covers Tiruvallur
+  const per = loadsByEngineer(calls, {}, us, districtKey);
+  assert.equal(per.a.tiruvallur, 10);
+  assert.equal(per.b, undefined);
+  const fresh = [{ id: 100, district: "Chennai", status: "Not Started" }, { id: 101, district: "Chennai", status: "Not Started" }];
+  const owners = {};
+  autoOwnNew(fresh, calls.concat(fresh), owners, us, districtKey);
+  assert.equal(owners.i100.uid, "b");
+  assert.equal(owners.i101.uid, "b");   // A is already carrying 10, so B takes both
+});

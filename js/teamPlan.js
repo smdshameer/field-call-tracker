@@ -28,6 +28,7 @@ class TeamPlan {
       if (res.ok && Array.isArray(d.team)) {
         this.team = d.team;
         this.loaded = true;
+        this._at = Date.now();
         const had = !!window._hasSharedDistrict;
         window._hasSharedDistrict = this.sharedDistricts().length > 0;
         if (had !== window._hasSharedDistrict && window.renderAppSidebar) window.renderAppSidebar();
@@ -35,16 +36,30 @@ class TeamPlan {
     } catch (e) {}
   }
 
+  /** Runs every few seconds: loads the team after sign-in, drops it on sign-out or a different person, refreshes it every 5 minutes. */
+  tick() {
+    const me = this.me();
+    if (!me) { if (this._uid) this.forget(); return; }
+    if (me.id !== this._uid) { this.forget(); this._uid = me.id; }
+    if (!this.loaded || Date.now() - (this._at || 0) > 300000) this.loadTeam();
+  }
+
+  forget() {
+    this._uid = null; this.team = []; this.loaded = false; this._at = 0; this.draft = {}; this.district = '';
+    if (window._hasSharedDistrict) { window._hasSharedDistrict = false; if (window.renderAppSidebar) window.renderAppSidebar(); }
+  }
+
   start() {
     if (this._timer) return;
-    setTimeout(() => this.loadTeam(), 3000);
-    this._timer = setInterval(() => this.loadTeam(), 300000);
+    setTimeout(() => this.tick(), 1500);
+    this._timer = setInterval(() => this.tick(), 5000);
   }
 
   /** Districts covered by two or more engineers (for an engineer: only districts they cover themselves). */
   sharedDistricts() {
     const me = this.me();
-    const mineKeys = (!this.isHead() && me) ? new Set([me.district].concat(me.districts || []).map((d) => this.key(d))) : null;
+    const mine = me && this.team.find((e) => e.id === me.id);   // the server's own record of this engineer's districts (the stored profile can be out of date)
+    const mineKeys = (!this.isHead() && me) ? new Set([me.district].concat(me.districts || []).concat(mine ? mine.districts : []).map((d) => this.key(d))) : null;
     const map = new Map();
     this.team.forEach((e) => {
       const seen = new Set();
@@ -171,8 +186,8 @@ class TeamPlan {
     if (!cur || !window.splitPlanner) return;
     const k = cur.key;
     const calls = (window.appStore && window.appStore.calls) || [];
-    const load = {};
-    cur.engineers.forEach((e) => { load[e.id] = calls.filter((c) => c.ownerId === e.id && c.status !== 'Completed' && this.key(c.district) !== k).length; });
+    const load = {};   // open tickets elsewhere, worked out by the server (includes districts the engineer covers alone)
+    cur.engineers.forEach((e) => { load[e.id] = Object.keys(e.load || {}).filter((dk) => dk !== k).reduce((a, dk) => a + e.load[dk], 0); });
     const pool = this.openTickets().filter((c) => all || !this.draft[c.id]);
     if (!all) {   // tickets already given count as load too
       this.openTickets().filter((c) => this.draft[c.id]).forEach((c) => { load[this.draft[c.id]] = (load[this.draft[c.id]] || 0) + 1; });

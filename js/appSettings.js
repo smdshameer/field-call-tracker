@@ -7,7 +7,7 @@
   const DEFAULTS = {
     distance: { roadFactor: 1.35, ratePerKm: 5, dailyTarget: 3 },
     contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersOtherDistricts: false },
-    features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true },
+    features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },
     accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
     allocation: { auto: true },
   };
@@ -35,6 +35,7 @@
         'html.feat-off-routePlanner #topNavRouteBtn, html.feat-off-routePlanner #routePlannerBtn, html.feat-off-routePlanner [onclick*="openRoutePlannerModal"]{display:none!important}' +
         'html.rep-off [onclick*="\'hm-report\'"], html.rep-off [onclick*="\'gps-report\'"], html.rep-off [onclick*="\'report\'"], html.rep-off [onclick*="reportNoAi"]{display:none!important}' +
         'html.signup-off .auth-signup-btn, html.signup-off [onclick*="openFbSignupModal"]{display:none!important}' +
+        'html.feat-off-engineerImport #importCallsBtn, html.feat-off-engineerImport [onclick*="importModalOverlay"], html.feat-off-engineerImport #importModalOverlay{display:none!important}' +
         'html.feat-off-distanceFinder #topNavGeoBtn, html.feat-off-distanceFinder #geoDirectoryBtn, html.feat-off-distanceFinder [onclick*="openTnSchoolGeoDirectory"]{display:none!important}';
       document.head.appendChild(st);
     }

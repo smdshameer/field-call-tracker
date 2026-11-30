@@ -617,7 +617,7 @@
       const sw = (id, on) => '<label style="display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; font-size: 0.85rem; cursor: pointer;"><input type="checkbox" id="' + id + '" ' + (on ? 'checked' : '') + ' style="width: 20px; height: 20px; cursor: pointer;"> <span>On</span></label>';
       const aiOn = v.features.aiContacts && v.contacts.engineersSeeAi;
       const hmOn = v.features.hmContacts && v.contacts.engineersSeeHm;
-      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'allocation.auto': 'Automatic allocation', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts' };
+      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'allocation.auto': 'Automatic allocation', 'features.engineerImport': 'Import calls for engineers', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts' };
       const show = (x) => (x === true ? 'on' : x === false ? 'off' : x === '' ? '(own district)' : x);
       const hist = (S.meta.history || []).slice(0, 5).map(h => '<div style="font-size: 0.78rem; padding: 0.35rem 0; border-top: 1px solid var(--border-color, #f1f5f9);"><strong>' + h.byName + '</strong> &middot; ' + new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.reset ? ' &middot; <em>reset to standard values</em>' : '') +
         '<div style="color: var(--text-muted, #64748b);">' + h.diff.map(d => (labels[d.key] || d.key) + ': ' + show(d.from) + ' to ' + show(d.to)).join(' &middot; ') + '</div></div>').join('');
@@ -652,6 +652,7 @@
             '<button type="button" class="btn btn-outline btn-sm" onclick="window.openTeamPlan && window.openTeamPlan()"><i class="fas fa-people-arrows"></i> Open Team plan</button>' +
             '<span id="adminAllocStatus" style="font-size: 0.82rem; font-weight: 700;"></span></div></div>') +
         card('Features for engineers', 'Switch parts of the app off for engineers. They disappear from the menus.',
+          row('Import calls (Excel or photo)', 'Off = only you, the Reporting Head, can import calls. Turn it on to give engineers the Import calls button in their menu.', sw('setImport', v.features.engineerImport)) +
           row('Route planner', 'Multi-stop route planning and the conveyance calculation.', sw('setRoute', v.features.routePlanner)) +
           row('Distance finder', 'The school directory with distances, AI contacts and visit plans.', sw('setFinder', v.features.distanceFinder))) +
         '<div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin: 0.25rem 0 1rem;">' +
@@ -870,7 +871,7 @@
       const change = {
         distance: { roadFactor: parseFloat(g('setRoadFactor').value), ratePerKm: parseFloat(g('setRate').value), dailyTarget: parseInt(g('setTarget').value, 10) },
         contacts: { engineersSeeAi: ai, engineersSeeHm: hm, engineersCanReport: g('setReport').checked, engineersOtherDistricts: g('setOther').checked },
-        features: { routePlanner: g('setRoute').checked, distanceFinder: g('setFinder').checked, aiContacts: ai, hmContacts: hm },
+        features: { routePlanner: g('setRoute').checked, distanceFinder: g('setFinder').checked, aiContacts: ai, hmContacts: hm, engineerImport: g('setImport').checked },
         allocation: { auto: g('setAllocAuto').checked },
         accounts: { allowSignup: g('setSignup').checked, sessionMinutes: parseInt(g('setSessionMin').value, 10), tokenHours: parseInt(g('setTokenHours').value, 10), minPasswordLength: parseInt(g('setMinPw').value, 10), maxFailedLogins: parseInt(g('setMaxFails').value, 10) }
       };

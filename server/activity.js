@@ -1,7 +1,7 @@
 // Activity feed: who changed which ticket and when. Written on every save of the calls list, read by the notification bell.
 export const ACTIVITY_KEY = "activity_v1";
 const MAX_EVENTS = 400;
-const IGNORE = new Set(["ageDays", "warnings", "isDuplicate"]);   // recalculated by the app, not real edits
+const IGNORE = new Set(["ageDays", "warnings", "isDuplicate", "ipAddress"]);   // recalculated by the app, not real edits
 const sig = (c) => JSON.stringify(Object.keys(c).filter((k) => !IGNORE.has(k)).sort().map((k) => [k, c[k]]));
 
 /** Compare the stored list with the new one; returns events (new tickets, status changes, other edits). */

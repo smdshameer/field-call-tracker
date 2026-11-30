@@ -19,31 +19,6 @@ class FieldCallTracker {
     this.filterLabMode = 'ALL';
   }
 
-  filterLabStatus(type) {
-    this.filterLabMode = type; // 'ALL', 'LIVE', 'DOWN'
-    const btnAll = document.getElementById('filterAllLabsBtn');
-    const btnLive = document.getElementById('filterLiveLabsBtn');
-    const btnDown = document.getElementById('filterDownLabsBtn');
-
-    if (btnAll) btnAll.className = type === 'ALL' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
-    if (btnLive) btnLive.className = type === 'LIVE' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
-    if (btnDown) btnDown.className = type === 'DOWN' ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
-
-    if (type === 'LIVE') {
-      this.filterStatus = 'Completed';
-    } else if (type === 'DOWN') {
-      this.filterStatus = 'Not Started';
-    } else {
-      this.filterStatus = 'ALL';
-    }
-
-    const statusFilter = document.getElementById('statusFilter');
-    if (statusFilter) statusFilter.value = this.filterStatus;
-
-    this.render();
-    this.scrollToTable();
-  }
-
   init() {
     this.tableBody = document.getElementById('tableBody');
 
@@ -1104,59 +1079,6 @@ class FieldCallTracker {
     });
   }
 
-  toggleDistrictSearchMenu(e) {
-    if (e) e.stopPropagation();
-    const menu = document.getElementById('downwardDistrictSearchMenu');
-    if (!menu) return;
-
-    const isVisible = menu.style.display === 'block';
-    menu.style.display = isVisible ? 'none' : 'block';
-
-    if (!isVisible) {
-      this.populateDistrictSearchResults('');
-      const input = document.getElementById('districtSearchInputBox');
-      if (input) {
-        input.value = '';
-        setTimeout(() => input.focus(), 100);
-      }
-    }
-  }
-
-  populateDistrictSearchResults(filterText = '') {
-    const list = document.getElementById('districtSearchResultsList');
-    const select = document.getElementById('districtFilter');
-    if (!list || !select) return;
-
-    const query = filterText.toLowerCase().trim();
-    const options = Array.from(select.options);
-
-    list.innerHTML = options.filter(opt => !query || opt.textContent.toLowerCase().includes(query)).map(opt => {
-      const isSel = opt.selected;
-      return `
-        <div onclick="window.tracker.selectDistrictSearchResult('${opt.value}')" style="padding: 0.45rem 0.65rem; border-radius: 8px; font-size: 0.8rem; font-weight: ${isSel ? '800' : '600'}; background: ${isSel ? 'var(--primary-light)' : 'var(--bg-main)'}; color: ${isSel ? 'var(--primary)' : 'var(--text-primary)'}; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: background 0.15s ease;" class="district-search-item">
-          <span>${opt.textContent}</span>
-          ${isSel ? '<i class="fas fa-check" style="font-size:0.75rem;"></i>' : ''}
-        </div>
-      `;
-    }).join('');
-  }
-
-  filterDistrictSearchResults() {
-    const input = document.getElementById('districtSearchInputBox');
-    this.populateDistrictSearchResults(input ? input.value : '');
-  }
-
-  selectDistrictSearchResult(value) {
-    const select = document.getElementById('districtFilter');
-    if (select) {
-      select.value = value;
-      const event = new Event('change', { bubbles: true });
-      select.dispatchEvent(event);
-    }
-    const menu = document.getElementById('downwardDistrictSearchMenu');
-    if (menu) menu.style.display = 'none';
-  }
-
   viewHmSheet(callId) {
     const call = window.appStore.getCallById(callId);
     if (call && call.hmSignedSheet) {
@@ -1226,57 +1148,6 @@ class FieldCallTracker {
     this.showSitePhotoModal();
   }
 
-  openCccSchoolDashboard(callId) {
-    const call = window.appStore.getCallById(callId);
-    if (!call) return;
-    window.activeCccSchool = call;
-
-    const isDown = (call.status && call.status.toLowerCase().includes('down')) || (call.issue && call.issue.includes('DOWN')) || call.status === 'Not Started';
-    const asset = window.IPPingEngine ? window.IPPingEngine.getSchoolAssetDetails(call.udise, call.district, call.schoolName, isDown) : {
-      schoolName: call.schoolName, udise: call.udise, district: call.district || 'ARIYALUR',
-      routerIp: '10.203.242.1', upsIp: '10.203.242.10', cameraIp: '10.203.242.5'
-    };
-
-    const titleEl = document.getElementById('cccSchoolNameDisplay');
-    const subEl = document.getElementById('cccSchoolSubtitle');
-    const nameEl = document.getElementById('modalSchoolHeaderName');
-    const tagEl = document.getElementById('modalOfflineTag');
-
-    if (titleEl) titleEl.textContent = `${asset.schoolName} (${call.category || 'HiTech Lab'})`;
-    if (subEl) subEl.textContent = `District: ${asset.district} | Block: ${call.block || 'T.Palur'} | UDISE: ${asset.udise}`;
-    if (nameEl) nameEl.textContent = asset.schoolName;
-    if (tagEl) {
-      tagEl.textContent = isDown ? 'Offline ❌' : 'Live 🟢';
-      tagEl.style.background = isDown ? '#ef4444' : '#10b981';
-    }
-
-    const setT = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
-
-    setT('modalDistrict', asset.district);
-    setT('modalEduDistrict', `${asset.district} (DEE)`);
-    setT('modalBlock', call.block || 'T.Palur');
-    setT('modalLabId', `${asset.udise}_HL01`);
-    setT('modalAdminName', `${asset.udise}_admin`);
-    setT('modalAdminContact', call.contactNo || '7598031537');
-
-    setT('modalCompTotal', `Total : ${asset.computers ? asset.computers.total : 10}`);
-    setT('modalCompLive', `Live ${isDown ? 0 : (asset.computers ? asset.computers.total : 10)}`);
-
-    setT('modalRouterIp', asset.routerIp);
-    setT('modalRouterStatus', isDown ? 'Down ⬇️' : 'Live ⬆️');
-
-    setT('modalUpsIp', asset.upsIp);
-    setT('modalUpsStatus', isDown ? 'Down ⬇️' : 'Live ⬆️');
-
-    setT('modalCameraIp', asset.cameraIp);
-    setT('modalCameraStatus', isDown ? 'Down ⬇️' : 'Live ⬆️');
-
-    setT('modalPendingTicketsCount', isDown ? 9 : 0);
-
-    const modal = document.getElementById('cccSchoolDashboardOverlay');
-    if (modal) modal.classList.add('active');
-  }
-
   getStatusBadgeHTML(status) {
     switch (status) {
       case 'Completed':
@@ -1290,13 +1161,6 @@ class FieldCallTracker {
       default:
         return `<span class="badge badge-status-pending"><i class="fas fa-clock"></i> Not Started</span>`;
     }
-  }
-
-  getZoneBadgeHTML(zone) {
-    if (zone === 'YES') {
-      return `<span class="badge badge-zone-yes">611001 Zone</span>`;
-    }
-    return `<span class="badge badge-zone-no">Outer Zone</span>`;
   }
 
   scrollToTable() {

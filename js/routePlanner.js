@@ -169,53 +169,6 @@ class RoutePlanner {
     }
   }
 
-  /**
-   * Clear the saved default home base
-   */
-  clearDefaultHome() {
-    localStorage.removeItem('fieldTracker_homeBase');
-    const homeInput = document.getElementById('routeHomeBaseInput');
-    if (homeInput) homeInput.value = '10.757167, 79.847306';
-
-    const badge = document.getElementById('baseLocSavedBadge');
-    if (badge) {
-      badge.innerHTML = '<i class="fas fa-times-circle"></i> Reset to Default Base!';
-      badge.style.background = '#ef4444';
-      badge.style.display = 'inline-block';
-      setTimeout(() => { badge.style.display = 'none'; badge.style.background = '#10b981'; }, 2000);
-    }
-  }
-
-  /**
-   * Set Home Base from quick preset buttons (Nagapattinam Base / Thittacheri)
-   */
-  setHomePreset(presetKey) {
-    const homeInput = document.getElementById('routeHomeBaseInput');
-    if (!homeInput) return;
-
-    let val = '';
-    if (presetKey === 'NAGAPATTINAM') {
-      val = '10.757167, 79.847306';
-    } else if (presetKey === 'THITTACHERI') {
-      val = '10.8200, 79.7400';
-    }
-
-    homeInput.value = val;
-    localStorage.setItem('fieldTracker_homeBase', val);
-
-    const badge = document.getElementById('baseLocSavedBadge');
-    if (badge) {
-      badge.innerHTML = `<i class="fas fa-check-circle"></i> Set to ${presetKey === 'NAGAPATTINAM' ? 'Nagapattinam Base' : 'Thittacheri'}!`;
-      badge.style.display = 'inline-block';
-      setTimeout(() => { badge.style.display = 'none'; }, 2500);
-    }
-
-    // Auto recalculate route immediately if calls are selected!
-    if (this.selectedCalls && this.selectedCalls.length > 0) {
-      this.calculateAndDisplayRoute();
-    }
-  }
-
   openModal() {
     const overlay = document.getElementById('routePlannerOverlay');
     if (!overlay) return;
@@ -421,12 +374,6 @@ class RoutePlanner {
               <i class="fas fa-undo"></i> Reset Filters to Show All ${allStoreCalls.length} Calls
             </button>`;
             
-        if (allStoreCalls.length === 0) {
-            resetHtml = `
-            <button type="button" onclick="if(window.appStore){ window.appStore.resetToInitial(); window.routePlanner.populateFilterDropdowns(); window.routePlanner.populateAvailableCalls(); }" class="btn btn-sm btn-primary" style="margin-top: 0.5rem; font-size: 0.75rem; background: var(--primary); color: white;">
-              <i class="fas fa-database"></i> Force Restore All 53 Schools
-            </button>`;
-        }
 
         container.innerHTML = `
           <div style="padding: 1.5rem; text-align: center; color: var(--text-muted);">
@@ -520,10 +467,6 @@ class RoutePlanner {
     } else {
       this.renderSelectedRoute();
     }
-  }
-
-  updateCallItemUI(callId, selected) {
-    // Legacy helper kept for compatibility
   }
 
   /**
@@ -1501,59 +1444,6 @@ class RoutePlanner {
   }
 
   /**
-   * Sync and scale app total distance to match Google Maps 100% exactly
-   */
-  syncGoogleMapsTotal() {
-    const currentDistText = document.getElementById('tableTotalDist')?.textContent || '';
-    const currentVal = parseFloat(currentDistText) || 0;
-    const inputVal = prompt('Enter the exact Total Distance (km) shown in Google Maps:\n(e.g., 54.0 or 84.8)', currentVal || '');
-    if (inputVal === null) return;
-
-    const newTotal = parseFloat(inputVal);
-    if (isNaN(newTotal) || newTotal <= 0) return;
-
-    if (!this.currentSegments || this.currentSegments.length === 0) return;
-
-    let oldSum = 0;
-    this.currentSegments.forEach(s => { oldSum += (s.distance || 0); });
-    if (oldSum === 0) oldSum = 1;
-
-    const ratio = newTotal / oldSum;
-    let newSum = 0;
-    const rate = window.appStore ? (window.appStore.settings.ratePerKm || 5) : 5;
-
-    this.currentSegments.forEach((s, idx) => {
-      let adj = Math.round(s.distance * ratio * 10) / 10;
-      s.distance = adj;
-      newSum += adj;
-
-      // Update input box value in table
-      const inputEls = document.querySelectorAll('#routeResults input[type="number"]');
-      if (inputEls && inputEls[idx]) {
-        inputEls[idx].value = adj;
-      }
-
-      const legCostEl = document.getElementById(`legCost_${idx}`);
-      if (legCostEl) legCostEl.textContent = `₹${Math.round(adj * rate)}`;
-    });
-
-    newSum = Math.round(newTotal * 10) / 10;
-    const totalCost = Math.round(newSum * rate);
-
-    const cardDistEl = document.getElementById('cardTotalDistance');
-    if (cardDistEl) cardDistEl.textContent = `${newSum} km`;
-
-    const cardCostEl = document.getElementById('cardTotalConveyance');
-    if (cardCostEl) cardCostEl.textContent = `₹${totalCost}`;
-
-    const tableTotalDist = document.getElementById('tableTotalDist');
-    if (tableTotalDist) tableTotalDist.textContent = `${newSum} km`;
-
-    const tableTotalCost = document.getElementById('tableTotalCost');
-    if (tableTotalCost) tableTotalCost.textContent = `₹${totalCost}`;
-  }
-
-  /**
    * Live edit listener when user types total distance directly into the summary card
    */
   onTotalDistanceEdited(val) {
@@ -1594,38 +1484,6 @@ class RoutePlanner {
 
     const tableTotalCost = document.getElementById('tableTotalCost');
     if (tableTotalCost) tableTotalCost.textContent = `₹${totalCost}`;
-  }
-
-  /**
-   * Start Ride & Live Navigation Mode:
-   * Launches Google Maps live GPS turn-by-turn navigation & shares live location route link via WhatsApp.
-   */
-  async startRide() {
-    if (!this.selectedCalls || this.selectedCalls.length === 0) {
-      alert('Please select at least 1 call first.');
-      return;
-    }
-
-    const homeInput = document.getElementById('routeHomeBaseInput');
-    const rawHome = (homeInput ? homeInput.value : '').trim();
-    const homeInfo = await this.getCoordinatesForHome(rawHome);
-    
-    // Always pass exact numeric GPS coordinates to Google Maps for 100% exact route matching
-    const originStr = `${homeInfo.lat},${homeInfo.lng}`;
-
-    const waypointsStr = this.selectedCalls.map(c => {
-      const coords = this.getCoordinatesForCall(c);
-      return `${coords.lat},${coords.lng}`;
-    }).join('|');
-
-    const liveNavUrl = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${originStr}&waypoints=${encodeURIComponent(waypointsStr)}&travelmode=two_wheeler`;
-    this.currentMapsUrl = liveNavUrl;
-
-    // Launch Google Maps Live Turn-by-Turn GPS Navigation
-    window.open(liveNavUrl, '_blank');
-
-    // Share live route link via WhatsApp
-    this.shareRouteSummary(liveNavUrl);
   }
 
   /**
@@ -1681,33 +1539,6 @@ class RoutePlanner {
     alert(`🚀 Ride Started!\n\nLive Google Maps Navigation opened and WhatsApp claim text copied to clipboard.\nTotal Distance: ${totalKm} km (₹${totalCost})`);
   }
 
-  /**
-   * Apply calculated inter-school distances to the selected call records
-   * Each call gets the distance of the leg TO that school (from previous stop)
-   */
-  applyDistancesToCalls() {
-    const waypoints = [{ coords: this.baseCoords }];
-    this.selectedCalls.forEach(call => {
-      waypoints.push({ coords: this.getCoordinatesForCall(call), call });
-    });
-
-    // Calculate leg distances and apply to each call
-    for (let i = 1; i < waypoints.length; i++) {
-      const from = waypoints[i - 1];
-      const to = waypoints[i];
-      const dist = this.getRoadDistance(from.coords, to.coords);
-      
-      if (to.call) {
-        window.appStore.updateCall(to.call.id, { distanceKm: dist });
-      }
-    }
-
-    alert(`✅ Distances applied to ${this.selectedCalls.length} calls!\n\nEach call now has the inter-school distance (from previous stop) saved automatically.`);
-
-    // Close the modal
-    const overlay = document.getElementById('routePlannerOverlay');
-    if (overlay) overlay.classList.remove('active');
-  }
 }
 
 // Global Route Planner instance

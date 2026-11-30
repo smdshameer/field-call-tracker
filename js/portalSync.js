@@ -601,12 +601,6 @@ class PortalSyncEngine {
     if (timeEl && this.lastSyncTime) { timeEl.textContent = 'Last Synced: ' + this.lastSyncTime; }
   }
 
-  clearNotifications() {
-    this.unreadNotifications = 0;
-    localStorage.setItem('KS_CCC_UNREAD_COUNT', '0');
-    this.updateSyncStatusUI();
-  }
-
   showToast(title, message, type) {
     type = type || 'info';
     let container = document.getElementById('toastContainer');

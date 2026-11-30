@@ -23,10 +23,6 @@ class AppStore {
     this.init();
   }
 
-  getUserPartitionKey() {
-    return STORAGE_KEY;
-  }
-
   getUserSettingsKey() {
     return SETTINGS_KEY;
   }
@@ -208,18 +204,12 @@ class AppStore {
         c.district = defaultDistrict;
       }
       if (!c.block) {
-        if (window.INITIAL_FIELD_CALLS) {
-          const match = window.INITIAL_FIELD_CALLS.find(initC => String(initC.udise) === String(c.udise));
-          if (match && match.block) c.block = match.block;
-        }
         if (!c.block && window.udiseGeoEngine) {
           c.block = window.udiseGeoEngine.getBlock(c.udise);
         }
         if (!c.block) c.block = defaultDistrict;
       }
-      if (!c.ipAddress && window.IPPingEngine) {
-        c.ipAddress = window.IPPingEngine.getLabIP(c.udise, c.district);
-      }
+      if (c.ipAddress) delete c.ipAddress;   // an old build invented lab IP addresses from the UDISE code; they were never real
 
       // Auto-migrate conveyance cost on existing saved calls
       if (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '') {
@@ -239,23 +229,6 @@ class AppStore {
     if (typeof window.updateGlobalKpiCards === 'function') {
       window.updateGlobalKpiCards(this.calls, this.settings);
     }
-  }
-
-  createAutoBackup() {
-    try {
-      if (!this.calls || !Array.isArray(this.calls) || this.calls.length === 0) return;
-      const user = (window.authStore && window.authStore.currentUser) || null;
-      const userTag = user ? (user.empId || user.contactNo || user.id) : 'general';
-      const backupKey = `KSSMART_BACKUP_${userTag}`;
-      const payload = {
-        timestamp: Date.now(),
-        dateSaved: new Date().toISOString(),
-        user: user ? { name: user.name, empId: user.empId, district: user.district } : null,
-        count: this.calls.length,
-        calls: this.calls
-      };
-      localStorage.setItem(backupKey, JSON.stringify(payload));
-    } catch (e) {}
   }
 
   saveSettings() {
@@ -311,10 +284,6 @@ class AppStore {
         window.renderSingleCallCards();
       }
     } catch(e) {}
-  }
-
-  notifySubscribers() {
-    this.notify();
   }
 
   // Record Mutation Methods
@@ -458,31 +427,6 @@ class AppStore {
   deleteCall(id) {
     this.calls = this.calls.filter(c => String(c.id) !== String(id) && (isNaN(Number(id)) || Number(c.id) !== Number(id)));
     this.saveCalls();
-  }
-
-  async deleteAllCalls() {
-    this.calls = [];
-    localStorage.setItem(CACHE_CALLS_KEY, '[]');
-    localStorage.setItem(STORAGE_KEY, '[]');
-    this.notify();
-    await this._pushToCloudNow();
-    if (typeof window.updateGlobalKpiCards === 'function') {
-      window.updateGlobalKpiCards([], this.settings);
-    }
-  }
-
-  async resetToInitial() {
-    const initialData = window.INITIAL_FIELD_CALLS || [];
-    this.calls = JSON.parse(JSON.stringify(initialData));
-    this.enrichCalls();
-    this.cleanDuplicateCalls();
-    localStorage.setItem(CACHE_CALLS_KEY, JSON.stringify(this.calls));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.calls));
-    this.notify();
-    await this._pushToCloudNow();
-    if (typeof window.updateGlobalKpiCards === 'function') {
-      window.updateGlobalKpiCards(this.calls, this.settings);
-    }
   }
 }
 

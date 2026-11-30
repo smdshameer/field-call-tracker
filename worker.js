@@ -32,7 +32,7 @@ function getAppHtml() {
 async function getAppEtag(html) {
   if (APP_ETAG) return APP_ETAG;
   const d = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(html)));
-  APP_ETAG = '"' + Array.from(d).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("") + '"';
+  APP_ETAG = 'W/"' + Array.from(d).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("") + '"';
   return APP_ETAG;
 }
 
@@ -307,7 +307,8 @@ self.addEventListener('fetch', e => {
     // each time, so every open of the app on a phone downloaded everything again.
     const rawHtml = getAppHtml();
     const etag = await getAppEtag(rawHtml);
-    if (request.headers.get("If-None-Match") === etag) {
+    const sent = (request.headers.get("If-None-Match") || "").split(",").map((x) => x.trim().replace(/^W//, ""));
+    if (sent.includes(etag.replace(/^W//, ""))) {
       return new Response(null, { status: 304, headers: { "ETag": etag, "Cache-Control": "no-cache" } });
     }
     return new Response(rawHtml, {

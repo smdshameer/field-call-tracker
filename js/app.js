@@ -241,8 +241,17 @@ class AppStore {
   }
 
   toggleTheme() {
+    // Only the colours change: do not re-render every list and report (that took ~0.5 s with 700 tickets).
+    // Transitions are switched off for two frames, or thousands of elements animate their colours at once.
     this.settings.theme = this.settings.theme === 'light' ? 'dark' : 'light';
-    this.saveSettings();
+    const root = document.documentElement;
+    root.classList.add('theme-switching');
+    const json = JSON.stringify(this.settings);
+    localStorage.setItem(this.getUserSettingsKey(), json);
+    localStorage.setItem(SETTINGS_KEY, json);
+    root.setAttribute('data-theme', this.settings.theme);
+    try { if (window.dashboard && typeof window.dashboard.updateDashboard === 'function') window.dashboard.updateDashboard(this.calls, this.settings); } catch (e) {}   // charts use theme colours
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
   }
 
   subscribe(listener) {

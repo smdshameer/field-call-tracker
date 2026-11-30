@@ -1031,3 +1031,6 @@ tr.lg-teammate:hover, tr.lg-teammate:focus-within { opacity: 1; }
 @media (max-width: 767px) {
   .gd-btn { min-height: 36px !important; min-width: 34px !important; }
 }
+
+/* Theme switch: no colour transitions while the theme changes (thousands of elements animating made it slow) */
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; animation: none !important; }

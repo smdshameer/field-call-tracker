@@ -78,6 +78,10 @@
       };
       window.loadLib('chart');
       window.addEventListener('load', function () {
+        var c = navigator.connection || {};
+        var slow = c.saveData || /(^|-)[23]g$/.test(c.effectiveType || '');
+        var phone = window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
+        if (slow || phone) return;   // loaded the moment an export / import asks for them
         setTimeout(function () { window.loadLib('xlsx'); window.loadLib('excel'); window.loadLib('ocr'); }, 3000);
       });
     })();
@@ -2301,9 +2305,9 @@
   <script src="js/mapPicker.js?v=1.13"></script>
   <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=1.0.1"></script>
+  <script src="js/geoDirectory.js?v=1.0.2"></script>
   <script src="js/admin/adminStore.js?v=2.0.3"></script>
-  <script src="js/admin/adminViews.js?v=2.9"></script>
+  <script src="js/admin/adminViews.js?v=2.10"></script>
   <script src="js/app.js?v=112.1"></script>
   <script src="js/tracker.js?v=112.1"></script>
   <script src="js/dashboard.js?v=111.4"></script>
@@ -4578,6 +4582,7 @@
       }
 
       try {
+        if (typeof ExcelJS === 'undefined' && window.loadLib) await window.loadLib('excel');
         if (window.exporter && typeof window.exporter.exportToExcel === 'function' && typeof ExcelJS !== 'undefined' && typeof EXCEL_TEMPLATE_BASE64 !== 'undefined') {
           try {
             await window.exporter.exportToExcel();
@@ -4608,6 +4613,7 @@
         var rate = user.conveyanceRate || 5;
         var todayStr = new Date().toISOString().split('T')[0];
 
+        if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
           var dataRows = calls.map(function(c, idx) {
             var dist = (c.distanceKm !== null && c.distanceKm !== undefined) ? parseFloat(c.distanceKm) : 0;
@@ -4709,6 +4715,7 @@
         var engineerName = user.name || 'Mohamed Shameer';
         var todayStr = new Date().toISOString().split('T')[0];
 
+        if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
           var rows = escalated.map(function(c, i) {
             return {

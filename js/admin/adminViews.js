@@ -1860,6 +1860,7 @@
       if (!file) return;
       const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || (file.type && (file.type.includes('spreadsheet') || file.type.includes('excel')));
 
+      if (isExcel && typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
       if (isExcel && typeof XLSX !== 'undefined') {
         try {
           const buffer = await file.arrayBuffer();

@@ -1055,6 +1055,7 @@
       if (!file) return;
       const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || (file.type && file.type.includes('spreadsheet'));
 
+      if (isExcel && typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
       if (isExcel && typeof XLSX !== 'undefined') {
         try {
           const buffer = await file.arrayBuffer();
@@ -1084,7 +1085,7 @@
     /**
      * Export all or filtered schools to Excel spreadsheet with Google Maps links
      */
-    exportToExcel() {
+    async exportToExcel() {
       const data = this.getFilteredSchools();
       if (data.length === 0) {
         alert('No schools match the current filter to export.');
@@ -1108,6 +1109,7 @@
           : `https://stackschools.com/schools/${s.udise}`
       }));
 
+      if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
       if (typeof XLSX !== 'undefined') {
         const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();

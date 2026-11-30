@@ -1050,18 +1050,16 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
     margin-left: -0.25rem; margin-right: -0.25rem; padding: 0.5rem 0.6rem !important;
     box-shadow: 0 6px 14px -10px rgba(28, 36, 48, 0.45);
   }
-  #fieldEngineerMainView .filter-card .filter-row { grid-template-columns: minmax(0, 1fr) 44px !important; }
-  #fieldEngineerMainView .filter-card .filter-row > .search-box { grid-column: 1 !important; }
-  #lgFilterBtn { display: inline-flex; grid-column: 2; position: relative; align-items: center; justify-content: center; width: 44px; height: 38px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--bg-card, #fff); color: var(--text-primary); font-size: 1rem; cursor: pointer; }
+  /* the button is laid over the card's top-right corner, so it can never be squeezed by the grid; the search box leaves room for it */
+  #fieldEngineerMainView .filter-card .filter-row > #lgFilterBtn, #lgFilterBtn { display: inline-flex !important; position: absolute !important; top: 0.5rem; right: 0.6rem; width: 44px !important; min-width: 44px !important; max-width: 44px !important; height: 38px !important; margin: 0 !important; padding: 0 !important; align-items: center; justify-content: center; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--bg-card, #fff); color: var(--text-primary); font-size: 1rem; line-height: 1; cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  #lgFilterBtn i { pointer-events: none; }
   #lgFilterBtn.has-filters, .filter-card.lg-filters-open #lgFilterBtn { background: var(--primary); border-color: var(--primary); color: #fff; }
-  #lgFilterCount { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px; background: #b42318; color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+  #lgFilterCount { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; border-radius: 9px; background: #b42318; color: #fff; border: 2px solid var(--bg-card, #fff); box-sizing: content-box; font-size: 10.5px; font-weight: 800; line-height: 18px; text-align: center; padding: 0 3px; pointer-events: none; }
   #lgFilterCount[hidden] { display: none; }
-  /* the drop-downs and Clear filters are hidden until the button is pressed */
+  #fieldEngineerMainView .filter-card .filter-row { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  #fieldEngineerMainView .filter-card .filter-row > .search-box { grid-column: 1 / -1 !important; margin: 0 52px 0 0 !important; width: auto !important; }
+  /* the drop-downs and Clear filters stay hidden until the button is pressed */
   #fieldEngineerMainView .filter-card:not(.lg-filters-open) .filter-row > :not(.search-box):not(#lgFilterBtn) { display: none !important; }
-  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row > :not(.search-box):not(#lgFilterBtn):not(select) { grid-column: span 1; }
-  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  #fieldEngineerMainView .filter-card.lg-filters-open .filter-row > .search-box { grid-column: 1 / 2 !important; }
-  #fieldEngineerMainView .filter-card.lg-filters-open #lgFilterBtn { grid-column: 2 !important; justify-self: end; width: 44px; }
   #fieldEngineerMainView .filter-card.lg-filters-open .filter-row > #resetFiltersBtn { grid-column: 1 / -1; }
 }
 @media (max-width: 767px) {

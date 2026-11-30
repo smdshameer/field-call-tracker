@@ -172,12 +172,14 @@
     const f = view && view.querySelector('.filter-card');
     const nav = document.getElementById('appMainNavbar');
     if (!tr || !f || !nav || !view.offsetHeight) return;
+    if (window.innerWidth < 768) return;   // phones: the tickets are part of the page, no box to size
     const card = tr.closest('.table-card');
     const head = card && card.querySelector('.table-header-bar');
     const gap = parseFloat(getComputedStyle(view).rowGap) || 16;
     const below = document.documentElement.scrollHeight - (tr.getBoundingClientRect().bottom + window.scrollY);   // padding, bottom bar, anything under the list
     const h = window.innerHeight - nav.offsetHeight - 8 - f.offsetHeight - gap - (head ? head.offsetHeight : 0) - below - 2;
-    document.documentElement.style.setProperty('--lg-list-h', Math.max(220, Math.round(h)) + 'px');
+    const v = Math.max(220, Math.round(h)) + 'px';
+    if (document.documentElement.style.getPropertyValue('--lg-list-h') !== v) document.documentElement.style.setProperty('--lg-list-h', v);
   }
   // phones: the charts fold into one button above the filters, so the ticket list is the last thing on the page
   function buildChartsToggle() {
@@ -210,49 +212,52 @@
       const t = window.tracker || {};
       const n = ['filterDistrict', 'filterBlock', 'filterStatus', 'filterCategory', 'filterOwner', 'filterZone'].filter((k) => t[k] && t[k] !== 'ALL').length;
       const c = document.getElementById('lgFilterCount');
-      if (c) { c.textContent = n; c.hidden = !n; }
-      b.classList.toggle('has-filters', n > 0);
+      if (c) { if (c.textContent !== String(n)) c.textContent = n; if (c.hidden !== !n) c.hidden = !n; }
+      if (b.classList.contains('has-filters') !== (n > 0)) b.classList.toggle('has-filters', n > 0);
     };
     card.addEventListener('change', () => setTimeout(count, 50));
     card.addEventListener('click', () => setTimeout(count, 80));
-    setInterval(count, 1500);   // also follows filters set by the KPI cards and the bell
+    setInterval(() => { if (!document.hidden) count(); }, 2500);   // also follows filters set by the KPI cards and the bell
     count();
   }
 
   function watchTicketList() {
     let t = 0;
     const run = () => { clearTimeout(t); t = setTimeout(sizeTicketList, 30); };
-    window.addEventListener('resize', run);
+    window.addEventListener('resize', run, { passive: true });
     window.addEventListener('load', run);
     const f = document.querySelector('#fieldEngineerMainView .filter-card');
     if (f) { new MutationObserver(run).observe(f, { attributes: true, childList: true, subtree: true }); if (window.ResizeObserver) new ResizeObserver(run).observe(f); }
     run();
-    // wheel and touch over the list scroll the PAGE first, until the filters have reached the top
-    const atEnd = () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2;
-    document.addEventListener('wheel', (e) => {
-      const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
-      if (e.ctrlKey || !list || !e.deltaY || window.innerWidth < 768) return;
-      if (e.deltaY > 0) {
-        if (!atEnd()) { window.scrollBy(0, e.deltaY); e.preventDefault(); }          // down: the page first, then the list
-      } else if (list.scrollTop <= 0 && window.scrollY > 0) {
-        window.scrollBy(0, e.deltaY); e.preventDefault();                                // up: the list first, then the page (from anywhere over the list)
-      }
-    }, { passive: false });
-    let y0 = 0;
-    document.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
-    document.addEventListener('touchmove', (e) => {
-      const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
-      if (!list || window.innerWidth < 768) return;   // phones: the tickets are part of the page, the page scrolls normally
-      const dy = y0 - e.touches[0].clientY;
-      if (dy > 0 && !atEnd() && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
-      else if (dy < 0 && list.scrollTop <= 0 && window.scrollY > 0 && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
-    }, { passive: false });
+    // wheel and touch over the list scroll the PAGE first, until the filters have reached the top (laptops and tablets only:
+    // on phones the list is part of the page and these non-passive listeners would make every scroll wait for JavaScript)
+    if (window.matchMedia && window.matchMedia('(min-width: 768px)').matches) {
+      const atEnd = () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2;
+      document.addEventListener('wheel', (e) => {
+        const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
+        if (e.ctrlKey || !list || !e.deltaY || window.innerWidth < 768) return;
+        if (e.deltaY > 0) {
+          if (!atEnd()) { window.scrollBy(0, e.deltaY); e.preventDefault(); }          // down: the page first, then the list
+        } else if (list.scrollTop <= 0 && window.scrollY > 0) {
+          window.scrollBy(0, e.deltaY); e.preventDefault();                                // up: the list first, then the page (from anywhere over the list)
+        }
+      }, { passive: false });
+      let y0 = 0;
+      document.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+      document.addEventListener('touchmove', (e) => {
+        const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
+        if (!list || window.innerWidth < 768) return;   // phones: the tickets are part of the page, the page scrolls normally
+        const dy = y0 - e.touches[0].clientY;
+        if (dy > 0 && !atEnd() && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
+        else if (dy < 0 && list.scrollTop <= 0 && window.scrollY > 0 && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
+      }, { passive: false });
+    }
   }
 
   function syncPin() {
     const root = document.documentElement;
     const nav = document.getElementById('appMainNavbar');
-    if (nav) root.style.setProperty('--lg-nav-h', nav.offsetHeight + 'px');
+    if (nav) { const v = nav.offsetHeight + 'px'; if (root.style.getPropertyValue('--lg-nav-h') !== v) root.style.setProperty('--lg-nav-h', v); }
     const pin = window.innerWidth >= PIN_AT;
     root.classList.toggle('lg-pinned', pin);
     if (pin && typeof window.renderAppSidebar === 'function' && !root.dataset.lgMenu) {
@@ -278,7 +283,8 @@
     const sf = document.getElementById('statusFilter');
     if (sf) sf.addEventListener('change', window.lgSyncKpi);
     document.addEventListener('click', () => setTimeout(window.lgSyncKpi, 0));   // card taps and "Clear filters"
-    window.addEventListener('resize', syncPin);
+    let pinT = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(pinT); pinT = requestAnimationFrame(syncPin); }, { passive: true });
     window.addEventListener('appsettings:changed', () => { syncFeatures(); if (typeof window.renderAppSidebar === 'function') window.renderAppSidebar(); });
     new MutationObserver(syncFeatures).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     // the menu's contents depend on who is signed in: redraw it after sign-in

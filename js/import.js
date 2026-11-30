@@ -101,6 +101,7 @@ class WeeklyCallImporter {
       const data = await file.arrayBuffer();
       let workbook;
 
+      if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
       if (typeof XLSX !== 'undefined') {
         workbook = XLSX.read(data, { type: 'array' });
         
@@ -516,6 +517,7 @@ class WeeklyCallImporter {
     if (statusText) statusText.textContent = '🔍 Scanning image with OCR engine (Tesseract)... Please wait 5-10 seconds.';
 
     try {
+      if (typeof Tesseract === 'undefined' && window.loadLib) await window.loadLib('ocr');
       if (typeof Tesseract === 'undefined') {
         throw new Error('Tesseract OCR library is not loaded. Please connect to the internet.');
       }

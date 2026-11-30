@@ -51,7 +51,9 @@
           const res = await fetch('/data/schools.json');
           if (res.ok) {
             payload = await res.json();
-            idbPut(payload);
+            let same = false;
+            try { same = localStorage.getItem('KSSMART_SCHOOLS_IDB_V') === String(payload.version); } catch (e) {}
+            if (!same) { idbPut(payload); try { localStorage.setItem('KSSMART_SCHOOLS_IDB_V', String(payload.version)); } catch (e) {} }   // the offline copy is only rewritten when the list changed
           }
         } catch (e) { /* offline */ }
         if (!payload) payload = await idbGet();
@@ -169,7 +171,13 @@
   }
 
   window.schoolDb = new SchoolDb();
-  window.schoolDb.load();
+  // 0.8 MB download + 3.4 MB of JSON to parse and index: start once the page is up, not before the first paint (slow on phones)
+  const startLoad = () => setTimeout(() => window.schoolDb.load(), 800);
+  if (typeof window.addEventListener === 'function') {
+    if (typeof document !== 'undefined' && document.readyState === 'complete') startLoad(); else window.addEventListener('load', startLoad);
+    // tickets drawn before the list arrived get their AI / school details now
+    window.addEventListener('schooldb:ready', () => { try { if (window.tracker && window.authStore && window.authStore.currentUser) window.tracker.render(); } catch (e) {} });
+  }
 
   // Drop-in replacement for the old StackSchools link helper: every caller now opens Google Maps.
   window.getSchoolMapUrl = (udise, schoolName) => window.schoolDb.mapUrl(udise, schoolName);

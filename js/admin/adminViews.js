@@ -666,7 +666,8 @@
 
     /** Excel: one sheet of engineers, one sheet of the schools (with ticket counts) each engineer handles. */
     async downloadEngineerSheet() {
-      if (!window.authStore || !window.XLSX) { alert('The Excel library has not loaded yet. Try again in a moment.'); return; }
+      if (!window.XLSX && window.loadLib) await window.loadLib('xlsx');
+      if (!window.authStore || !window.XLSX) { alert('The Excel library could not be loaded. Check your connection and try again.'); return; }
       await window.authStore.refreshUsers();
       const dk = (d) => (window.districtKey ? window.districtKey(d) : String(d || '').toLowerCase());
       const canon = (d) => (window.canonicalDistrict ? window.canonicalDistrict(d) : d);

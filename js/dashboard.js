@@ -250,6 +250,9 @@ class FieldCallDashboard {
             }
           });
         }
+      } else if (window.loadLib && !this._chartFailed) {
+        // Chart.js loads after the page (it is no longer in the head): wait for it instead of replacing the canvas with the plain fallback
+        window.loadLib('chart').then((ok) => { if (!ok) this._chartFailed = true; this.updateDashboard(calls, settings); });
       } else {
         // Fallback SVG Doughnut Chart rendering when Chart.js CDN is unavailable
         const total = totalCalls || 1;

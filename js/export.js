@@ -528,6 +528,7 @@ ${routeSequenceText}
   }
 
   async exportToExcel() {
+    if (typeof ExcelJS === 'undefined' && window.loadLib) await window.loadLib('excel');
     if (typeof ExcelJS === 'undefined') {
       alert('Error: ExcelJS library is loading. Please check your internet connection or try again in a few seconds.');
       return;
@@ -744,6 +745,7 @@ ${routeSequenceText}
   }
 
   async exportWeeklyMissingMaterialsExcel() {
+    if (typeof ExcelJS === 'undefined' && window.loadLib) await window.loadLib('excel');
     if (typeof ExcelJS === 'undefined') {
       alert('Error: ExcelJS library is loading. Please check your internet connection or try again in a few seconds.');
       return;

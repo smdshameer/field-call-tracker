@@ -40,14 +40,41 @@
 
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <!-- ExcelJS Library for Styling-preserving Template Editing -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
-  <!-- SheetJS Library for xlsx, xls, csv reading -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- Tesseract.js for OCR Screenshot Text Recognition -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <!-- Chart.js Library for visual graphs -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Heavy libraries are NOT loaded in the head any more (ExcelJS 1.1 MB, SheetJS 0.9 MB, Tesseract, Chart.js were all downloaded and
+       parsed before anything appeared, which made the page slow on phones). window.loadLib(name) loads one when needed:
+       'chart' right away without blocking, 'excel' / 'xlsx' / 'ocr' a few seconds after the page is ready or when a feature asks for it. -->
+  <script>
+    (function () {
+      var URLS = {
+        chart: 'https://cdn.jsdelivr.net/npm/chart.js',
+        excel: 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js',
+        xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+        ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
+      };
+      var GLOBAL = { chart: 'Chart', excel: 'ExcelJS', xlsx: 'XLSX', ocr: 'Tesseract' };
+      var pending = {};
+      window.loadLib = function (name) {
+        if (window[GLOBAL[name]]) return Promise.resolve(true);
+        if (pending[name]) return pending[name];
+        pending[name] = new Promise(function (resolve) {
+          var s = document.createElement('script');
+          s.src = URLS[name];
+          s.async = true;
+          s.onload = function () {
+            resolve(true);
+            if (name === 'chart') { try { if (window.dashboard && window.appStore) window.dashboard.updateDashboard(window.appStore.calls, window.appStore.settings); } catch (e) {} }
+          };
+          s.onerror = function () { pending[name] = null; resolve(false); };
+          document.head.appendChild(s);
+        });
+        return pending[name];
+      };
+      window.loadLib('chart');
+      window.addEventListener('load', function () {
+        setTimeout(function () { window.loadLib('xlsx'); window.loadLib('excel'); window.loadLib('ocr'); }, 3000);
+      });
+    })();
+  </script>
   <meta name="theme-color" content="#1e1b4b">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2259,7 +2286,7 @@
 
   <!-- JavaScript Modules Execution Order -->
   <script src="js/excelTemplate.js?v=20260815.1"></script>
-  <script src="js/schoolDb.js?v=1.0"></script>
+  <script src="js/schoolDb.js?v=1.1"></script>
   <script src="js/aiDirectory.js?v=1.2"></script>
   <script src="js/hmDirectory.js?v=1.0"></script>
   <script src="js/appSettings.js?v=1.2"></script>
@@ -2269,12 +2296,12 @@
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=1.0.1"></script>
   <script src="js/admin/adminStore.js?v=2.0.3"></script>
-  <script src="js/admin/adminViews.js?v=2.8"></script>
+  <script src="js/admin/adminViews.js?v=2.9"></script>
   <script src="js/app.js?v=112.1"></script>
   <script src="js/tracker.js?v=112.1"></script>
-  <script src="js/dashboard.js?v=111.3"></script>
-  <script src="js/export.js?v=112.0"></script>
-  <script src="js/import.js?v=111.0.1"></script>
+  <script src="js/dashboard.js?v=111.4"></script>
+  <script src="js/export.js?v=112.1"></script>
+  <script src="js/import.js?v=111.1"></script>
   <script src="js/routePlanner.js?v=112.0"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>

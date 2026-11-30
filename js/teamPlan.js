@@ -181,6 +181,7 @@ class TeamPlan {
         '<button type="button" class="btn btn-primary btn-sm" onclick="window.teamPlan.suggest(false)"><i class="fas fa-wand-magic-sparkles"></i> Suggest for unassigned</button>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.suggest(true)">Re-plan all</button>' +
         '<button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.reset()">Undo changes</button>' +
+        (this.isHead() ? '<button type="button" class="btn btn-outline btn-sm" onclick="window.teamPlan.allocateAll()" title="All shared districts, by nearest base"><i class="fas fa-bolt"></i> Auto-allocate all districts</button>' : '') +
         '<label style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; margin-left: 0.25rem;"><input type="checkbox" ' + (this.balance ? 'checked ' : '') + 'onchange="window.teamPlan.balance = this.checked"> Also even out the number of tickets</label></div>' +
       (engs.length > 1 ? '<div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.8rem;">Cover for leave: give all open tickets of ' +
         '<select id="tpFrom" style="padding: 0.3rem; border-radius: 8px; border: 1px solid var(--border-color);">' + engs.map((e) => '<option value="' + this.esc(e.id) + '">' + this.esc(e.name) + '</option>').join('') + '</select> to ' +
@@ -237,6 +238,22 @@ class TeamPlan {
     setTimeout(() => { if (this._map === map) map.invalidateSize(); }, 80);
     const note = document.getElementById('tpMapNote');
     if (note && noGps) note.textContent += ' ' + noGps + ' ticket' + (noGps === 1 ? ' has' : 's have') + ' no school location, so ' + (noGps === 1 ? 'it is' : 'they are') + ' only in the list.';
+  }
+
+  /** Reporting Head: give every open ticket that has no owner, in every shared district, to the engineer with the nearest base. */
+  async allocateAll() {
+    if (!confirm('Give every open ticket that has no owner, in every shared district, to the engineer with the nearest base? You can still change any of them afterwards.')) return;
+    this.status = 'Allocating...';
+    this.render();
+    try {
+      const res = await window.authStore.authFetch('/api/allocate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || d.success === false) throw new Error(d.error || 'Could not allocate.');
+      if (window.appStore) await window.appStore.fetchCloudCalls(true);
+      this.status = d.allocated ? ('Allocated ' + d.allocated + ' tickets: ' + Object.keys(d.per).map((n) => n + ' ' + d.per[n]).join(', ') + '.') : 'Nothing to allocate: every open ticket already has an owner.';
+      this.resetDraft();
+    } catch (e) { this.status = e.message; }
+    this.render();
   }
 
   setDistrict(name) { this.district = name; this.resetDraft(); this.status = ''; this._view = null; this.render(); }

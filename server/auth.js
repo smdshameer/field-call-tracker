@@ -17,6 +17,7 @@
 import { getSettings } from "./settingsStore.js";
 
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
+import { schoolCoords } from "./schoolgeo.js";
 import { OWNERS_KEY, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
 const CALLS_KEY = "central_db_v2";
@@ -246,7 +247,7 @@ export async function handleAuthRoutes(request, env, url) {
   const enforce = env.AUTH_ENFORCE === "1";
   const p = url.pathname;
   const m = request.method;
-  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners"];
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners", "/api/allocate"];
   const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
 
   if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
@@ -463,7 +464,27 @@ export async function handleAuthRoutes(request, env, url) {
       const loads = loadsByEngineer(db.calls, owners, users, districtKey);   // open tickets per district key, worked out here: a phone cannot see a colleague's other districts
       const team = users.filter((u) => u.role === "FIELD_ENGINEER" && !u.disabled && (!mine || [u.district].concat(u.districts || []).some((d) => mine.has(districtKey(d)))))
         .map((u) => ({ id: u.id, name: u.name, empId: u.empId, homeGps: u.homeGps || "", districts: [...new Set([u.district].concat(u.districts || []).filter(Boolean))], load: loads[u.id] || {} }));
-      return J({ success: true, team });
+      return J({ success: true, team, schoolGps: (await schoolCoords(env, request.url)).size > 0 });
+    }
+
+    if (p === "/api/allocate" && m === "POST") {
+      // Reporting Head: give every open, still unowned ticket of a shared district to the engineer with the nearest base
+      if (!isHead) return J({ success: false, error: "Forbidden" }, 403);
+      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
+      const users = await loadUsers(env);
+      const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+      const geo = await schoolCoords(env, request.url);
+      const pending = db.calls.filter((c) => c.status !== "Completed" && !owners[ticketKey(c)]);
+      const given = autoOwnNew(pending, db.calls, owners, users, districtKey, (u) => geo.get(String(u || "").trim()) || null);
+      if (given.length) {
+        await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners));
+        const next = { ...db, version: (db.version || 1) + 1, updatedAt: Date.now() };
+        await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
+        try { await appendActivity(env, ownerEvents(given, await nameOf(env, session.uid), session.uid, Date.now())); } catch (e) {}
+      }
+      const per = {};
+      given.forEach((g) => { per[g.name] = (per[g.name] || 0) + 1; });
+      return J({ success: true, allocated: given.length, per, schoolGps: geo.size > 0 });
     }
 
     if (p === "/api/owners" && m === "POST") {
@@ -520,7 +541,8 @@ export async function handleAuthRoutes(request, env, url) {
           if (fresh.length) {
             const users = await loadUsers(env);
             const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
-            const given = autoOwnNew(fresh, calls, owners, users, districtKey);
+            const geo = await schoolCoords(env, request.url);
+            const given = autoOwnNew(fresh, calls, owners, users, districtKey, (u) => geo.get(String(u || "").trim()) || null);
             if (given.length) { await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners)); await appendActivity(env, ownerEvents(given, "Auto", "", now)); }
           }
         } catch (e) {}

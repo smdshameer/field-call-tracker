@@ -49,8 +49,22 @@ export function loadsByEngineer(calls, owners, users, districtKey) {
   return out;
 }
 
-/** Give new tickets of shared districts to the covering engineer with the fewest open tickets (counted over all their districts, single-engineer districts included). */
-export function autoOwnNew(newCalls, allCalls, owners, users, districtKey) {
+function gps(s) {
+  const m = String(s || "").match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null;
+}
+function km(a, b) {
+  const rad = (x) => (x * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Give tickets of shared districts to an engineer automatically.
+ * With school GPS (coordsOf) and at least two covering engineers who have a base saved: the engineer with the NEAREST base.
+ * Otherwise (no school GPS, or fewer than two bases): the engineer with the fewest open tickets (counted over all their districts, single-engineer districts included).
+ */
+export function autoOwnNew(newCalls, allCalls, owners, users, districtKey, coordsOf) {
   const load = new Map();
   const per = loadsByEngineer(allCalls, owners, users, districtKey);
   for (const uid of Object.keys(per)) load.set(uid, Object.values(per[uid]).reduce((a, n) => a + n, 0));
@@ -59,8 +73,11 @@ export function autoOwnNew(newCalls, allCalls, owners, users, districtKey) {
     if (owners[ticketKey(c)]) continue;
     const cover = coveringEngineers(users, c.district, districtKey);
     if (cover.length < 2) continue;   // only shared districts are split
-    cover.sort((a, b) => (load.get(a.id) || 0) - (load.get(b.id) || 0));
-    const pick = cover[0];
+    const spot = coordsOf ? coordsOf(c.udise) : null;
+    const based = cover.map((u) => ({ u, base: gps(u.homeGps) })).filter((x) => x.base);
+    let pick;
+    if (spot && based.length >= 2) pick = based.map((x) => ({ u: x.u, d: km(spot, x.base) })).sort((a, b) => a.d - b.d)[0].u;
+    else { cover.sort((a, b) => (load.get(a.id) || 0) - (load.get(b.id) || 0)); pick = cover[0]; }
     owners[ticketKey(c)] = { uid: pick.id, name: pick.name, by: "auto", at: Date.now() };
     load.set(pick.id, (load.get(pick.id) || 0) + 1);
     assigned.push({ call: c, name: pick.name });

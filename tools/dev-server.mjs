@@ -36,7 +36,7 @@ const KV = {
   async put(k, v) { store.set(k, v); },
   async delete(k) { store.delete(k); },
 };
-const env = { CALLS_KV: KV, AUTH_SECRET: "dev-only-secret-dev-only-secret!", SEED_SECRET: "dev-seed", AUTH_ENFORCE: "1", ALLOW_SIGNUP: "1", RESEND_API_KEY: "" };
+const env = { ASSETS: { fetch: async () => new Response(fs.readFileSync(new URL("../public/data/schools.json", import.meta.url)), { headers: { "Content-Type": "application/json" } }) }, CALLS_KV: KV, AUTH_SECRET: "dev-only-secret-dev-only-secret!", SEED_SECRET: "dev-seed", AUTH_ENFORCE: "1", ALLOW_SIGNUP: "1", RESEND_API_KEY: "" };
 const TEST_USERS = [
   { name: "Test Head", email: "head@test.local", empId: "1001", role: "REPORTING_HEAD", district: "HQ", password: "HeadPass#123" },
   { name: "Test Engineer", email: "eng@test.local", empId: "2002", contactNo: "9000000002", role: "FIELD_ENGINEER", district: "Nagapattinam", password: "EngPass#123" },

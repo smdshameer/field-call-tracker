@@ -146,3 +146,22 @@ test("balance: false gives every ticket to the nearest base, however uneven", ()
   const nearest = (tk) => (Math.abs(tk.lat - 13.2) + Math.abs(tk.lng - 80.3) < Math.abs(tk.lat - 12.9) + Math.abs(tk.lng - 80.2) ? "n" : "s");
   t.forEach((tk) => assert.equal(r.assign[tk.id], nearest(tk)));
 });
+
+test("automatic allocation: nearest base when school GPS and two bases exist, otherwise fewest open tickets", () => {
+  const us = [
+    { id: "n", role: "FIELD_ENGINEER", name: "North", district: "Chennai", homeGps: "13.15,80.28" },
+    { id: "s", role: "FIELD_ENGINEER", name: "South", district: "Chennai", homeGps: "12.95,80.20" },
+    { id: "x", role: "FIELD_ENGINEER", name: "NoBase", district: "Chennai" },
+  ];
+  const coords = { A: { lat: 13.14, lng: 80.27 }, B: { lat: 12.96, lng: 80.21 } };
+  const fresh = [{ id: 1, udise: "A", district: "Chennai", status: "Not Started" }, { id: 2, udise: "B", district: "Chennai", status: "Not Started" }, { id: 3, udise: "B", district: "Chennai", status: "Not Started" }];
+  const owners = {};
+  autoOwnNew(fresh, fresh, owners, us, districtKey, (u) => coords[u] || null);
+  assert.equal(owners.i1.uid, "n");
+  assert.equal(owners.i2.uid, "s");
+  assert.equal(owners.i3.uid, "s");     // purely nearest: no even-out
+  assert.notEqual(owners.i1.uid, "x");  // an engineer with no base is never picked by distance
+  const o2 = {};
+  autoOwnNew([{ id: 9, udise: "ZZ", district: "Chennai", status: "Not Started" }], [], o2, us, districtKey, (u) => coords[u] || null);   // no school GPS: falls back to load
+  assert.ok(o2.i9);
+});

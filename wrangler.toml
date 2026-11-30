@@ -10,3 +10,4 @@ id = "37856744b0b24955aa938b4829172585"
 # Static files (school GPS database) served directly by Cloudflare, ahead of the Worker
 [assets]
 directory = "./public"
+binding = "ASSETS"

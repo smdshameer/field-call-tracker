@@ -1180,7 +1180,8 @@ class FieldCallTracker {
     if (this._moreObs) { this._moreObs.disconnect(); this._moreObs = null; }
     const moreRow = this.tableBody.querySelector('.lg-more-row');
     if (moreRow && 'IntersectionObserver' in window) {
-      const root = this.tableBody.closest('.table-responsive');
+      let root = this.tableBody.closest('.table-responsive');
+      if (root && getComputedStyle(root).overflowY === 'visible') root = null;   // phones: the list is part of the page, so watch the screen itself
       this._moreObs = new IntersectionObserver((entries) => { if (entries.some(en => en.isIntersecting)) this.showMore(); }, { root: root || null, rootMargin: '0px 0px 500px 0px' });
       this._moreObs.observe(moreRow);
     }

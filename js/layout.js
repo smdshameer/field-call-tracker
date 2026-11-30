@@ -207,7 +207,7 @@
     const atEnd = () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2;
     document.addEventListener('wheel', (e) => {
       const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
-      if (e.ctrlKey || !list || !e.deltaY) return;
+      if (e.ctrlKey || !list || !e.deltaY || window.innerWidth < 768) return;
       if (e.deltaY > 0) {
         if (!atEnd()) { window.scrollBy(0, e.deltaY); e.preventDefault(); }          // down: the page first, then the list
       } else if (list.scrollTop <= 0 && window.scrollY > 0) {
@@ -218,7 +218,7 @@
     document.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
     document.addEventListener('touchmove', (e) => {
       const list = e.target.closest && e.target.closest('#fieldEngineerMainView .table-responsive');
-      if (!list) return;
+      if (!list || window.innerWidth < 768) return;   // phones: the tickets are part of the page, the page scrolls normally
       const dy = y0 - e.touches[0].clientY;
       if (dy > 0 && !atEnd() && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }
       else if (dy < 0 && list.scrollTop <= 0 && window.scrollY > 0 && e.cancelable) { window.scrollBy(0, dy); y0 = e.touches[0].clientY; e.preventDefault(); }

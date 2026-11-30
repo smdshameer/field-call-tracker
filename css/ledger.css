@@ -1034,3 +1034,10 @@ tr.lg-teammate:hover, tr.lg-teammate:focus-within { opacity: 1; }
 
 /* Theme switch: no colour transitions while the theme changes (thousands of elements animating made it slow) */
 html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; animation: none !important; }
+
+/* Phones: Field call records are part of the page (no scroll box of their own), so every ticket card is fully visible and the whole page scrolls */
+@media (max-width: 767px) {
+  #fieldEngineerMainView .table-card .table-responsive { max-height: none !important; height: auto !important; overflow: visible !important; padding: 0.25rem 0 !important; }
+  #fieldEngineerMainView .table-card { overflow: visible !important; }
+  #fieldEngineerMainView { padding-bottom: 5.5rem; }   /* room under the last card for the bottom bar */
+}

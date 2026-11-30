@@ -17,6 +17,7 @@
 import { getSettings } from "./settingsStore.js";
 
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
+import { OWNERS_KEY, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
 const CALLS_KEY = "central_db_v2";
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -245,7 +246,7 @@ export async function handleAuthRoutes(request, env, url) {
   const enforce = env.AUTH_ENFORCE === "1";
   const p = url.pathname;
   const m = request.method;
-  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity"];
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners"];
   const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
 
   if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
@@ -453,21 +454,73 @@ export async function handleAuthRoutes(request, env, url) {
       return J({ success: true, events, now: Date.now() });
     }
 
+    if (p === "/api/team" && m === "GET") {
+      // colleagues who share a district with the caller (the head gets every engineer): who can be given tickets
+      const users = await loadUsers(env);
+      const mine = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
+      const team = users.filter((u) => u.role === "FIELD_ENGINEER" && !u.disabled && (!mine || [u.district].concat(u.districts || []).some((d) => mine.has(districtKey(d)))))
+        .map((u) => ({ id: u.id, name: u.name, empId: u.empId, homeGps: u.homeGps || "", districts: [...new Set([u.district].concat(u.districts || []).filter(Boolean))] }));
+      return J({ success: true, team });
+    }
+
+    if (p === "/api/owners" && m === "POST") {
+      const body = await request.json();
+      const changes = Array.isArray(body.changes) ? body.changes.slice(0, 2000) : [];
+      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
+      const users = await loadUsers(env);
+      const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+      const byCall = new Map(db.calls.map((c) => [c.id, c]));
+      const byUser = new Map(users.map((u) => [u.id, u]));
+      const done = [];
+      let refused = 0;
+      for (const ch of changes) {
+        const call = byCall.get(ch.callId);
+        const target = ch.uid === null || ch.uid === undefined || ch.uid === "" ? null : ch.uid;
+        const tu = target && byUser.get(target);
+        if (!call || (target && (!tu || tu.role !== "FIELD_ENGINEER" || tu.disabled)) || !mayAssign(session, isHead, users, call, target, districtKey)) { refused++; continue; }
+        if (target) { owners[ticketKey(call)] = { uid: target, name: tu.name, by: session.uid, at: Date.now() }; done.push({ call, name: tu.name }); }
+        else delete owners[ticketKey(call)];
+      }
+      const changed = changes.length - refused;
+      if (changed > 0) {
+        await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners));
+        const next = { ...db, version: (db.version || 1) + 1, updatedAt: Date.now() };   // new version so every phone fetches the owners
+        await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
+        try { await appendActivity(env, ownerEvents(done, await nameOf(env, session.uid), session.uid, Date.now())); } catch (e) {}
+        return J({ success: true, version: next.version, changed, refused });
+      }
+      return J({ success: refused === 0, version: db.version, changed: 0, refused });
+    }
+
     if (p === "/api/calls") {
       const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
       if (m === "GET") {
         const v = parseInt(url.searchParams.get("v") || "-1", 10);
         if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version });
         const calls = callsForSession(db.calls, session, isHead, isHead ? [] : await extraDistrictsOf(env, session.uid));
-        return J({ success: true, modified: true, version: db.version, calls, updatedAt: db.updatedAt });
+        const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+        const withOwners = Object.keys(owners).length ? overlayOwners(calls, owners, await loadUsers(env), districtKey) : calls;
+        return J({ success: true, modified: true, version: db.version, calls: withOwners, updatedAt: db.updatedAt });
       }
       if (m === "POST") {
         const body = await request.json();
-        const submitted = Array.isArray(body) ? body : body.calls || [];
+        const submitted = stripOwners(Array.isArray(body) ? body : body.calls || []);
         const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district, await extraDistrictsOf(env, session.uid));
         const next = { version: (db.version || 1) + 1, calls, updatedAt: Date.now() };
         await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
-        try { await appendActivity(env, diffCalls(db.calls, calls, await nameOf(env, session.uid), session.uid, Date.now())); } catch (e) {}
+        try {
+          const now = Date.now(), who = await nameOf(env, session.uid);
+          await appendActivity(env, diffCalls(db.calls, calls, who, session.uid, now));
+          // new tickets in a district shared by several engineers get an owner straight away (fewest open tickets)
+          const known = new Set(db.calls.map((c) => c.id));
+          const fresh = calls.filter((c) => !known.has(c.id));
+          if (fresh.length) {
+            const users = await loadUsers(env);
+            const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+            const given = autoOwnNew(fresh, calls, owners, users, districtKey);
+            if (given.length) { await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners)); await appendActivity(env, ownerEvents(given, "Auto", "", now)); }
+          }
+        } catch (e) {}
         return J({ success: true, version: next.version, count: calls.length, updatedAt: next.updatedAt });
       }
     }

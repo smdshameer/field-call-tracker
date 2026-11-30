@@ -995,3 +995,9 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 .custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(7) { --d: 215ms; }
 .custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(8) { --d: 240ms; }
 .custom-dropdown-container.open .custom-dropdown-items-list > :nth-child(n+9) { --d: 260ms; }
+
+/* ---- Team plan: ticket owner tag, teammates' tickets greyed ---- */
+.lg-owner-tag { background: #e8eefc !important; color: #1b3a8a !important; font-weight: 700 !important; }
+.lg-owner-tag.is-mine { background: #1565d8 !important; color: #fff !important; }
+tr.lg-teammate { opacity: .62; }
+tr.lg-teammate:hover, tr.lg-teammate:focus-within { opacity: 1; }

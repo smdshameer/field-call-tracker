@@ -8,6 +8,7 @@ class FieldCallTracker {
     this.searchQuery = '';
     this.filterDistrict = 'ALL';
     this.filterBlock = 'ALL';
+    this.filterOwner = 'ALL';
     this.filterStatus = 'ALL';
     this.filterCategory = 'ALL';
     this.filterZone = 'ALL';
@@ -120,6 +121,7 @@ class FieldCallTracker {
         this.searchQuery = '';
         this.filterBlock = 'ALL';
         this.filterDistrict = 'ALL';
+        this.filterOwner = 'ALL';
         this.filterStatus = 'ALL';
         this.filterCategory = 'ALL';
         this.filterZone = 'ALL';
@@ -650,6 +652,51 @@ class FieldCallTracker {
     }
   }
 
+  /** "Whose tickets" filter: only for districts shared by several engineers (see teamPlan.js). */
+  syncOwnerFilter() {
+    const tp = window.teamPlan;
+    const show = !!(tp && tp.loaded && window._hasSharedDistrict);
+    let sel = document.getElementById('ownerFilter');
+    const anchor = document.getElementById('statusFilter_customContainer') || document.getElementById('statusFilter');
+    if (!show) {
+      if (sel) { sel.style.display = 'none'; const c = document.getElementById('ownerFilter_customContainer'); if (c) c.style.display = 'none'; }
+      if (this.filterOwner !== 'ALL') this.filterOwner = 'ALL';
+      return;
+    }
+    if (!sel) {
+      if (!anchor) return;
+      sel = document.createElement('select');
+      sel.id = 'ownerFilter';
+      sel.className = 'filter-select';
+      anchor.parentNode.insertBefore(sel, anchor.nextSibling);
+      sel.addEventListener('change', (e) => { this.filterOwner = e.target.value; this.render(); });
+      this._ownerSig = '';
+    }
+    const me = window.authStore && window.authStore.currentUser;
+    const isHead = window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead();
+    const calls = (window.appStore && window.appStore.calls) || [];
+    const shared = new Set(tp.sharedDistricts().map(x => x.key));
+    const n = {};
+    let none = 0;
+    calls.forEach(c => { if (c.ownerId) n[c.ownerId] = (n[c.ownerId] || 0) + 1; else if (shared.has(this._dKey(c.district))) none++; });
+    const entries = [['ALL', 'All owners']];
+    if (!isHead) entries.push(['MINE', 'My tickets']);
+    entries.push(['NONE', 'Unassigned (' + none + ')']);
+    tp.team.filter(e => isHead || !me || e.id !== me.id).forEach(e => { if (n[e.id]) entries.push([e.id, e.name + ' (' + n[e.id] + ')']); });
+    const sig = entries.map(e => e.join(':')).join('|');
+    if (this._ownerSig !== sig) {
+      sel.innerHTML = '';
+      entries.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
+      this._ownerSig = sig;
+      this.setupCustomDownwardDropdown('ownerFilter');
+    }
+    sel.value = this.filterOwner;
+    if (sel.value !== this.filterOwner) { this.filterOwner = 'ALL'; sel.value = 'ALL'; }
+    const c = document.getElementById('ownerFilter_customContainer'); if (c) c.style.display = '';
+    const lab = document.querySelector('#ownerFilter_customContainer .trigger-label');
+    if (lab && sel.options[sel.selectedIndex]) lab.textContent = sel.options[sel.selectedIndex].textContent;
+  }
+
   _dKey(name) { return window.districtKey ? window.districtKey(name) : String(name || '').toLowerCase(); }
 
   /** District and block drop-downs list only what the signed-in person's tickets contain, with counts. Blocks follow the chosen district. */
@@ -718,6 +765,15 @@ class FieldCallTracker {
     if (this.filterDistrict && this.filterDistrict !== 'ALL') {
       const dk = this._dKey(this.filterDistrict);
       list = list.filter(c => this._dKey(c.district) === dk);
+    }
+
+    if (this.filterOwner && this.filterOwner !== 'ALL') {
+      const meId = window.authStore && window.authStore.currentUser && window.authStore.currentUser.id;
+      const shared = new Set(((window.teamPlan && window.teamPlan.sharedDistricts()) || []).map(x => x.key));
+      const inShared = (c) => shared.has(this._dKey(c.district));
+      if (this.filterOwner === 'MINE') list = list.filter(c => c.ownerId === meId || (!c.ownerId && !inShared(c)));
+      else if (this.filterOwner === 'NONE') list = list.filter(c => !c.ownerId && inShared(c));
+      else list = list.filter(c => c.ownerId === this.filterOwner);
     }
 
     if (this.filterBlock !== 'ALL') {
@@ -1278,6 +1334,7 @@ class FieldCallTracker {
   render() {
     if (!this.tableBody) return;
     this.syncFilterOptions();
+    this.syncOwnerFilter();
 
     // Sync User Role Header UI
     const isHead = window.authStore ? window.authStore.isReportingHead() : false;
@@ -1342,7 +1399,7 @@ class FieldCallTracker {
     const todayStr = new Date().toISOString().split('T')[0];
 
     // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
-    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');
+    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');
     if (limitKey !== this._limitKey) {
       this._limitKey = limitKey; this._limit = 40;
       const scroller = this.tableBody.closest('.table-responsive');   // a new filter or sort starts from the top
@@ -1385,12 +1442,13 @@ class FieldCallTracker {
       const ageBand = /complet/i.test(c.status || '') ? 'done' : ageN >= 30 ? 'month' : ageN >= 7 ? 'week' : 'fresh';
 
       return `
-        <tr data-id="${c.id}" data-age="${ageBand}" ${rowStyle}>
+        <tr data-id="${c.id}" data-age="${ageBand}"${c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? ' class="lg-teammate"' : ''} ${rowStyle}>
           <td class="font-mono td-id" style="font-weight: 700;">#${c.id}</td>
           <td class="td-school">
             <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
               <span style="cursor: pointer; color: var(--text-primary);" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
               ${todayBadgeHTML}
+              ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
             </div>
             <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
               UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a>

@@ -166,6 +166,7 @@ class AppStore {
   async _pushToCloudNow() {
     if (!window.authStore || !window.authStore.getToken()) return;
     try {
+      const versionBefore = this.version;
       const payload = {
         calls: this.calls,
         timestamp: Date.now()
@@ -177,6 +178,8 @@ class AppStore {
       });
       if (res.ok) {
         const data = await res.json();
+        // another change (e.g. a teammate's ticket owner) landed between our last fetch and this save: fetch it now
+        const missedOthers = data && data.version && versionBefore && data.version > versionBefore + 1;
         if (data && data.version) {
           this.version = data.version;
           localStorage.setItem(DB_VERSION_KEY, String(this.version));
@@ -186,6 +189,7 @@ class AppStore {
         if (this.broadcastChannel) {
           this.broadcastChannel.postMessage({ type: 'SYNC', version: this.version });
         }
+        if (missedOthers) setTimeout(() => this.fetchCloudCalls(true), 300);
       }
     } catch (e) {
       console.warn('[Central DB Push error]', e);

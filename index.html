@@ -291,7 +291,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=7.6">
+  <link rel="stylesheet" href="css/ledger.css?v=7.7">
 </head>
 <body class="auth-active">
 
@@ -2418,12 +2418,14 @@
   <script src="js/ipPingEngine.js?v=20260815.1"></script>
   <script src="js/admin/adminStore.js?v=2.0.3"></script>
   <script src="js/admin/adminViews.js?v=2.4"></script>
-  <script src="js/app.js?v=111.2"></script>
-  <script src="js/tracker.js?v=111.8"></script>
+  <script src="js/app.js?v=111.3"></script>
+  <script src="js/tracker.js?v=111.9"></script>
   <script src="js/dashboard.js?v=111.3"></script>
   <script src="js/export.js?v=111.1"></script>
   <script src="js/import.js?v=111.0.1"></script>
   <script src="js/routePlanner.js?v=111.0"></script>
+  <script src="js/splitPlanner.js?v=1.0"></script>
+  <script src="js/teamPlan.js?v=1.0"></script>
   <script src="js/portalSync.js?v=111.0"></script>
 
   <!-- DIAGNOSTIC + FALLBACK RENDERER: ensures data shows even if modules error -->
@@ -2748,7 +2750,7 @@
             var mine = e.byId && me.id && e.byId === me.id;
             var unread = e.at > lastRead && !mine;
             if (unread) unreadN++;
-            var icon = e.kind === 'new' ? 'fa-ticket' : e.kind === 'status' ? 'fa-arrows-rotate' : 'fa-pen';
+            var icon = e.kind === 'new' ? 'fa-ticket' : e.kind === 'status' ? 'fa-arrows-rotate' : e.kind === 'owner' ? 'fa-people-arrows' : 'fa-pen';
             var what = e.school ? e.school + (e.ticketId ? ' (#' + e.ticketId + ')' : '') : (e.district || '');
             feedItems.push({
               id: 'act_' + e.id, type: unread ? 'warning' : 'info', unread: unread, icon: icon,
@@ -3134,6 +3136,7 @@
             item('dashboard', 'fa-chart-pie', 'Calls dashboard', 'All 38 districts and tickets', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
             item('performance', 'fa-ranking-star', 'Engineer performance', 'Leaderboard and resolution rates', go('performance')) +
             item('engineers', 'fa-user-gear', 'Engineers and districts', 'Districts, accounts and passwords', go('engineers')) +
+            item('teamplan', 'fa-people-arrows', 'Team plan', 'Split a shared district between engineers', "window.openTeamPlan(); window.closeAppSidebar();") +
             item('reports', 'fa-calendar-days', 'Reports by date', 'Calls in a date range', go('reports')) +
             item('search', 'fa-magnifying-glass', 'Search everything', 'Schools, engineers and defects', go('search')) +
             head('Schools') +
@@ -3151,6 +3154,7 @@
             item('add', 'fa-plus', 'Add a call', 'Create a new support ticket', "window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })") +
             (window.appSettings && !window.appSettings.contactsOn('ai') ? '' : item('ai', 'fa-address-book', 'AI contacts', 'Phone numbers in my district', "window.openModalFromSidebar(function(){ window.openAiContacts(); })", 'aiContactsBtn')) +
             item('geo', 'fa-map-location-dot', 'School map', 'Find schools and road km', "window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })", 'geoDirectoryBtn') +
+            (window._hasSharedDistrict ? item('teamplan', 'fa-people-arrows', 'Team plan', 'Who takes which ticket in a shared district', "window.openModalFromSidebar(function(){ window.openTeamPlan(); })", 'teamPlanBtn') : '') +
             item('route', 'fa-route', 'Plan today\'s route', 'Order the visits, see the travel', "window.openModalFromSidebar(window.openRoutePlannerModal)", 'routePlannerBtn') +
             item('share', 'fa-paper-plane', 'Share daily report', 'WhatsApp message and visit slip', "window.openModalFromSidebar(window.openShareModal)", 'shareReportBtn') +
             head('Files and help') +

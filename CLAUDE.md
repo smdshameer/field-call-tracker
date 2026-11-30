@@ -41,3 +41,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Resend key was removed from `worker.js` (now `env.RESEND_API_KEY` Worker secret) but remains in git history: rotate it in Resend, then `wrangler secret put RESEND_API_KEY`.
 - Google Maps is not used: a `GOOGLE_MAPS_KEY` secret holding a non-`AIza` value is ignored (falls back to the free maps); delete it with `wrangler secret delete GOOGLE_MAPS_KEY`.
 - Engineers' passwords and base locations are set by the Reporting Head (App Settings > Engineer accounts).
+
+## Team plan (shared districts)
+- Districts covered by 2+ engineers: owners live in KV `ticket_owners_v1` (`server/owners.js`), NOT in the calls (engineer saves replace whole tickets and would wipe them). `GET /api/calls` overlays `ownerId/ownerName`; `POST /api/calls` strips them and gives NEW tickets of shared districts to the covering engineer with the fewest open tickets; `POST /api/owners` (head, or an engineer inside a district they cover, to a colleague who covers it) saves a batch and bumps the calls version; `GET /api/team` lists colleagues with base GPS. Client: `js/splitPlanner.js` (pure nearest-base + even-load suggestion, tests/split.test.mjs), `js/teamPlan.js` (pop-up, menu item "Team plan"), owner tag / "whose tickets" filter in `js/tracker.js`. Not built yet: map view of the split.

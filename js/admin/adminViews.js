@@ -9,7 +9,7 @@
 
   class AdminViews {
     constructor() {
-      this.currentTab = 'overview';
+      this.currentTab = 'engineers';
       this.searchQuery = '';
       this.schoolSearchQuery = '';
       this.schoolDistrictFilter = 'ALL';
@@ -25,7 +25,7 @@
     }
 
     openAdminPortal() {
-      this.showSection('overview');
+      if (typeof window.showMainCallsDashboard === 'function') window.showMainCallsDashboard(); else this.showSection('engineers');
     }
 
     closeAdminPortal() {
@@ -46,14 +46,14 @@
     }
 
     showSection(sectionKey) {
-      if ((sectionKey === 'engineers' || sectionKey === 'performance') && window.authStore && window.authStore.refreshUsers && window.adminStore) {
+      if (sectionKey === 'engineers' && window.authStore && window.authStore.refreshUsers && window.adminStore) {
         const before = JSON.stringify((window.adminStore.state.engineers || []).map(e => e.empId + e.status + e.assignedDistricts.join()));
         window.authStore.refreshUsers().then(() => {   // the lists are the server accounts: fetch them, redraw only when they changed
           const after = JSON.stringify((window.adminStore.state.engineers || []).map(e => e.empId + e.status + e.assignedDistricts.join()));
           if (after !== before && this.currentTab === sectionKey) this.showSection(sectionKey);
         });
       }
-      if ((sectionKey === 'assets' || sectionKey === 'overview') && window.adminStore && window.adminStore.syncDefects) {
+      if (sectionKey === 'assets' && window.adminStore && window.adminStore.syncDefects) {
         window.adminStore.syncDefects().then((changed) => { if (changed && this.currentTab === sectionKey) this.showSection(sectionKey); });
       }
       this.currentTab = sectionKey;
@@ -86,9 +86,7 @@
         const totalDefects = (state.defectLogs && Array.isArray(state.defectLogs)) ? state.defectLogs.length : 0;
 
         let tabContentHtml = '';
-        if (this.currentTab === 'overview') {
-          tabContentHtml = this.renderOverviewTab(calls, totalCalls, completedCalls, inProgressCalls, notStartedCalls, criticalAgingCalls, totalDefects);
-        } else if (this.currentTab === 'engineers') {
+        if (this.currentTab === 'engineers') {
           tabContentHtml = this.renderEngineersTab();
         } else if (this.currentTab === 'schools') {
           tabContentHtml = this.renderSchoolsTab();
@@ -98,23 +96,13 @@
           tabContentHtml = this.renderAssetsTab();
         } else if (this.currentTab === 'reports') {
           tabContentHtml = this.renderReportsTab(calls);
-        } else if (this.currentTab === 'search') {
-          tabContentHtml = this.renderSearchTab(calls);
-        } else if (this.currentTab === 'performance') {
-          tabContentHtml = this.renderPerformanceTab();
         }
 
         const tabMeta = {
-          'performance': {
-            title: 'Field Engineer Performance Leaderboard',
-            icon: 'fa-ranking-star',
-            sub: 'Resolution metrics, completion rates & critical aging calls per engineer',
-            actionBtn: `<button type="button" onclick="window.adminViews.openAddEngineerModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> New Engineer</button>`
-          },
           'engineers': {
-            title: 'Field Engineers & 38 District Allocations',
+            title: 'Engineers',
             icon: 'fa-user-gear',
-            sub: 'Manage field engineers, assign 1 to 3 districts, and reset login PINs',
+            sub: 'Accounts, districts, passwords and how each engineer is doing',
             actionBtn: `<button type="button" onclick="window.adminViews.openAddEngineerModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> New Engineer</button>`
           },
           'settings': {
@@ -140,18 +128,6 @@
             icon: 'fa-calendar-days',
             sub: 'Calls, defects and engineer visits in a date range',
             actionBtn: `<button type="button" onclick="if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-file-excel"></i> Export Excel</button>`
-          },
-          'search': {
-            title: 'Search everything',
-            icon: 'fa-magnifying-glass',
-            sub: 'Schools, engineers, call tickets and defects',
-            actionBtn: ''
-          },
-          'overview': {
-            title: 'Statewide District Operations Breakdown',
-            icon: 'fa-chart-pie',
-            sub: 'Operational status and district breakdown across all 38 districts',
-            actionBtn: `<button type="button" onclick="var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active');" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-file-import"></i> Import calls</button>`
           }
         };
 
@@ -203,82 +179,7 @@
       return `padding: 0.5rem 0.9rem; border-radius: 8px; font-size: 0.78rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 0.45rem; border: none; white-space: nowrap; background: ${isActive ? '#2563eb' : 'transparent'}; color: ${isActive ? '#ffffff' : 'var(--text-secondary, #475569)'}; transition: all 0.15s ease;`;
     }
 
-    // ═══════════════════════════════════════════════════════
-    // TAB 1: STATEWIDE OVERVIEW
-    // ═══════════════════════════════════════════════════════
-    renderOverviewTab(calls, total, completed, inProgress, notStarted, criticalAging, totalDefects) {
-      const store = window.adminStore || {};
-      const engCount = (store.state && store.state.engineers) ? store.state.engineers.filter(e => e.status === 'Active').length : 0;
-      const schoolCount = (window.schoolDb && window.schoolDb.ready) ? window.schoolDb.list.length : ((store.state && store.state.schoolsMaster) ? store.state.schoolsMaster.length : 0);
-      
-      const districtMap = {};
-      calls.forEach(c => {
-        const d = (c.district || 'NAGAPATTINAM').toUpperCase();
-        if (!districtMap[d]) districtMap[d] = { total: 0, completed: 0, pending: 0 };
-        districtMap[d].total++;
-        if (c.status === 'Completed') districtMap[d].completed++;
-        else districtMap[d].pending++;
-      });
 
-      let districtCardsHtml = '';
-      Object.keys(districtMap).forEach(d => {
-        const data = districtMap[d];
-        const pct = data.total > 0 ? Math.round((data.completed / data.total) * 100) : 0;
-        const eng = (store.getEngineerForDistrict && typeof store.getEngineerForDistrict === 'function') ? store.getEngineerForDistrict(d) : null;
-        districtCardsHtml += `
-          <div class="panel" style="padding: 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1); cursor: pointer;" onmouseover="this.style.transform='translateY(-4px)'; this.style.boxShadow='0 12px 28px rgba(37,99,235,0.1)';" onmouseout="this.style.transform=''; this.style.boxShadow='';">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <div>
-                <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-primary, #0f172a); display: flex; align-items: center; gap: 0.4rem;">
-                  <i class="fas fa-location-dot" style="color: #2563eb; font-size: 0.85rem;"></i> ${d}
-                </div>
-                <div style="font-size: 0.72rem; color: var(--text-muted, #64748b); display: flex; align-items: center; gap: 0.3rem; margin-top: 0.2rem;">
-                  <i class="fas fa-user-check" style="color: #10b981;"></i> Lead: <strong>${eng ? eng.name : 'Unassigned'}</strong>
-                </div>
-              </div>
-              <span class="badge" style="background: ${pct >= 70 ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)'}; color: ${pct >= 70 ? '#10b981' : '#d97706'}; font-size: 0.72rem; font-weight: 800; padding: 0.2rem 0.5rem; border-radius: 6px; border: 1px solid ${pct >= 70 ? 'rgba(16,185,129,0.25)' : 'rgba(245,158,11,0.25)'};">
-                ${pct}% Resolved
-              </span>
-            </div>
-            <div style="width: 100%; height: 7px; background: var(--bg-main, #f1f5f9); border-radius: 99px; overflow: hidden; margin: 0.25rem 0;">
-              <div style="width: ${pct}%; height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); border-radius: 99px; transition: width 0.4s ease;"></div>
-            </div>
-            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-secondary, #475569); font-weight: 600;">
-              <span>Total: <strong>${data.total}</strong></span>
-              <span>Done: <strong style="color: #10b981;">${data.completed}</strong></span>
-              <span>Pending: <strong style="color: #ef4444;">${data.pending}</strong></span>
-            </div>
-          </div>
-        `;
-      });
-
-      return `
-        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-          <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px;">
-            ${this._kpiCard('Total Calls', total, 'blue', 'All Tamil Nadu Districts', 'fa-list-check')}
-            ${this._kpiCard('Completed', completed, 'green', total > 0 ? Math.round((completed/total)*100) + '% Resolution' : '0%', 'fa-check-double')}
-            ${this._kpiCard('In Progress', inProgress, 'amber', 'Under Inspection', 'fa-spinner')}
-            ${this._kpiCard('Not Started', notStarted, 'purple', 'Awaiting Field Visit', 'fa-clock')}
-            ${this._kpiCard('Critical (>100d)', criticalAging, 'red', 'Escalation Required', 'fa-triangle-exclamation')}
-            ${this._kpiCard('Defect Logs', totalDefects, 'red', 'Hardware Issues', 'fa-wrench')}
-            ${this._kpiCard('Active Engineers', engCount, 'blue', 'Field Team', 'fa-user-gear')}
-            ${this._kpiCard('Schools Tracked', schoolCount, 'amber', 'In Directory', 'fa-school')}
-          </div>
-
-          <div class="panel" style="padding: 1.25rem;">
-            <div style="font-size: 0.95rem; font-weight: 800; color: var(--text-primary, #0f172a); margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
-              <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <i class="fas fa-map-location-dot" style="color: #2563eb;"></i> District Operations Breakdown
-              </div>
-              <span class="badge" style="background: rgba(37,99,235,0.08); color: #2563eb; font-size: 0.72rem; font-weight: 700;">38 Districts</span>
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem;">
-              ${districtCardsHtml || '<div style="color:var(--text-muted); padding: 1rem;">No calls registered.</div>'}
-            </div>
-          </div>
-        </div>
-      `;
-    }
 
     _kpiCard(label, value, colorTheme, subtitle, iconClass) {
       const color = colorTheme || 'blue';
@@ -298,75 +199,6 @@
     }
 
     // ═══════════════════════════════════════════════════════
-    // TAB: ENGINEER PERFORMANCE ANALYTICS (NEW)
-    // ═══════════════════════════════════════════════════════
-    renderPerformanceTab() {
-      const store = window.adminStore;
-      if (!store) return '<div>Store not loaded.</div>';
-
-      const performances = store.getAllEngineersPerformance();
-
-      let rankRows = '';
-      performances.forEach((p, idx) => {
-        const rankIcon = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '#' + (idx + 1);
-        const barColor = p.completionRate >= 70 ? '#10b981' : p.completionRate >= 40 ? '#f59e0b' : '#ef4444';
-
-        rankRows += `
-          <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
-            <td style="padding: 0.85rem 1rem; font-size: 1.1rem; text-align: center; font-weight: 800;">${rankIcon}</td>
-            <td style="padding: 0.85rem 1rem;">
-              <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-primary, #0f172a);">${p.name} <span style="color: var(--text-muted); font-size: 0.72rem;">#${p.empId}</span></div>
-              <div style="font-size: 0.7rem; color: var(--text-muted, #64748b);">${(p.districts || []).join(', ')}</div>
-            </td>
-            <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 800; font-size: 0.9rem;">${p.totalCalls}</td>
-            <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 800; color: #10b981;">${p.completed}</td>
-            <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: #3b82f6;">${p.inProgress}</td>
-            <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: #f59e0b;">${p.notStarted}</td>
-            <td style="padding: 0.85rem 1rem;">
-              <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <div style="flex: 1; height: 8px; background: var(--bg-main, #f1f5f9); border-radius: 99px; overflow: hidden;">
-                  <div style="width: ${p.completionRate}%; height: 100%; background: ${barColor}; border-radius: 99px; transition: width 0.3s;"></div>
-                </div>
-                <span style="font-weight: 900; font-size: 0.82rem; color: ${barColor}; min-width: 42px; text-align: right;">${p.completionRate}%</span>
-              </div>
-            </td>
-            <td style="padding: 0.85rem 1rem; text-align: center; font-size: 0.8rem; color: var(--text-secondary);">${p.avgResolutionDays}d</td>
-            <td style="padding: 0.85rem 1rem; text-align: center;">
-              ${p.criticalAging > 0 ? '<span style="background: rgba(239,68,68,0.1); color: #ef4444; font-weight: 800; padding: 0.15rem 0.45rem; border-radius: 6px; font-size: 0.72rem;">' + p.criticalAging + ' Critical</span>' : '<span style="color: #10b981; font-size: 0.75rem;">✓ Clear</span>'}
-            </td>
-          </tr>
-        `;
-      });
-
-      return `
-        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-          <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.05));">
-            <div style="overflow-x: auto;">
-              <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                <thead>
-                  <tr style="background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0); font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);">
-                    <th style="padding: 0.75rem 1rem; text-align: center; width: 50px;">Rank</th>
-                    <th style="padding: 0.75rem 1rem;">Engineer</th>
-                    <th style="padding: 0.75rem 1rem; text-align: center;">Total</th>
-                    <th style="padding: 0.75rem 1rem; text-align: center;">Done</th>
-                    <th style="padding: 0.75rem 1rem; text-align: center;">Active</th>
-                    <th style="padding: 0.75rem 1rem; text-align: center;">Pending</th>
-                    <th style="padding: 0.75rem 1rem; min-width: 180px;">Completion Rate</th>
-                    <th style="padding: 0.75rem 1rem; text-align: center;">Avg Days</th>
-                    <th style="padding: 0.75rem 1rem; text-align: center;">Aging</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rankRows || '<tr><td colspan="9" style="text-align:center; padding: 2rem; color:var(--text-muted);">No engineer data available.</td></tr>'}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    // ═══════════════════════════════════════════════════════
     // TAB 2: ENGINEERS & DISTRICT ALLOCATION (with CRUD)
     // ═══════════════════════════════════════════════════════
     renderEngineersTab() {
@@ -374,9 +206,10 @@
       const engineers = (store.state && Array.isArray(store.state.engineers)) ? store.state.engineers : [];
 
       let engRows = '';
-      if (!engineers.length) engRows = '<tr><td colspan="6" style="padding: 1.25rem; color: var(--text-muted, #64748b);">No engineer accounts yet. Add one with the button above, or sign in again if you have just logged in.</td></tr>';
+      if (!engineers.length) engRows = '<tr><td colspan="7" style="padding: 1.25rem; color: var(--text-muted, #64748b);">No engineer accounts yet. Add one with the button above, or sign in again if you have just logged in.</td></tr>';
       engineers.forEach(eng => {
         const isInactive = eng.status === 'Inactive';
+        const perf = (store.getEngineerPerformance && store.getEngineerPerformance(eng.empId)) || { totalCalls: 0, completed: 0, completionRate: 0 };
         const rowOpacity = isInactive ? 'opacity: 0.5;' : '';
         const districtsBadge = (eng.assignedDistricts || []).map(d => 
           `<span style="background: rgba(37,99,235,0.08); color: #2563eb; border: 1px solid rgba(37,99,235,0.2); font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.45rem; border-radius: 6px; display: inline-block; margin: 2px;">${d}</span>`
@@ -394,6 +227,10 @@
               <div style="display: flex; flex-wrap: wrap; gap: 4px; max-width: 320px;">
                 ${districtsBadge || '<span style="color:var(--text-muted); font-size: 0.72rem;">No districts</span>'}
               </div>
+            </td>
+            <td style="padding: 0.85rem 1rem; font-size: 0.8rem;">
+              <div style="font-weight: 800;">${perf.totalCalls} tickets</div>
+              <div style="font-size: 0.72rem; color: var(--text-muted, #64748b);">${perf.totalCalls - perf.completed} open · ${perf.completionRate}% done</div>
             </td>
             <td style="padding: 0.85rem 1rem; font-size: 0.8rem;">
               <span class="badge" style="background: ${isInactive ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)'}; color: ${isInactive ? '#ef4444' : '#10b981'}; font-weight: 800; padding: 0.2rem 0.5rem; border-radius: 6px;">${isInactive ? 'Off' : 'On'}</span>
@@ -427,6 +264,7 @@
                   <th style="padding: 0.75rem 1rem;">Engineer</th>
                   <th style="padding: 0.75rem 1rem;">Base</th>
                   <th style="padding: 0.75rem 1rem;">Assigned Districts</th>
+                  <th style="padding: 0.75rem 1rem;">Tickets</th>
                   <th style="padding: 0.75rem 1rem;">Login</th>
                   <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
                 </tr>
@@ -1321,104 +1159,6 @@
     }
 
     // ═══════════════════════════════════════════════════════
-    // TAB 6: UNIVERSAL SEARCH
-    // ═══════════════════════════════════════════════════════
-    renderSearchTab(calls) {
-      return `
-        <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-          <div style="position: relative;">
-            <i class="fas fa-search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
-            <input type="text" id="adminUniversalSearchInput" autofocus oninput="window.adminViews.handleUniversalSearch(this.value)" placeholder="Search any UDISE, Engineer, District, or School..." style="width: 100%; padding: 0.75rem 1rem 0.75rem 2.75rem; border-radius: 10px; border: 1px solid var(--border-color, #e2e8f0); background: var(--bg-main, #f8fafc); font-size: 0.88rem; color: var(--text-primary); box-sizing: border-box;">
-          </div>
-          <div id="adminSearchResults" style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 60vh; overflow-y: auto;">
-            <div style="color: var(--text-muted); font-size: 0.85rem; padding: 0.1rem 0.25rem;"><i class="fas fa-circle-info"></i> Try a UDISE code, a school name, an engineer or a district.</div>
-          </div>
-        </div>
-      `;
-    }
-
-    handleUniversalSearch(query) {
-      const resultsEl = document.getElementById('adminSearchResults');
-      if (!resultsEl) return;
-      const q = (query || '').trim().toLowerCase();
-      if (!q) {
-        resultsEl.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem; padding: 0.1rem 0.25rem;"><i class="fas fa-circle-info"></i> Try a UDISE code, a school name, an engineer or a district.</div>';
-        return;
-      }
-
-      const store = window.adminStore || {};
-      const state = store.state || {};
-      const calls = (window.appStore && Array.isArray(window.appStore.calls)) ? window.appStore.calls : [];
-
-      // any value (text, number, missing) can be searched
-      const has = (v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q);
-
-      const matchedEngineers = (state.engineers || []).filter(e =>
-        has(e.name) || has(e.empId) || (Array.isArray(e.assignedDistricts) && e.assignedDistricts.some(has))
-      );
-
-      const matchedSchools = (state.schoolsMaster || []).filter(s =>
-        has(s.schoolName) || has(s.udise) || has(s.aiName) || has(s.aiPhone) || has(s.category)
-      );
-
-      const matchedCalls = calls.filter(c =>
-        has(c.schoolName) || has(c.udise) || has(c.issue) || has(c.district)
-      );
-
-      const matchedDefects = (state.defectLogs || []).filter(d =>
-        has(d.itemName) || has(d.schoolName) || has(d.defectType)
-      );
-
-      let html = '';
-
-      if (matchedEngineers.length > 0) {
-        html += '<div style="font-weight: 800; font-size: 0.78rem; color: #2563eb; text-transform: uppercase;">Field Engineers:</div>';
-        matchedEngineers.forEach(eng => {
-          html += `<div style="padding: 0.75rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px;">
-            <div style="font-weight: 700; font-size: 0.85rem;">${eng.name} (#${eng.empId})</div>
-            <div style="font-size: 0.72rem; color: var(--text-muted);">Districts: <strong>${(eng.assignedDistricts || []).join(', ')}</strong> • Status: ${eng.status}</div>
-          </div>`;
-        });
-      }
-
-      if (matchedSchools.length > 0) {
-        html += '<div style="font-weight: 800; font-size: 0.78rem; color: #10b981; text-transform: uppercase; margin-top: 0.5rem;">Schools & AI:</div>';
-        matchedSchools.forEach(s => {
-          html += `<div style="padding: 0.75rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px;">
-            <div style="font-weight: 700; font-size: 0.85rem;">${s.schoolName} (${s.category}) • UDISE: ${s.udise}</div>
-            <div style="font-size: 0.72rem; color: var(--text-muted);">AI: <strong>${s.aiName}</strong> (📞 ${s.aiPhone}) • ${s.labCount} Lab(s)</div>
-          </div>`;
-        });
-      }
-
-      if (matchedDefects.length > 0) {
-        html += `<div style="font-weight: 800; font-size: 0.78rem; color: #ef4444; text-transform: uppercase; margin-top: 0.5rem;">Hardware Defects (${matchedDefects.length}):</div>`;
-        matchedDefects.slice(0, 10).forEach(d => {
-          html += `<div style="padding: 0.75rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px;">
-            <div style="font-weight: 700; font-size: 0.85rem;">${d.qty}x ${d.itemName} — ${d.defectType}</div>
-            <div style="font-size: 0.72rem; color: var(--text-muted);">${d.schoolName} • ${d.labNo} • ${d.reportedDate}</div>
-          </div>`;
-        });
-      }
-
-      if (matchedCalls.length > 0) {
-        html += `<div style="font-weight: 800; font-size: 0.78rem; color: #f59e0b; text-transform: uppercase; margin-top: 0.5rem;">Calls (${matchedCalls.length}):</div>`;
-        matchedCalls.slice(0, 10).forEach(c => {
-          html += `<div style="padding: 0.75rem; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px;">
-            <div style="font-weight: 700; font-size: 0.85rem;">${c.schoolName || 'School'} [${c.status}]</div>
-            <div style="font-size: 0.72rem; color: var(--text-muted);">Issue: ${c.issue || 'N/A'} • ${c.district || ''} • ${c.ageDays || 0}d</div>
-          </div>`;
-        });
-      }
-
-      if (!html) {
-        html = '<div style="text-align:center; padding: 2rem; color: var(--text-muted); font-size: 0.8rem;">No records found matching "' + query + '".</div>';
-      }
-
-      resultsEl.innerHTML = html;
-    }
-
-    // ═══════════════════════════════════════════════════════
     // MODALS: ENGINEER CRUD
     // ═══════════════════════════════════════════════════════
 
@@ -1629,7 +1369,7 @@
       if (!school) return;
       if (confirm(`Delete school "${school.schoolName}" (UDISE: ${udise})? This cannot be undone.`)) {
         const res = window.adminStore.deleteSchool(udise);
-        alert(res.message);
+        this._toast(res.message, res.success);
         this.render();
       }
     }
@@ -2099,133 +1839,6 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
     // ═══════════════════════════════════════════════════════
     // MODALS: DEFECT LOGGING & MANAGEMENT
     // ═══════════════════════════════════════════════════════
-
-    openDefectModal() {
-      const store = window.adminStore || {};
-      const schools = (store.state && store.state.schoolsMaster) || [];
-      const hardwareDefs = store.hardwareDefs || {};
-      const hitech = hardwareDefs.HITECH_LAB || [];
-      const smart = hardwareDefs.SMART_CLASSROOM || [];
-
-      // Combine equipment items
-      const itemOptions = [
-        ...hitech.map(i => `<option value="${i.name}">${i.name} (${i.brand})</option>`),
-        ...smart.map(i => `<option value="${i.name}">${i.name} (${i.brand})</option>`),
-        `<option value="Other Hardware Component">Other Hardware Component</option>`
-      ].join('');
-
-
-      this._showModal('adminAddDefectModal', 'Log ICT Hardware Defect / Replacement', `
-        <div style="display: flex; flex-direction: column; gap: 0.85rem; padding: 0.5rem 0;">
-          <div>
-            <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Select School *</label>
-            <input type="text" id="defectSchoolSelect" list="defectSchoolList" autocomplete="off" oninput="window.adminViews.onDefectSchoolChange(this.value)" placeholder="Type the school name or UDISE code, then pick it from the list" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem;">
-            <datalist id="defectSchoolList"></datalist>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
-            <div>
-              <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">UDISE Code</label>
-              <input type="text" id="defectUdise" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="e.g. 33190400501">
-            </div>
-            <div>
-              <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">District</label>
-              <input type="text" id="defectDistrict" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="e.g. NAGAPATTINAM">
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
-            <div>
-              <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Lab Selection</label>
-              <select id="defectLabNo" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem;">
-                <option value="Lab 1">Hi-Tech Lab 1</option>
-                <option value="Lab 2">Hi-Tech Lab 2</option>
-                <option value="Lab 3">Hi-Tech Lab 3</option>
-                <option value="Smart Classroom">Smart Classroom</option>
-              </select>
-            </div>
-            <div>
-              <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Hardware Component *</label>
-              <select id="defectItemName" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem;">
-                ${itemOptions}
-              </select>
-            </div>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
-            <div>
-              <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Defect Condition *</label>
-              <select id="defectType" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem;">
-                <option value="Faulty">⚠️ Faulty (Operational with issues)</option>
-                <option value="Broken">💥 Broken (Completely Down)</option>
-                <option value="Missing">❌ Missing / Stolen</option>
-                <option value="Needs Replacement">🔄 Needs Replacement</option>
-              </select>
-            </div>
-            <div>
-              <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Quantity Defective *</label>
-              <input type="number" id="defectQty" value="1" min="1" max="100" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;">
-            </div>
-          </div>
-
-          <div>
-            <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Inspection Remarks / Root Cause</label>
-            <textarea id="defectRemarks" rows="3" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="Describe physical condition, serial number, error codes, or troubleshooting done..."></textarea>
-          </div>
-        </div>
-      `, () => {
-        const udise = document.getElementById('defectUdise').value.trim();
-        const schoolSelect = document.getElementById('defectSchoolSelect');
-        const selectedSchoolName = (schoolSelect.value || '').split(' (')[0].trim() || 'School';
-        const district = document.getElementById('defectDistrict').value.trim() || 'NAGAPATTINAM';
-        const labNo = document.getElementById('defectLabNo').value;
-        const itemName = document.getElementById('defectItemName').value;
-        const defectType = document.getElementById('defectType').value;
-        const qty = parseInt(document.getElementById('defectQty').value) || 1;
-        const remarks = document.getElementById('defectRemarks').value.trim();
-
-        if (!itemName) { alert('Please select a hardware component'); return; }
-
-        const defectData = {
-          schoolName: selectedSchoolName,
-          udise: udise || 'N/A',
-          district: district,
-          labNo: labNo,
-          itemName: itemName,
-          defectType: defectType,
-          qty: qty,
-          remarks: remarks,
-          reportedBy: 'State Admin'
-        };
-
-        window.adminStore.recordHardwareDefect(udise, defectData);
-        alert(`Hardware defect logged for ${qty}x ${itemName} at ${selectedSchoolName}`);
-        this._closeModal('adminAddDefectModal');
-        this.render();
-      }, 'Save Defect Log');
-    }
-
-    /** Type-ahead for the defect log: searches all schools, fills UDISE and district when one is picked. */
-    onDefectSchoolChange(text) {
-      const value = String(text || '').trim();
-      const db = window.schoolDb;
-      if (!value || !db || !db.ready) return;
-      const list = document.getElementById('defectSchoolList');
-      const code = (value.match(/\b\d{11}\b/) || [])[0];
-      const picked = code ? db.get(code) : null;
-      if (picked) {
-        const uInput = document.getElementById('defectUdise');
-        const dInput = document.getElementById('defectDistrict');
-        if (uInput) uInput.value = picked.udise;
-        if (dInput) dInput.value = picked.district;
-        const typeSel = document.getElementById('defectLabNo');
-        if (typeSel && picked.type === 'SB') typeSel.value = 'Smart Classroom';
-        return;
-      }
-      if (list && value.length >= 3) {
-        list.innerHTML = db.search(value, { limit: 20 }).map(x => '<option value="' + x.schoolName.replace(/"/g, '&quot;') + ' (' + x.district + ') - ' + x.udise + '"></option>').join('');
-      }
-    }
 
     deleteDefect(defectId) {
       if (confirm('Are you sure you want to delete this hardware defect record?')) {

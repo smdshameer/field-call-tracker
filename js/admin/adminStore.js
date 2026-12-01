@@ -546,14 +546,6 @@
       };
     }
 
-    getAllEngineersPerformance() {
-      return (this.state.engineers || [])
-        .filter(e => e.status === 'Active')
-        .map(e => this.getEngineerPerformance(e.empId))
-        .filter(Boolean)
-        .sort((a, b) => b.completionRate - a.completionRate);
-    }
-
     // ─── DATE-FILTERED REPORTS ────────────────────────────
 
     getFilteredCalls(startDate, endDate) {

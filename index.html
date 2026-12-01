@@ -53,11 +53,12 @@
   <script>
     (function () {
       var URLS = {
+        chart: 'https://cdn.jsdelivr.net/npm/chart.js',
         excel: 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js',
         xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
         ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'
       };
-      var GLOBAL = { excel: 'ExcelJS', xlsx: 'XLSX', ocr: 'Tesseract' };
+      var GLOBAL = { chart: 'Chart', excel: 'ExcelJS', xlsx: 'XLSX', ocr: 'Tesseract' };
       var pending = {};
       window.loadLib = function (name) {
         if (window[GLOBAL[name]]) return Promise.resolve(true);
@@ -68,12 +69,14 @@
           s.async = true;
           s.onload = function () {
             resolve(true);
+            if (name === 'chart') { try { if (window.dashboard && window.appStore) window.dashboard.updateDashboard(window.appStore.calls, window.appStore.settings); } catch (e) {} }
           };
           s.onerror = function () { pending[name] = null; resolve(false); };
           document.head.appendChild(s);
         });
         return pending[name];
       };
+      window.loadLib('chart');
       window.addEventListener('load', function () {
         var c = navigator.connection || {};
         var slow = c.saveData || /(^|-)[23]g$/.test(c.effectiveType || '');
@@ -833,10 +836,21 @@
       <div id="topNavbarActionCluster" style="display: flex; align-items: center; gap: 0.35rem; background: var(--bg-card); border: 1.5px solid var(--border-color); padding: 3px 4px; border-radius: 9999px; box-shadow: var(--shadow-xs);">
         
         <!-- TN Schools & Map Button -->
+        <button id="topNavGeoBtn" type="button" onclick="if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory();" class="topbar-action-pill" title="TN Schools Geo-Directory & Map (GPS)" style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; border: none; padding: 0.42rem 0.85rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35); transition: all 0.2s ease;">
+          <i class="fas fa-map-location-dot" style="font-size: 0.9rem;"></i>
+          <span>TN Schools & Map</span>
+        </button>
 
         <!-- Route Planner Button -->
+        <button id="topNavRouteBtn" type="button" onclick="if(typeof window.openRoutePlannerModal==='function') window.openRoutePlannerModal();" class="topbar-action-pill" title="Plan Daily Route" style="background: rgba(245, 158, 11, 0.08); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.35); padding: 0.42rem 0.75rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; transition: all 0.2s ease;">
+          <i class="fas fa-route"></i>
+          <span>Route</span>
+        </button>
 
         <!-- Add Call Button -->
+        <button id="topNavAddCallBtn" type="button" onclick="var m=document.getElementById('addCallModalOverlay'); if(m){ m.classList.add('active'); m.style.display='flex'; }" class="topbar-action-pill" title="Log New Field Call" style="background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; border: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; cursor: pointer; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35); transition: all 0.2s ease;">
+          <i class="fas fa-plus"></i>
+        </button>
 
       </div>
 
@@ -872,6 +886,9 @@
         </button>
 
         <!-- Settings Modal Trigger -->
+        <button id="engineerSettingsBtn" type="button" onclick="window._openEngineerSettingsModal()" class="topbar-icon-btn" title="System Settings & Profile" style="width: 34px; height: 34px; border-radius: 9px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; color: var(--text-primary); cursor: pointer; transition: all 0.15s ease;">
+          <i class="fas fa-cog"></i>
+        </button>
       </div>
 
       <!-- Compact User Profile Pill -->
@@ -883,6 +900,9 @@
           <span id="userNameDisplay" style="font-weight: 700; font-size: 0.8rem; color: var(--text-primary); white-space: nowrap;">Mohamed Shameer</span>
           <span id="userRoleDisplay" style="font-size: 0.66rem; color: var(--text-muted); white-space: nowrap;">Field Engineer (Emp ID: 569)</span>
         </div>
+        <button id="appLogoutBtn" type="button" onclick="window.authStore.logout()" class="btn-logout-icon" style="width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(239,68,68,0.2); background: rgba(239,68,68,0.06); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; cursor: pointer; transition: all 0.2s;" title="Log Out of KS Smart Solutions">
+          <i class="fas fa-right-from-bracket"></i>
+        </button>
       </div>
 
     </div>
@@ -1051,8 +1071,28 @@
       </div>
 
       <!-- Total Conveyance Expense -->
+      <div class="stat-card purple" id="kpiCardConveyance">
+        <div class="stat-card-body">
+          <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span class="stat-label">Conveyance</span>
+            <div class="stat-icon purple"><i class="fas fa-indian-rupee-sign"></i></div>
+          </div>
+          <span class="stat-value" id="kpiConveyance">₹0</span>
+          <span class="stat-sub" id="kpiConveyanceSubtext">0 km travelled</span>
+        </div>
+      </div>
 
       <!-- Avg Ticket Age -->
+      <div class="stat-card red" id="kpiCardAvgAge">
+        <div class="stat-card-body">
+          <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span class="stat-label">Average age</span>
+            <div class="stat-icon red"><i class="fas fa-calendar-day"></i></div>
+          </div>
+          <span class="stat-value" id="kpiAvgAge">149 days</span>
+          <span class="stat-sub">Days since raised</span>
+        </div>
+      </div>
 
       <!-- Total Conveyance Expense -->
       <div class="stat-card purple" id="kpiCardConveyance">
@@ -1081,6 +1121,70 @@
     </section>
 
     <!-- Dashboard Visual Overview (Charts & Tables) -->
+    <section class="dashboard-overview-grid">
+      <!-- 1. Left Side: Block Progress Overview Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i class="fas fa-table"></i>
+            <span>Progress by block</span>
+          </div>
+        </div>
+        <div style="overflow-x: auto; width: 100%;">
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Block Name</th>
+                <th style="text-align: center;">Total</th>
+                <th style="text-align: center;">Done</th>
+                <th>Progress</th>
+              </tr>
+            </thead>
+            <tbody id="blockSummaryTableBody">
+              <!-- Rendered dynamically via dashboard.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. Center: Call Status Distribution Chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i class="fas fa-chart-pie"></i>
+            <span>Calls by status</span>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 3. Right Side: Ticket Category Summary -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <i class="fas fa-layer-group" style="color: var(--primary);"></i>
+            <span>Calls by category</span>
+          </div>
+        </div>
+        <div style="overflow-x: auto; width: 100%;">
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th>Call Category</th>
+                <th style="text-align: center;">Total</th>
+                <th style="text-align: center;">Done</th>
+                <th style="text-align: center;">Rate</th>
+              </tr>
+            </thead>
+            <tbody id="categorySummaryTableBody">
+              <!-- Rendered dynamically via dashboard.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
     <!-- Filter & Search Toolbar -->
     <section class="filter-card">
@@ -1092,9 +1196,57 @@
         </div>
 
         <!-- Filter Selects -->
-        <select id="districtFilter" class="filter-select"><option value="ALL" selected>All districts</option></select>
+        <select id="districtFilter" class="filter-select">
+          <option value="ALL" selected>All Districts (38)</option>
+          <option value="Ariyalur">Ariyalur</option>
+          <option value="Chengalpattu">Chengalpattu</option>
+          <option value="Chennai">Chennai</option>
+          <option value="Coimbatore">Coimbatore</option>
+          <option value="Cuddalore">Cuddalore</option>
+          <option value="Dharmapuri">Dharmapuri</option>
+          <option value="Dindigul">Dindigul</option>
+          <option value="Erode">Erode</option>
+          <option value="Kallakurichi">Kallakurichi</option>
+          <option value="Kancheepuram">Kancheepuram</option>
+          <option value="Kanniyakumari">Kanniyakumari</option>
+          <option value="Karur">Karur</option>
+          <option value="Krishnagiri">Krishnagiri</option>
+          <option value="Madurai">Madurai</option>
+          <option value="Mayiladuthurai">Mayiladuthurai</option>
+          <option value="Nagapattinam">Nagapattinam</option>
+          <option value="Namakkal">Namakkal</option>
+          <option value="Nilgiris">Nilgiris</option>
+          <option value="Perambalur">Perambalur</option>
+          <option value="Pudukkottai">Pudukkottai</option>
+          <option value="Ramanathapuram">Ramanathapuram</option>
+          <option value="Ranipet">Ranipet</option>
+          <option value="Salem">Salem</option>
+          <option value="Sivagangai">Sivagangai</option>
+          <option value="Tenkasi">Tenkasi</option>
+          <option value="Thanjavur">Thanjavur</option>
+          <option value="Theni">Theni</option>
+          <option value="Thoothukudi">Thoothukudi</option>
+          <option value="Tiruchirappalli">Tiruchirappalli</option>
+          <option value="Tirunelveli">Tirunelveli</option>
+          <option value="Tirupathur">Tirupathur</option>
+          <option value="Tiruppur">Tiruppur</option>
+          <option value="Tiruvallur">Tiruvallur</option>
+          <option value="Tiruvannamalai">Tiruvannamalai</option>
+          <option value="Tiruvarur">Tiruvarur</option>
+          <option value="Vellore">Vellore</option>
+          <option value="Viluppuram">Viluppuram</option>
+          <option value="Virudhunagar">Virudhunagar</option>
+        </select>
 
-        <select id="blockFilter" class="filter-select"><option value="ALL">All blocks</option></select>
+        <select id="blockFilter" class="filter-select">
+          <option value="ALL">All Blocks (6)</option>
+          <option value="Nagapattinam">Nagapattinam</option>
+          <option value="Kelvelur">Kelvelur</option>
+          <option value="Thirumarugal">Thirumarugal</option>
+          <option value="Vedaranyam">Vedaranyam</option>
+          <option value="Thalainayar">Thalainayar</option>
+          <option value="Keezhaiyur">Keezhaiyur</option>
+        </select>
 
         <select id="statusFilter" class="filter-select">
           <option value="ALL">All Statuses</option>
@@ -1103,6 +1255,14 @@
           <option value="In Progress">In Progress</option>
           <option value="Completed">Completed</option>
           <option value="Incomplete">Incomplete</option>
+        </select>
+
+        <select id="categoryFilter" class="filter-select">
+          <option value="ALL">All Categories</option>
+          <option value="HELPLINE TICKET">Helpline Ticket</option>
+          <option value="TICKETING TOOL TICKET">Ticketing Tool Ticket</option>
+          <option value="GOOGLE FORM - AI">Google Form - AI</option>
+          <option value="KS SMART">KS Smart</option>
         </select>
 
         <button id="resetFiltersBtn" class="btn btn-outline btn-sm">
@@ -2102,7 +2262,7 @@
   <script src="js/admin/adminViews.js?v=2.17"></script>
   <script src="js/app.js?v=112.3"></script>
   <script src="js/tracker.js?v=113.3"></script>
-  <script src="js/dashboard.js?v=112.0"></script>
+  <script src="js/dashboard.js?v=112.1"></script>
   <script src="js/export.js?v=112.3"></script>
   <script src="js/import.js?v=111.1"></script>
   <script src="js/routePlanner.js?v=112.0"></script>
@@ -2588,6 +2748,95 @@
           tbody.innerHTML = html;
         }
 
+        // 2. Check if block summary is empty
+        var blockBody = document.getElementById('blockSummaryTableBody');
+        if (blockBody && blockBody.children.length === 0) {
+          console.log('[FALLBACK] Block summary empty — rendering');
+          var blocks = ['Keezhaiyur', 'Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Thalainayar', 'Vedaranyam'];
+          var bhtml = '';
+          blocks.forEach(function(b) {
+            var bCalls = calls.filter(function(c) { return c.block === b; });
+            var bComp = bCalls.filter(function(c) { return c.status === 'Completed'; }).length;
+            var pct = bCalls.length > 0 ? Math.round((bComp / bCalls.length) * 100) : 0;
+            bhtml += '<tr><td style="font-weight:700;">' + b + '</td>' +
+              '<td style="text-align:center;font-weight:600;">' + bCalls.length + '</td>' +
+              '<td style="text-align:center;font-weight:600;color:var(--status-completed-text);">' + bComp + '</td>' +
+              '<td><div class="progress-bar-container" style="width:70px;height:6px;margin-right:0.35rem;">' +
+              '<div class="progress-bar-fill" style="width:' + pct + '%;background:' + (pct === 100 ? '#10b981' : '#2563eb') + '"></div></div>' +
+              '<span style="font-weight:700;font-size:0.75rem;">' + pct + '%</span></td></tr>';
+          });
+          blockBody.innerHTML = bhtml;
+        }
+
+        // 3. Check if category summary is empty
+        var catBody = document.getElementById('categorySummaryTableBody') || document.getElementById('techSummaryTableBody');
+        if (catBody && catBody.children.length === 0) {
+          console.log('[FALLBACK] Category summary empty — rendering');
+          var catMap = {};
+          calls.forEach(function(c) {
+            var cat = (c.category || 'TICKETING TOOL TICKET').trim().toUpperCase();
+            if (!catMap[cat]) catMap[cat] = { name: cat, total: 0, completed: 0 };
+            catMap[cat].total++;
+            if (c.status === 'Completed') catMap[cat].completed++;
+          });
+          var catList = Object.keys(catMap).map(function(k) { return catMap[k]; }).sort(function(a,b) { return b.total - a.total; });
+          var chtml = '';
+          catList.forEach(function(c) {
+            var rate = c.total > 0 ? Math.round((c.completed / c.total) * 100) : 0;
+            chtml += '<tr><td style="font-weight:700;font-size:0.73rem;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + c.name + '">' + c.name + '</td>' +
+              '<td style="text-align:center;font-weight:600;">' + c.total + '</td>' +
+              '<td style="text-align:center;font-weight:600;color:var(--status-completed-text);">' + c.completed + '</td>' +
+              '<td style="text-align:center;font-weight:700;">' + rate + '%</td></tr>';
+          });
+          catBody.innerHTML = chtml;
+        }
+
+        // 3.5 Render Chart.js Doughnut Status Chart (Center Ellipse)
+        var ctx = document.getElementById('statusChart');
+        if (ctx && typeof Chart !== 'undefined') {
+          var completedCount = calls.filter(function(c) { return c.status === 'Completed'; }).length;
+          var inProgressCount = calls.filter(function(c) { return c.status === 'In Progress'; }).length;
+          var notStartedCount = calls.filter(function(c) { return c.status === 'Not Started'; }).length;
+          var incompleteCount = calls.filter(function(c) { return c.status === 'Incomplete'; }).length;
+          var chartData = [completedCount, inProgressCount, notStartedCount, incompleteCount];
+
+          try {
+            var existing = Chart.getChart(ctx);
+            if (existing) {
+              existing.data.datasets[0].data = chartData;
+              existing.update();
+            } else {
+              window._fallbackChartRef = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                  labels: ['Completed', 'In Progress', 'Not Started', 'Incomplete'],
+                  datasets: [{
+                    data: chartData,
+                    backgroundColor: ['#10b981', '#f59e0b', '#6366f1', '#f43f5e'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                  }]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: {
+                      position: 'right',
+                      labels: {
+                        font: { family: 'Plus Jakarta Sans', weight: 'bold', size: 11 }
+                      }
+                    }
+                  },
+                  cutout: '65%'
+                }
+              });
+            }
+          } catch(chartErr) {
+            console.warn('[FALLBACK CHART NOTICE]', chartErr);
+          }
+        }
+
         // Also trigger dashboard update if available
         if (window.dashboard && typeof window.dashboard.updateDashboard === 'function') {
           try {
@@ -2744,23 +2993,18 @@
         } else {
           sidebarList.innerHTML =
             head('Daily work') +
-            item('dashboard', 'fa-list-check', 'My calls', 'My tickets and the numbers', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
+            item('dashboard', 'fa-chart-pie', 'My dashboard', 'My calls, numbers and charts', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
             item('add', 'fa-plus', 'Add a call', 'Create a new support ticket', "window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })") +
+            (window.appSettings && !window.appSettings.contactsOn('ai') ? '' : item('ai', 'fa-address-book', 'AI contacts', 'Phone numbers in my district', "window.openModalFromSidebar(function(){ window.openAiContacts(); })", 'aiContactsBtn')) +
+            item('geo', 'fa-map-location-dot', 'School map', 'Find schools and road km', "window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })", 'geoDirectoryBtn') +
+            (window._hasSharedDistrict ? item('teamplan', 'fa-people-arrows', 'Team plan', 'Who takes which ticket in a shared district', "window.openModalFromSidebar(function(){ window.openTeamPlan(); })", 'teamPlanBtn') : '') +
             item('route', 'fa-route', 'Plan today\'s route', 'Order the visits, see the travel', "window.openModalFromSidebar(window.openRoutePlannerModal)", 'routePlannerBtn') +
             item('share', 'fa-paper-plane', 'Share daily report', 'WhatsApp message and visit slip', "window.openModalFromSidebar(window.openShareModal)", 'shareReportBtn') +
-            (window._hasSharedDistrict ? item('teamplan', 'fa-people-arrows', 'Team plan', 'Who takes which ticket in a shared district', "window.openModalFromSidebar(function(){ window.openTeamPlan(); })", 'teamPlanBtn') : '') +
-            head('Find and export') +
-            (function () {   // one entry for schools, AI phone numbers and road km (the map shows both)
-              var finderOn = !window.appSettings || window.appSettings.featureOn('distanceFinder');
-              var aiOn = !window.appSettings || window.appSettings.contactsOn('ai');
-              if (finderOn) return item('geo', 'fa-map-location-dot', 'Contacts and map', 'A school, its AI phone number and road km', "window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })", 'geoDirectoryBtn');
-              if (aiOn) return item('ai', 'fa-address-book', 'AI contacts', 'Phone numbers in my district', "window.openModalFromSidebar(function(){ window.openAiContacts(); })", 'aiContactsBtn');
-              return '';
-            })() +
+            head('Files and help') +
             item('import', 'fa-file-import', 'Import calls', 'From an Excel file', "window.openModalFromSidebar(function(){ var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); })", 'importCallsBtn') +
             item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "window.openModalFromSidebar(function(){ if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); })", 'exportExcelBtn') +
-            head('Help and account') +
             item('guide', 'fa-circle-question', 'How to use the app', 'Step-by-step guide', "window.openModalFromSidebar(window.openOnboardingGuide)") +
+            head('My account') +
             item('account', 'fa-gear', 'Settings', 'My profile, base location and password', "window.openModalFromSidebar(function(){ window._openEngineerSettingsModal(); })") +
             item('signout', 'fa-right-from-bracket', 'Sign out', 'Leave this device', "window.closeAppSidebar(); window.authStore.logout();");
         }
@@ -4638,7 +4882,7 @@
     })();
   </script>
 
-  <script src="js/layout.js?v=2.7"></script>
+  <script src="js/layout.js?v=2.6"></script>
 </body>
 </html>
 

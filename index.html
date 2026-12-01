@@ -1504,6 +1504,17 @@
               <textarea id="editMissingMaterials" class="form-control" placeholder="e.g. UPS 3KVA battery wiring pending by Installation Team, 24-Port Switch missing from Vendor..." style="font-size: 0.8rem; height: 50px;"></textarea>
               <span style="font-size: 0.71rem; color: var(--text-muted);">Report items missing from vendor or pending tasks for Installation Team.</span>
             </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="editEscalationFlag" style="font-weight: 700; font-size: 0.76rem;">🚩 Manager Follow-Up & Escalation Action</label>
+              <select id="editEscalationFlag" class="form-control" style="font-size: 0.8rem;">
+                <option value="NONE">NONE (Normal Repair / Resolved)</option>
+                <option value="INSTALLATION_PENDING">📦 REQUIRES INSTALLATION TEAM ACTION (UPS/Wiring Pending)</option>
+                <option value="MATERIAL_REQUIRED">🛒 REQUIRES MATERIAL DISPATCH (Spares/Hardware Pending)</option>
+                <option value="VENDOR_REPLACEMENT">⚠️ REQUIRES VENDOR REPLACEMENT (Warranty/Hardware Failure)</option>
+                <option value="NEW_TICKET_LOG">🔍 A NEW COMPLAINT IS NEEDED (the head will raise it)</option>
+              </select>
+            </div>
           </div>
 
           <div class="form-group">

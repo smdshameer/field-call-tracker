@@ -4660,6 +4660,24 @@
       }
     };
 
+          });
+          var ws = XLSX.utils.json_to_sheet(rows);
+          var wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Missing Materials");
+          XLSX.writeFile(wb, 'Weekly_Missing_Materials_' + todayStr + '.xlsx');
+        } else {
+          alert('Weekly report exported!');
+        }
+      } catch(err) {
+        console.error('[EXPORT WEEKLY MISSING ERROR]', err);
+        alert('Error exporting Weekly Missing Materials. Please retry.');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origText || '<i class="fas fa-file-excel"></i> Export Weekly Missing Materials (.xlsx)';
+        }
+      }
+    };
 
     // Auto populate on page readiness
     if (document.readyState === 'loading') {

@@ -398,8 +398,6 @@ class FieldCallTracker {
           remark: getV('editRemark', ''),
           ownCashSpent: parseFloat(getV('editOwnCashSpent', 0)) || 0,
           ownCashReason: getV('editOwnCashReason', ''),
-          addlIssues: getV('editAddlIssues', ''),
-          missingMaterials: getV('editMissingMaterials', ''),
           reasonIncomplete: getV('editReasonIncomplete', ''),
           hmName: getV('editHmName', ''),
           hmSignedSheet: this.activeHmSignedSheet || '',
@@ -896,8 +894,6 @@ class FieldCallTracker {
       setV('editRemark', call.remark || 'All equipments working fine');
       setV('editOwnCashSpent', (call.ownCashSpent !== undefined && call.ownCashSpent !== null) ? call.ownCashSpent : '');
       setV('editOwnCashReason', call.ownCashReason || '');
-      setV('editAddlIssues', call.addlIssues || '');
-      setV('editMissingMaterials', call.missingMaterials || '');
       setV('editHmName', call.hmName || '');
       setV('editReasonIncomplete', call.reasonIncomplete || '');
 
@@ -1357,16 +1353,6 @@ class FieldCallTracker {
         ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:#0284c7; color:#fff; cursor:pointer;" onclick="window.tracker.viewSitePhoto(${c.id})" title="Click to view ${pCount} On-Site Photo(s)"><i class="fas fa-camera"></i> ${pCount > 1 ? `${pCount} Photos` : 'Site Photo'}</span></div>` 
         : '';
 
-      let escalationBadgeHTML = '';
-      if (c.escalationFlag === 'INSTALLATION_PENDING') {
-        escalationBadgeHTML = `<div style="margin-top:0.25rem;"><span class="badge" style="background:#f59e0b; color:#ffffff;" title="Installation Team action required (UPS/Wiring)"><i class="fas fa-boxes"></i> Installation Pending</span></div>`;
-      } else if (c.escalationFlag === 'MATERIAL_REQUIRED' || (c.missingMaterials && c.missingMaterials.trim())) {
-        escalationBadgeHTML = `<div style="margin-top:0.25rem;"><span class="badge" style="background:#d97706; color:#ffffff;" title="Materials / Spares needed from vendor"><i class="fas fa-shopping-cart"></i> Material Needed</span></div>`;
-      } else if (c.escalationFlag === 'VENDOR_REPLACEMENT') {
-        escalationBadgeHTML = `<div style="margin-top:0.25rem;"><span class="badge" style="background:#ef4444; color:#ffffff;" title="Vendor replacement required"><i class="fas fa-exclamation-triangle"></i> Vendor Replace</span></div>`;
-      } else if (c.addlIssues && c.addlIssues.trim()) {
-        escalationBadgeHTML = `<div style="margin-top:0.25rem;"><span class="badge" style="background:#8b5cf6; color:#ffffff;" title="Additional on-site issues reported"><i class="fas fa-search-plus"></i> Addl Issue Found</span></div>`;
-      }
 
       const rowStyle = isTodayCall ? 'style="background: rgba(239, 68, 68, 0.04); border-left: 3px solid #ef4444;"' : '';
       const ageN = parseInt(c.ageDays, 10) || 0;
@@ -1388,7 +1374,6 @@ class FieldCallTracker {
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.2rem;">
               ${hmBadgeHTML}
               ${sitePhotoBadgeHTML}
-              ${escalationBadgeHTML}
             </div>
           </td>
           <td class="td-place">

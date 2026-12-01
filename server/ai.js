@@ -75,11 +75,12 @@ export async function handleAiRoutes(request, env, url) {
 
       // Reporting Head corrects a phone number / name; history is kept
       if (p === "/api/ai-directory/fix" && request.method === "POST") {
-        if (!isHead) return J({ success: false, error: "Forbidden" }, 403);
+        if (!isHead && !(await getSettings(env)).values.contacts.engineersCanEdit) return J({ success: false, error: "Only the Reporting Head can change numbers" }, 403);
         const b = await request.json();
         const index = (await env.CALLS_KV.get("ai_dir:index", { type: "json" })) || [];
         const hit = pickDistrict(index, b.district);
         if (!hit || !b.id || !b.hub) return J({ success: false, error: "Bad request" }, 400);
+        if (!isHead) { const own = pickDistrict(index, session.district); if (!own || own.district !== hit.district) return J({ success: false, error: "You can change numbers of your own district only" }, 403); }
         const phone = cleanPhone(b.phone);
         if (phone === null) return J({ success: false, error: "Phone must be a 10-digit mobile number" }, 400);
         const fkey = "ai_fix:" + norm(hit.district);

@@ -44,7 +44,7 @@ test("HM corrections: head only, validated, history kept, survive re-upload", as
   const eng = (await call2("POST", "/api/login", { identifier: "e@x.co", password: "engpass123" })).data.token;
   const head = (await call2("POST", "/api/login", { identifier: "h@x.co", password: "headpass123" })).data.token;
   const fix = { district: "NAGAPATTINAM", udise: "33190000001", phone: "98765 43210", name: "Asha Kumar", note: "new HM" };
-  assert.equal((await call2("POST", "/api/hm-directory/fix", fix, eng)).status, 403);
+  assert.equal((await call2("POST", "/api/hm-directory/fix", { ...fix, district: "MADURAI" }, eng)).status, 403); // engineer: own district only
   assert.equal((await call2("POST", "/api/hm-directory/fix", { ...fix, phone: "123" }, head)).status, 400);
   assert.equal((await call2("POST", "/api/hm-directory/fix", fix, head)).data.fix.phone, "9876543210");
   await call2("POST", "/api/hm-directory/fix", { ...fix, phone: "9123456780" }, head);

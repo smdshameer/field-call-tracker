@@ -6,7 +6,7 @@
 (function () {
   const DEFAULTS = {
     distance: { roadFactor: 1.35, ratePerKm: 5, dailyTarget: 3 },
-    contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersOtherDistricts: false },
+    contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersCanEdit: true, engineersOtherDistricts: false },
     features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },
     accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
     allocation: { auto: true },
@@ -76,6 +76,7 @@
         : !!(this.values.contacts.engineersSeeAi && this.values.features.aiContacts);
     }
 
+    canEdit() { return this.isHead() || !!this.values.contacts.engineersCanEdit; }
     canReport() { return this.isHead() || !!this.values.contacts.engineersCanReport; }
     roadFactor() { return this.values.distance.roadFactor; }
 

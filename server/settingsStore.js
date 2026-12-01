@@ -5,7 +5,7 @@
 
 export const DEFAULTS = {
   distance: { roadFactor: 1.35, ratePerKm: 5, dailyTarget: 3 },
-  contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersOtherDistricts: false },
+  contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersCanEdit: true, engineersOtherDistricts: false },
   features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },   // engineerImport: Import calls for engineers (the Reporting Head always has it)
   accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
   allocation: { auto: true },   // new tickets of districts shared by several engineers go to the nearest base
@@ -22,7 +22,7 @@ const RULES = {
     ratePerKm: (v) => typeof v === "number" && v >= 0 && v <= 100 && Math.round(v * 100) / 100,
     dailyTarget: int(1, 50),
   },
-  contacts: { engineersSeeAi: bool, engineersSeeHm: bool, engineersCanReport: bool, engineersOtherDistricts: bool },
+  contacts: { engineersSeeAi: bool, engineersSeeHm: bool, engineersCanReport: bool, engineersCanEdit: bool, engineersOtherDistricts: bool },
   features: { routePlanner: bool, distanceFinder: bool, aiContacts: bool, hmContacts: bool, engineerImport: bool },
   accounts: {
     allowSignup: bool,

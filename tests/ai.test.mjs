@@ -42,7 +42,7 @@ test("AI corrections: only the head can fix, history kept, survives re-upload, e
   const head = (await call("POST", "/api/login", { identifier: "h@x.co", password: "headpass123" })).data.token;
   const fix = { district: "NAGAPATTINAM", id: "AI1", hub: "33190000001", phone: "98765 43210", name: "Asha K", note: "number changed" };
 
-  assert.equal((await call("POST", "/api/ai-directory/fix", fix, eng)).status, 403);            // engineer cannot fix
+  assert.equal((await call("POST", "/api/ai-directory/fix", { ...fix, district: "THOOTHUKKUDI" }, eng)).status, 403);  // engineer cannot fix another district
   assert.equal((await call("POST", "/api/ai-directory/fix", fix)).status, 401);                 // anonymous cannot
   assert.equal((await call("POST", "/api/ai-directory/fix", { ...fix, phone: "12345" }, head)).status, 400); // bad number
   const ok = await call("POST", "/api/ai-directory/fix", fix, head);

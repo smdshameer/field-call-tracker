@@ -90,6 +90,15 @@
         if (f.name) a.name = f.name;
         a.fixed = { at: f.at, byName: f.byName, note: f.note };
       }
+      // an AI added by hand for a school that had none (fix key "ADD-<udise>|<udise>")
+      for (const [key, f] of Object.entries(fixes)) {
+        const m = /^ADD-(\d{11})\|/.exec(key);
+        if (!m || !(f.phone || f.name)) continue;
+        const sc = window.schoolDb && window.schoolDb.get(m[1]);
+        const a = { id: 'ADD-' + m[1], name: f.name || 'AI', phone: f.phone || '', hub: m[1], hubName: sc ? sc.schoolName : '', block: sc ? sc.block : '', spokes: [], added: true, fixed: { at: f.at, byName: f.byName, note: f.note } };
+        ais.push(a);
+        add(m[1], { ai: a, role: 'hub' });
+      }
       // schools the Reporting Head assigned to an AI
       const assignments = data.assignments || {};
       const byKey = new Map(ais.map((a) => [a.id + '|' + a.hub, a]));
@@ -150,6 +159,13 @@
       if (data.fix.name) ai.name = data.fix.name;
       ai.fixed = { at: data.fix.at, byName: data.fix.byName, note: data.fix.note };
       return ai;
+    }
+
+    /** Add an AI (name and number) for a school that has none. */
+    async addForSchool(district, udise, change) {
+      await this._send('fix', { district, id: 'ADD-' + udise, hub: udise, phone: change.phone, name: change.name, note: change.note });
+      this.docs.delete(norm(district));
+      return this.ensure(district);
     }
 
     /** Anyone signed in: tell the Reporting Head a number is wrong or missing. */

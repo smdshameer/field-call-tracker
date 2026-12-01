@@ -1324,7 +1324,15 @@
       const s = this.schools.find(x => x.udise === f.udise);
       try {
         if (f.kind === 'hm-fix') {
-          await window.hmDirectory.saveFix(this.selectedDistrict, f.udise, { phone: v('dfPhone'), name: v('dfName'), note: v('dfNote') });
+          await window.hmDirectory.saveFix(this.effDistrict(), f.udise, { phone: v('dfPhone'), name: v('dfName'), note: v('dfNote') });
+        } else if (f.kind === 'ai-fix') {
+          const am = window.aiDirectory.mainAiFor(f.udise);
+          if (!am) throw new Error('No AI to change.');
+          await window.aiDirectory.saveFix(this.effDistrict(), am.ai, { phone: v('dfPhone'), name: v('dfName') || am.ai.name, note: v('dfNote') });
+        } else if (f.kind === 'ai-add') {
+          if (!v('dfName')) throw new Error('Enter the AI name.');
+          if (!v('dfPhone')) throw new Error('Enter the AI phone number.');
+          await window.aiDirectory.addForSchool(this.effDistrict(), f.udise, { phone: v('dfPhone'), name: v('dfName'), note: v('dfNote') });
         } else if (f.kind === 'hm-report') {
           const hm = window.hmDirectory.hmFor(f.udise);
           await window.aiDirectory.reportProblem(this.selectedDistrict, { id: 'HM', hub: f.udise, name: (hm && hm.name) || (s && s.schoolName) || 'HM' }, { kind: 'hm', note: v('dfNote'), suggestedPhone: v('dfPhone') });
@@ -1355,18 +1363,19 @@
       if (!f || f.udise !== s.udise) return '';
       const inp = 'height:38px;border-radius:8px;border:1.5px solid var(--border-color,#cbd5e1);padding:0 .6rem;font-size:.85rem;min-width:0;flex:1 1 150px';
       const hm = window.hmDirectory ? window.hmDirectory.hmFor(s.udise) : null;
-      const titles = { 'hm-fix': 'Correct the headmaster', 'hm-report': 'Report a wrong or missing headmaster number', 'gps-fix': 'Correct this school\'s location', 'gps-report': 'Report a wrong location' };
+      const titles = { 'ai-fix': 'Change the AI name or number', 'ai-add': 'Add the AI of this school', 'hm-fix': 'Add or change the headmaster', 'hm-report': 'Report a wrong or missing headmaster number', 'gps-fix': 'Correct this school\'s location', 'gps-report': 'Report a wrong location' };
       let fields = '';
       if (f.kind === 'hm-fix') fields = '<input id="dfPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="Phone (10 digits, empty = remove)" value="' + (hm ? hm.phone : '') + '" style="' + inp + '"><input id="dfName" type="text" placeholder="Headmaster name" value="' + (hm && hm.name ? hm.name.replace(/"/g, '&quot;') : '') + '" style="' + inp + '">';
+      if (f.kind === 'ai-fix' || f.kind === 'ai-add') { const am = f.kind === 'ai-fix' && window.aiDirectory ? window.aiDirectory.mainAiFor(s.udise) : null; const a0 = am ? am.ai : null; fields = '<input id="dfName" type="text" placeholder="AI name" value="' + (a0 ? a0.name.replace(/"/g, '&quot;') : '') + '" style="' + inp + '"><input id="dfPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="Phone (10 digits' + (f.kind === 'ai-fix' ? ', empty = remove' : '') + ')" value="' + (a0 && a0.phone ? a0.phone : '') + '" style="' + inp + '">'; }
       if (f.kind === 'hm-report') fields = '<input id="dfPhone" type="tel" inputmode="numeric" maxlength="14" placeholder="Correct phone, if you know it" style="' + inp + '">';
       if (f.kind === 'gps-fix' || f.kind === 'gps-report') fields = '<input id="dfPlace" type="text" placeholder="' + (f.kind === 'gps-fix' ? 'Correct location: paste coordinates or a Google Maps link' : 'Correct location, if you know it (coordinates or Google Maps link)') + '" style="' + inp + ';flex:1 1 100%">';
-      const note = '<input id="dfNote" type="text" maxlength="200" placeholder="' + (f.kind.endsWith('fix') ? 'Note (optional): why it changed' : 'What is wrong?') + '" style="' + inp + ';flex:none;width:100%">';
+      const note = '<input id="dfNote" type="text" maxlength="200" placeholder="' + (f.kind.endsWith('fix') || f.kind === 'ai-add' ? 'Note (optional): where the number came from' : 'What is wrong?') + '" style="' + inp + ';flex:none;width:100%">';
       return '<div style="width:100%;display:flex;flex-direction:column;gap:.45rem;padding:.6rem;border-radius:10px;background:#f1f5f9;margin-top:.3rem">' +
         '<div style="font-weight:800;font-size:.85rem">' + titles[f.kind] + '</div>' +
         (f.kind.startsWith('gps') && s.lat !== null && s.lat !== undefined ? '<div style="font-size:.75rem;color:var(--text-muted,#64748b)">Now: ' + s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) + ' (<a href="' + (window.getSchoolMapUrl ? window.getSchoolMapUrl(s.udise, s.schoolName) : '#') + '" target="_blank" rel="noopener">see on map</a>)</div>' : '') +
         '<div style="display:flex;gap:.4rem;flex-wrap:wrap">' + fields + '</div>' + note +
         (this.aiFormError ? '<div style="color:#b91c1c;font-weight:700;font-size:.8rem">' + this.aiFormError + '</div>' : '') +
-        '<div style="display:flex;gap:.4rem"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.submitDataForm()">' + (f.kind.endsWith('fix') ? 'Save' : 'Send report') + '</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.closeDataForm()">Cancel</button></div></div>';
+        '<div style="display:flex;gap:.4rem"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.submitDataForm()">' + (f.kind.endsWith('fix') || f.kind === 'ai-add' ? 'Save' : 'Send report') + '</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.closeDataForm()">Cancel</button></div></div>';
     }
 
     openAssignForm(udise) { this.assignFor = udise; this.aiFormError = ''; this.updateSchoolListUI(); }
@@ -1608,7 +1617,7 @@
       }
       if (!list.length) return '<div class="gd-empty"><i class="fas fa-user-slash"></i><div class="gd-empty-t">No school or HM matches</div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.clearFilters()">Clear filters</button></div>';
       const LIMIT = this.cardLimit || 60;
-      const head = !!(window.authStore && window.authStore.isReportingHead());
+      const canEdit = window.appSettings ? window.appSettings.canEdit() : !!(window.authStore && window.authStore.isReportingHead());
       const rows = list.slice(0, LIMIT).map(({ s, hm }) => {
         const u = String(s.udise);
         const am = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(u) : null;
@@ -1619,20 +1628,23 @@
           (hm ? '<div class="sc-name">' + esc(hm.name || 'Not named') + '</div><div class="sc-phone">' + esc(hm.phone) + '</div>' +
                 '<div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hm.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
                 '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hm.phone, msg) + '" title="WhatsApp the headmaster"><i class="fab fa-whatsapp"></i></a>' +
-                (head ? '<button type="button" class="gd-btn gd-icon" title="Correct the HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
+                (canEdit ? '<button type="button" class="gd-btn gd-icon" title="Correct the HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
                       : '<button type="button" class="gd-btn gd-icon" title="Report a wrong HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i></button>') + '</div>'
               : '<div class="sc-none">No number on file</div>' +
-                '<div class="sc-btns">' + (head ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add</button>'
+                '<div class="sc-btns">' + (canEdit ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add</button>'
                       : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Report</button>') + '</div>') + '</div>';
         const aiCell = '<div class="sc-cell"><div class="sc-who">Academic Instructor (AI)</div>' +
           (ai ? '<div class="sc-name">' + esc(ai.name) + '</div>' +
                 (ai.phone ? '<div class="sc-phone">' + esc(ai.phone) + '</div><div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.aiDirectory.telUrl(ai.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
                             '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.aiDirectory.whatsappUrl(ai.phone) + '" title="WhatsApp the AI"><i class="fab fa-whatsapp"></i></a></div>'
                           : '<div class="sc-none">No number on file</div>')
-              : '<div class="sc-none">No AI listed</div>') + '</div>';
+              : '<div class="sc-none">No AI listed</div>') +
+          (canEdit ? '<div class="sc-btns">' + (ai ? '<button type="button" class="gd-btn gd-icon" title="Change the AI name or number" onclick="window.tnGeoDirectory.openDataForm(\'ai-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
+                                                    : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'ai-add\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add AI</button>') + '</div>' : '') + '</div>';
         return '<div class="sc-row">' +
           '<div class="sc-cell sc-school"><div class="sc-school-name">' + esc(s.schoolName || 'School') + '</div><div class="sc-sub">UDISE ' + u + (s.block ? ' &middot; ' + esc(s.block) : '') + '</div></div>' +
-          hmCell + aiCell + '</div>';
+          hmCell + aiCell +
+          (this.dataForm && this.dataForm.udise === u ? '<div style="grid-column:1 / -1">' + this.dataFormHtml(s) + '</div>' : '') + '</div>';
       }).join('');
       const headerRow = '<div class="sc-head"><div>School</div><div>Headmaster (HM)</div><div>Academic Instructor (AI)</div></div>';
       const more = list.length - LIMIT;

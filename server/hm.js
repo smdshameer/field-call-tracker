@@ -43,12 +43,14 @@ export async function handleHmRoutes(request, env, url) {
     if (p === "/api/hm-directory/fix" && request.method === "POST") {
       const session = await authenticate(request, env);
       if (!session) return J({ success: false, error: "Unauthorized" }, 401);
-      if (session.role !== "REPORTING_HEAD") return J({ success: false, error: "Forbidden" }, 403);
+      const isHead = session.role === "REPORTING_HEAD";
+      if (!isHead && !(await getSettings(env)).values.contacts.engineersCanEdit) return J({ success: false, error: "Only the Reporting Head can change numbers" }, 403);
       const b = await request.json();
       const index = (await env.CALLS_KV.get("hm_dir:index", { type: "json" })) || [];
       const hit = pickDistrict(index, b.district);
       const udise = String(b.udise || "");
       if (!hit || !/^\d{11}$/.test(udise)) return J({ success: false, error: "Bad request" }, 400);
+      if (!isHead) { const own = pickDistrict(index, session.district); if (!own || own.district !== hit.district) return J({ success: false, error: "You can change numbers of your own district only" }, 403); }
       const d = String(b.phone == null ? "" : b.phone).replace(/\D/g, "").slice(-10);
       if (d !== "" && !/^[6-9]\d{9}$/.test(d)) return J({ success: false, error: "Phone must be a 10-digit mobile number" }, 400);
       const users = (await env.CALLS_KV.get("auth_users_v1", { type: "json" })) || [];

@@ -127,7 +127,7 @@
             title: 'School & AI Contact Directory',
             icon: 'fa-address-book',
             sub: 'AI (ICT instructor) phone numbers for every district, from the department Excel files',
-            actionBtn: `<button type="button" onclick="if(window.tnGeoDirectory){window.tnGeoDirectory.view='ai';window.openTnSchoolGeoDirectory();}" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none;"><i class="fas fa-address-book"></i> Open AI contacts</button>`
+            actionBtn: `<button type="button" onclick="if(window.tnGeoDirectory){window.openHmContacts();}" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none;"><i class="fas fa-address-book"></i> Open school contacts</button>`
           },
           'assets': {
             title: 'Hardware defects',
@@ -990,7 +990,7 @@
           '<td style="padding: 0.7rem 1rem;' + (d.noPhone ? 'color:#b45309;font-weight:700' : '') + '">' + (d.noPhone == null ? '' : d.noPhone) + '</td>' +
           '<td style="padding: 0.7rem 1rem;">' + (d.uncovered == null ? '' : d.uncovered) + '</td>' +
           '<td style="padding: 0.7rem 1rem; text-align: right; white-space: nowrap;">' +
-            '<button type="button" class="btn btn-xs btn-primary" style="font-weight: 700; margin-right: 0.35rem;" onclick="window.adminViews.openAiContacts(\'' + name + '\')"><i class="fas fa-address-book"></i> Open AI contacts</button>' +
+            '<button type="button" class="btn btn-xs btn-primary" style="font-weight: 700; margin-right: 0.35rem;" onclick="window.adminViews.openAiContacts(\'' + name + '\')"><i class="fas fa-address-book"></i> Open school contacts</button>' +
             '<button type="button" class="btn btn-xs btn-outline" style="font-weight: 700; margin-right: 0.35rem;" onclick="window.aiDirectory.exportCsv(\'' + name + '\')"><i class="fas fa-download"></i> Download</button>' +
             '<button type="button" class="btn btn-xs btn-outline" style="font-weight: 700;" onclick="window.aiDirectory.exportGapsCsv(\'' + name + '\')" title="What is missing in this district"><i class="fas fa-list-check"></i> Gaps list</button>' +
           '</td></tr>';

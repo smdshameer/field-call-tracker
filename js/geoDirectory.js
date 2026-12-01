@@ -1857,13 +1857,8 @@
       <div class="gd-card ${aiView || hmView ? 'ai' : ''} ${tripView ? 'trip' : ''}">
         <div class="gd-head">
           <i class="fas fa-ruler-combined" style="font-size:1.3rem"></i>
-          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : hmView ? 'School contacts' : 'Distance Finder'}</h2>
+          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : hmView ? 'School contacts' : 'School location'}</h2>
           ${tripView ? '<button type="button" class="gd-seg on" onclick="window.tnGeoDirectory.closeTrip()"><i class="fas fa-arrow-left"></i> Back</button>' : ''}
-          <span class="gd-segs" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.4);${tripView ? 'display:none' : ''}">
-            <button type="button" class="gd-seg ${aiView || hmView ? '' : 'on'}" onclick="window.tnGeoDirectory.setView('schools')">Distances</button>
-            <button type="button" class="gd-seg ${aiView ? 'on' : ''}" style="${aiOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('ai')">AI contacts</button>
-            <button type="button" class="gd-seg ${hmView ? 'on' : ''}" style="${hmOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('hm')">School contacts</button>
-          </span>
           <button type="button" class="gd-x" onclick="window.tnGeoDirectory.closeModal()" aria-label="Close">&times;</button>
         </div>
         <div class="gd-body">
@@ -1946,6 +1941,7 @@
   window.openTnSchoolGeoDirectory = function(prefill) {
     if (window.appSettings && !window.appSettings.featureOn('distanceFinder')) { alert('The distance finder has been switched off by the Reporting Head.'); return; }
     if (window.tnGeoDirectory) {
+      window.tnGeoDirectory.view = 'schools'; window.tnGeoDirectory.trip = null;
       window.tnGeoDirectory.openModal(prefill);
     }
   };

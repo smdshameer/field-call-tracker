@@ -1776,6 +1776,24 @@
       if (badge) badge.innerHTML = this.summaryHtml(filtered);
     }
 
+    /** Reporting Head: the schools currently listed in School contacts as a CSV (opens in Excel). */
+    exportContactsCsv() {
+      const list = this.getFilteredHms();
+      if (!list || !list.length) { this.noteMsg = 'Choose a district first.'; return; }
+      const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const rows = [['District', 'Block', 'UDISE', 'School', 'HM name', 'HM phone', 'AI name', 'AI phone']];
+      for (const { s, hm } of list) {
+        const m = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(s.udise) : null;
+        const ai = m ? m.ai : null;
+        rows.push([s.district, s.block, s.udise, s.schoolName, hm ? hm.name : '', hm ? hm.phone : '', ai ? ai.name : '', ai ? ai.phone : '']);
+      }
+      const csv = '﻿' + rows.map(r => r.map(q).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'school-contacts-' + String(this.effDistrict()).toLowerCase().replace(/[^a-z]+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+
     hmSummary(list) {
       return list ? '<strong>' + list.length + '</strong> schools &middot; <strong>' + list.filter(x => x.hm).length + '</strong> with an HM number' : 'School contacts';
     }
@@ -1904,6 +1922,7 @@
             </select>
             <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone, school or UDISE' : hmView ? 'Search UDISE, school, HM or AI name or phone' : 'Search school name or UDISE (optional)'}">
           </div>
+          ${hmView && isHeadUser ? `<div class="gd-line"><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.tnGeoDirectory.exportContactsCsv()" title="Download the schools shown here with HM and AI numbers"><i class="fas fa-download"></i> Download list (CSV)</button></div>` : ''}
           ${aiView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All AIs</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No phone number</button></span><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.aiDirectory.exportGapsCsv(window.tnGeoDirectory.selectedDistrict)" title="Download what is missing in this district"><i class="fas fa-download"></i> Gaps list</button></div>` : ''}
           ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=true;window.tnGeoDirectory.handleOriginChange('gps')"><i class="fas fa-location-crosshairs"></i> Use my current location</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick on map</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
           <div class="gd-stack gd-only-schools ${expanded ? '' : 'gd-collapsed'}">

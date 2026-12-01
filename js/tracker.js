@@ -400,7 +400,6 @@ class FieldCallTracker {
           ownCashReason: getV('editOwnCashReason', ''),
           addlIssues: getV('editAddlIssues', ''),
           missingMaterials: getV('editMissingMaterials', ''),
-          escalationFlag: getV('editEscalationFlag', 'NONE'),
           reasonIncomplete: getV('editReasonIncomplete', ''),
           hmName: getV('editHmName', ''),
           hmSignedSheet: this.activeHmSignedSheet || '',
@@ -899,7 +898,6 @@ class FieldCallTracker {
       setV('editOwnCashReason', call.ownCashReason || '');
       setV('editAddlIssues', call.addlIssues || '');
       setV('editMissingMaterials', call.missingMaterials || '');
-      setV('editEscalationFlag', call.escalationFlag || 'NONE');
       setV('editHmName', call.hmName || '');
       setV('editReasonIncomplete', call.reasonIncomplete || '');
 

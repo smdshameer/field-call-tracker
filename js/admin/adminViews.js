@@ -151,7 +151,7 @@
             title: 'Statewide District Operations Breakdown',
             icon: 'fa-chart-pie',
             sub: 'Operational status and district breakdown across all 38 districts',
-            actionBtn: `<button type="button" onclick="var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active');" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-file-import"></i> Import calls</button>`
+            actionBtn: `<button type="button" onclick="window.adminViews.openBulkImportCallsModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> Bulk Import</button>`
           }
         };
 

@@ -3026,6 +3026,7 @@
             item('assets', 'fa-cubes-stacked', 'Assets and defects', 'Hi-tech lab hardware complaints', go('assets')) +
             head('Data and settings') +
             item('import', 'fa-file-import', 'Import calls', 'Excel, CSV or photo; district found from the school', "var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); window.closeAppSidebar();") +
+            item('import', 'fa-file-arrow-up', 'Bulk import calls', 'Excel or CSV, many districts', "window.adminViews.openBulkImportCallsModal(); window.closeAppSidebar();") +
             item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); window.closeAppSidebar();") +
             item('settings', 'fa-sliders', 'App settings', 'Distance, contacts and features', go('settings'));
         } else {

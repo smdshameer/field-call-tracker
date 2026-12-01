@@ -2206,7 +2206,7 @@
   <script src="js/mapPicker.js?v=1.13"></script>
   <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=1.0.2.r1"></script>
+  <script src="js/geoDirectory.js?v=1.0.2.r1h"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1"></script>
   <script src="js/admin/adminViews.js?v=2.19x"></script>
   <script src="js/app.js?v=112.3.r1"></script>
@@ -2932,6 +2932,7 @@
             item('search', 'fa-magnifying-glass', 'Search everything', 'Schools, engineers and defects', go('search')) +
             head('Schools') +
             item('schools', 'fa-school', 'School and AI directory', 'UDISE, labs and AI contacts', go('schools')) +
+            item('hm', 'fa-user-graduate', 'HM contacts', 'Headmasters by UDISE or name', "window.openModalFromSidebar(function(){ window.openHmContacts(); })", 'hmContactsBtn') +
             item('geo', 'fa-map-location-dot', 'School map', 'Road km to every school', "window.openTnSchoolGeoDirectory(); window.closeAppSidebar();") +
             item('assets', 'fa-cubes-stacked', 'Assets and defects', 'Hi-tech lab hardware complaints', go('assets')) +
             head('Data and settings') +
@@ -2944,6 +2945,7 @@
             item('dashboard', 'fa-chart-pie', 'My dashboard', 'My calls, numbers and charts', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
             item('add', 'fa-plus', 'Add a call', 'Create a new support ticket', "window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })") +
             (window.appSettings && !window.appSettings.contactsOn('ai') ? '' : item('ai', 'fa-address-book', 'AI contacts', 'Phone numbers in my district', "window.openModalFromSidebar(function(){ window.openAiContacts(); })", 'aiContactsBtn')) +
+            (window.appSettings && !window.appSettings.contactsOn('hm') ? '' : item('hm', 'fa-user-graduate', 'HM contacts', 'Headmasters by UDISE or name', "window.openModalFromSidebar(function(){ window.openHmContacts(); })", 'hmContactsBtn')) +
             item('geo', 'fa-map-location-dot', 'School map', 'Find schools and road km', "window.openModalFromSidebar(function(){ if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(); })", 'geoDirectoryBtn') +
             (window._hasSharedDistrict ? item('teamplan', 'fa-people-arrows', 'Team plan', 'Who takes which ticket in a shared district', "window.openModalFromSidebar(function(){ window.openTeamPlan(); })", 'teamPlanBtn') : '') +
             item('route', 'fa-route', 'Plan today\'s route', 'Order the visits, see the travel', "window.openModalFromSidebar(window.openRoutePlannerModal)", 'routePlannerBtn') +

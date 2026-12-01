@@ -679,7 +679,16 @@
 
     handleSearch(val) {
       this.searchQuery = val || '';
+      if ((this.view === 'ai' || this.view === 'hm') && this.effDistrict() !== this.selectedDistrict) this.loadAiForSelection();
       this.updateSchoolListUI();
+    }
+
+    /** The district the contact lists show: the chosen one, or (nothing chosen) the district of a full 11-digit UDISE code typed in the search box. */
+    effDistrict() {
+      if (this.selectedDistrict !== 'ALL') return this.selectedDistrict;
+      const q = (this.searchQuery || '').trim();
+      if (/^\d{11}$/.test(q)) { const s = window.schoolDb && window.schoolDb.get(q); if (s && s.district) return String(s.district).toUpperCase(); }
+      return 'ALL';
     }
 
     handleDistrictChange(val) {
@@ -1148,8 +1157,9 @@
 
     /** Fetch the AI contacts for the selected district, then refresh the list. */
     loadAiForSelection() {
-      if (!window.aiDirectory || this.selectedDistrict === 'ALL') return;
-      Promise.all([window.aiDirectory.ensure(this.selectedDistrict), window.hmDirectory ? window.hmDirectory.ensure(this.selectedDistrict) : null]).then(() => {
+      const dist = this.effDistrict();
+      if (!window.aiDirectory || dist === 'ALL') return;
+      Promise.all([window.aiDirectory.ensure(dist), window.hmDirectory ? window.hmDirectory.ensure(dist) : null]).then(() => {
         if (document.getElementById('geoSchoolGrid')) this.updateSchoolListUI();
       });
     }
@@ -1409,7 +1419,7 @@
 
     setView(v) {
       this.trip = null;
-      this.view = v === 'ai' ? 'ai' : 'schools';
+      this.view = v === 'ai' ? 'ai' : v === 'hm' ? 'hm' : 'schools';
       this.cardLimit = 60;
       this.loadAiForSelection();
       this.renderModal();
@@ -1547,7 +1557,7 @@
 
     /** AIs of the selected district, filtered by block and the search box. */
     getFilteredAis() {
-      const doc = window.aiDirectory && window.aiDirectory.forDistrict(this.selectedDistrict);
+      const doc = window.aiDirectory && window.aiDirectory.forDistrict(this.effDistrict());
       if (!doc) return null;
       const q = (this.searchQuery || '').trim().toLowerCase();
       const blk = (this.selectedBlock || 'ALL').toLowerCase();
@@ -1555,8 +1565,72 @@
         if (blk !== 'all' && (a.block || '').toLowerCase() !== blk) return false;
         if (this.aiFilter === 'nophone' && a.phone) return false;
         if (!q) return true;
-        return a.name.toLowerCase().includes(q) || (a.phone || '').includes(q) || (a.hubName || '').toLowerCase().includes(q) || a.hub.includes(q);
+        return a.name.toLowerCase().includes(q) || (a.phone || '').includes(q) || (a.hubName || '').toLowerCase().includes(q) || a.hub.includes(q) ||
+          (a.spokes || []).some(u => String(u).includes(q)) || (a.assigned || []).some(x => String(x.udise).includes(q));
       });
+    }
+
+    /** Schools of the district with their headmaster (HM), filtered by block and the search box (UDISE, school, block, HM name or phone, AI name or phone). */
+    getFilteredHms() {
+      const dist = this.effDistrict();
+      if (dist === 'ALL' || !window.hmDirectory) return null;
+      const hdoc = window.hmDirectory.docs.size ? [...window.hmDirectory.docs.values()].find(d => String(d.district).toUpperCase() === String(dist).toUpperCase()) : null;
+      if (!hdoc) return null;
+      const q = (this.searchQuery || '').trim().toLowerCase();
+      const blk = (this.selectedBlock || 'ALL').toLowerCase();
+      const out = [];
+      for (const s of this.schools) {
+        if (!s.district || s.district.toUpperCase() !== String(dist).toUpperCase()) continue;
+        if (blk !== 'all' && (s.block || '').toLowerCase() !== blk) continue;
+        const hm = hdoc.bySchool.get(String(s.udise)) || null;
+        if (this.aiFilter === 'nophone' && hm) continue;
+        if (q) {
+          const m = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(s.udise) : null;
+          const ai = m ? m.ai : null;
+          const hit = (s.schoolName || '').toLowerCase().includes(q) || String(s.udise).includes(q) || (s.block || '').toLowerCase().includes(q) ||
+            (hm && ((hm.name || '').toLowerCase().includes(q) || (hm.phone || '').includes(q))) ||
+            (ai && ((ai.name || '').toLowerCase().includes(q) || (ai.phone || '').includes(q)));
+          if (!hit) continue;
+        }
+        out.push({ s, hm });
+      }
+      return out;
+    }
+
+    renderHmRowsHtml() {
+      const dist = this.effDistrict();
+      if (dist === 'ALL') {
+        return '<div class="gd-empty"><i class="fas fa-hand-pointer"></i><div class="gd-empty-t">Choose a district, or type a full 11-digit UDISE code</div></div>';
+      }
+      const list = this.getFilteredHms();
+      if (list === null) {
+        const denied = window.hmDirectory && window.hmDirectory.denied.size > 0;
+        return '<div class="gd-empty"><i class="fas fa-user-lock"></i><div class="gd-empty-t">' + (denied ? 'HM contacts are shown for your own district only' : 'Loading HM contacts...') + '</div><div class="gd-empty-s">' + (denied ? 'Choose your district, or ask the Reporting Head for another district.' : 'One moment.') + '</div></div>';
+      }
+      if (!list.length) return '<div class="gd-empty"><i class="fas fa-user-slash"></i><div class="gd-empty-t">No school or HM matches</div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.clearFilters()">Clear filters</button></div>';
+      const LIMIT = this.cardLimit || 60;
+      const head = !!(window.authStore && window.authStore.isReportingHead());
+      const rows = list.slice(0, LIMIT).map(({ s, hm }) => {
+        const u = String(s.udise);
+        const am = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(u) : null;
+        const ai = am ? am.ai : null;
+        const msg = hm ? window.hmDirectory.visitMessage({ schoolName: s.schoolName }) : '';
+        return '<div class="gd-row">' +
+          '<div class="gd-dist"><i class="fas fa-user-graduate" style="font-size:1.3rem;color:#7c3aed"></i></div>' +
+          '<div class="gd-main"><div class="gd-name">' + (s.schoolName || 'School') + '</div>' +
+          '<div class="gd-sub">UDISE ' + u + ' &middot; ' + (s.block || '') + '</div>' +
+          (hm ? '<div class="gd-sub" style="font-weight:700">HM: ' + (hm.name || 'Headmaster') + ' &middot; <span style="font-family:monospace">' + hm.phone + '</span></div>'
+              : '<div class="gd-sub" style="color:#b45309;font-weight:700">No HM number on file</div>') +
+          (ai ? '<div class="gd-sub">AI: ' + ai.name + (ai.phone ? ' &middot; <span style="font-family:monospace">' + ai.phone + '</span>' : ' (no number)') + '</div>' : '') + '</div>' +
+          (hm ? '<a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hm.phone) + '"><i class="fas fa-phone"></i> Call HM</a>' +
+                '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hm.phone, msg) + '" title="WhatsApp the HM"><i class="fab fa-whatsapp"></i></a>' : '') +
+          (ai && ai.phone ? '<a class="gd-btn" href="' + window.aiDirectory.telUrl(ai.phone) + '" title="Call the AI"><i class="fas fa-user-tie"></i> AI</a>' : '') +
+          (head ? '<button type="button" class="gd-btn gd-icon" title="Correct the HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
+                : '<button type="button" class="gd-btn gd-icon" title="Report a wrong or missing HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i></button>') +
+          '</div>';
+      }).join('');
+      const more = list.length - LIMIT;
+      return rows + (more > 0 ? '<div class="gd-more-row"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.showMoreCards()">Show 120 more (' + more + ' left)</button></div>' : '');
     }
 
     aiKey(a) { return a.id + '|' + a.hub; }
@@ -1654,9 +1728,19 @@
         if (badge) badge.innerHTML = list ? '<strong>' + list.length + '</strong> AIs &middot; <strong>' + list.filter(a => a.phone).length + '</strong> with a phone number' : 'AI contacts';
         return;
       }
+      if (this.view === 'hm') {
+        const list = this.getFilteredHms();
+        if (grid) grid.innerHTML = this.renderHmRowsHtml();
+        if (badge) badge.innerHTML = this.hmSummary(list);
+        return;
+      }
       const filtered = this.getFilteredSchools();
       if (grid) grid.innerHTML = this.renderSchoolCardsHtml(filtered);
       if (badge) badge.innerHTML = this.summaryHtml(filtered);
+    }
+
+    hmSummary(list) {
+      return list ? '<strong>' + list.length + '</strong> schools &middot; <strong>' + list.filter(x => x.hm).length + '</strong> with an HM number' : 'HM contacts';
     }
 
     summaryHtml(list) {
@@ -1692,6 +1776,9 @@
 
       const aiOff = window.appSettings && !window.appSettings.contactsOn('ai');
       if (aiOff && (this.view === 'ai' || this.view === 'trip')) { this.view = 'schools'; this.trip = null; }
+      const hmOff = window.appSettings && !window.appSettings.contactsOn('hm');
+      if (hmOff && this.view === 'hm') this.view = 'schools';
+      const hmView = this.view === 'hm';
       const aiView = this.view === 'ai';
       const tripView = this.view === 'trip';
       const expanded = this.showOptions || !!this.gpsStatus || !!this.showLocInput || !!this.pendingGps;
@@ -1744,14 +1831,15 @@
         .gd-card.ai .gd-only-schools{display:none}
         .gd-card.trip .gd-controls,.gd-card.trip .gd-only-schools{display:none}
       </style>
-      <div class="gd-card ${aiView ? 'ai' : ''} ${tripView ? 'trip' : ''}">
+      <div class="gd-card ${aiView || hmView ? 'ai' : ''} ${tripView ? 'trip' : ''}">
         <div class="gd-head">
           <i class="fas fa-ruler-combined" style="font-size:1.3rem"></i>
-          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : 'Distance Finder'}</h2>
+          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : hmView ? 'HM Contacts' : 'Distance Finder'}</h2>
           ${tripView ? '<button type="button" class="gd-seg on" onclick="window.tnGeoDirectory.closeTrip()"><i class="fas fa-arrow-left"></i> Back</button>' : ''}
           <span class="gd-segs" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.4);${tripView ? 'display:none' : ''}">
-            <button type="button" class="gd-seg ${aiView ? '' : 'on'}" onclick="window.tnGeoDirectory.setView('schools')">Distances</button>
+            <button type="button" class="gd-seg ${aiView || hmView ? '' : 'on'}" onclick="window.tnGeoDirectory.setView('schools')">Distances</button>
             <button type="button" class="gd-seg ${aiView ? 'on' : ''}" style="${aiOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('ai')">AI contacts</button>
+            <button type="button" class="gd-seg ${hmView ? 'on' : ''}" style="${hmOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('hm')">HM contacts</button>
           </span>
           <button type="button" class="gd-x" onclick="window.tnGeoDirectory.closeModal()" aria-label="Close">&times;</button>
         </div>
@@ -1766,8 +1854,9 @@
               <option value="ALL">All blocks${blocks.length ? ' (' + blocks.length + ')' : ''}</option>
               ${blocks.map(b => `<option value="${b}" ${this.selectedBlock.toLowerCase() === b.toLowerCase() ? 'selected' : ''}>${b}</option>`).join('')}
             </select>
-            <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone or school (optional)' : 'Search school name or UDISE (optional)'}">
+            <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone, school or UDISE' : hmView ? 'Search UDISE, school, HM or AI name or phone' : 'Search school name or UDISE (optional)'}">
           </div>
+          ${hmView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All schools</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No HM number</button></span></div>` : ''}
           ${aiView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All AIs</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No phone number</button></span><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.aiDirectory.exportGapsCsv(window.tnGeoDirectory.selectedDistrict)" title="Download what is missing in this district"><i class="fas fa-download"></i> Gaps list</button></div>` : ''}
           ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=true;window.tnGeoDirectory.handleOriginChange('gps')"><i class="fas fa-location-crosshairs"></i> Use my current location</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick on map</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
           <div class="gd-stack gd-only-schools ${expanded ? '' : 'gd-collapsed'}">
@@ -1800,12 +1889,12 @@
           <div class="gd-line"><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=false;window.tnGeoDirectory.gpsStatus='';window.tnGeoDirectory.pendingGps=null;window.tnGeoDirectory.showLocInput=false;window.tnGeoDirectory.renderModal()">Done</button></div>
           </div>
         </div>
-        <div class="gd-sum" id="geoTotalCountBadge">${tripView ? this.tripSummaryHtml() : aiView ? (aiList ? '<strong>' + aiList.length + '</strong> AIs &middot; <strong>' + aiList.filter(a => a.phone).length + '</strong> with a phone number' : 'AI contacts') : this.summaryHtml(filtered)}</div>
+        <div class="gd-sum" id="geoTotalCountBadge">${tripView ? this.tripSummaryHtml() : hmView ? this.hmSummary(this.getFilteredHms()) : aiView ? (aiList ? '<strong>' + aiList.length + '</strong> AIs &middot; <strong>' + aiList.filter(a => a.phone).length + '</strong> with a phone number' : 'AI contacts') : this.summaryHtml(filtered)}</div>
         <div class="gd-only-schools gd-exact-row" style="align-items:center;gap:.6rem;flex-wrap:wrap;padding:.4rem 1rem;border-bottom:1px solid var(--border-color,#e2e8f0);font-size:.76rem;color:var(--text-muted,#64748b)">
           <button type="button" class="gd-btn" onclick="window.tnGeoDirectory.fetchExactDistances()"><i class="fas fa-road"></i> Get exact road distances</button>
           <span>${this.noteMsg || 'Numbers marked "est." are straight line x ' + this.roadFactor() + '. Exact distances come from a road-routing service.'}</span>
         </div>
-        <div class="gd-list" id="geoSchoolGrid">${tripView ? this.tripHtml() : aiView ? this.renderAiRowsHtml() : this.renderSchoolCardsHtml(filtered)}</div>
+        <div class="gd-list" id="geoSchoolGrid">${tripView ? this.tripHtml() : hmView ? this.renderHmRowsHtml() : aiView ? this.renderAiRowsHtml() : this.renderSchoolCardsHtml(filtered)}</div>
         </div>
       </div>`;
     }
@@ -1813,6 +1902,14 @@
 
   // Global instance
   window.tnGeoDirectory = new TnSchoolGeoDirectory();
+
+  // Opens the finder straight on the headmaster (HM) contacts (own district for engineers)
+  window.openHmContacts = function() {
+    if (window.appSettings && !window.appSettings.featureOn('distanceFinder')) { alert('The distance finder has been switched off by the Reporting Head.'); return; }
+    if (!window.tnGeoDirectory) return;
+    window.tnGeoDirectory.view = 'hm'; window.tnGeoDirectory.trip = null;
+    window.tnGeoDirectory.openModal();
+  };
 
   // Opens the finder straight on the AI contacts (own district for engineers)
   window.openAiContacts = function() {

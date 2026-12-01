@@ -1054,6 +1054,30 @@
 
       <!-- Avg Ticket Age -->
 
+      <!-- Total Conveyance Expense -->
+      <div class="stat-card purple" id="kpiCardConveyance">
+        <div class="stat-card-body">
+          <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span class="stat-label">Conveyance</span>
+            <div class="stat-icon purple"><i class="fas fa-indian-rupee-sign"></i></div>
+          </div>
+          <span class="stat-value" id="kpiConveyance">₹0</span>
+          <span class="stat-sub" id="kpiConveyanceSubtext">0 km travelled</span>
+        </div>
+      </div>
+
+      <!-- Avg Ticket Age -->
+      <div class="stat-card red" id="kpiCardAvgAge">
+        <div class="stat-card-body">
+          <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <span class="stat-label">Average age</span>
+            <div class="stat-icon red"><i class="fas fa-calendar-day"></i></div>
+          </div>
+          <span class="stat-value" id="kpiAvgAge">149 days</span>
+          <span class="stat-sub">Days since raised</span>
+        </div>
+      </div>
+
     </section>
 
     <!-- Dashboard Visual Overview (Charts & Tables) -->
@@ -1921,7 +1945,7 @@
   <script src="js/admin/adminStore.js?v=2.1.1"></script>
   <script src="js/admin/adminViews.js?v=2.16"></script>
   <script src="js/app.js?v=112.2"></script>
-  <script src="js/tracker.js?v=113.1"></script>
+  <script src="js/tracker.js?v=113.2"></script>
   <script src="js/dashboard.js?v=112.0"></script>
   <script src="js/export.js?v=112.4"></script>
   <script src="js/import.js?v=111.1"></script>
@@ -2051,6 +2075,9 @@
         setT('kpiInProgress', inProgressCalls);
         setT('kpiNotStarted', notStartedCalls);
         setT('kpiIncomplete', incompleteCalls);
+        setT('kpiConveyance', '₹' + totalConveyance.toLocaleString('en-IN'));
+        setT('kpiConveyanceSubtext', totalDistance.toLocaleString('en-IN') + ' km total traveled');
+        setT('kpiAvgAge', avgAge + ' days');
 
         // Daily target banner
         var tgt = window.appSettings ? window.appSettings.dailyTarget(window.authStore && window.authStore.currentUser) : 3;

@@ -92,6 +92,8 @@ class FieldCallTracker {
     const cardCompleted = document.getElementById('kpiCardCompleted');
     const cardInProgress = document.getElementById('kpiCardInProgress');
     const cardNotStarted = document.getElementById('kpiCardNotStarted');
+    const cardConveyance = document.getElementById('kpiCardConveyance');
+    const cardAvgAge = document.getElementById('kpiCardAvgAge');
 
     if (cardTotal && statusFilter) {
       cardTotal.addEventListener('click', () => {
@@ -124,6 +126,24 @@ class FieldCallTracker {
       cardNotStarted.addEventListener('click', () => {
         statusFilter.value = 'Not Started';
         this.filterStatus = 'Not Started';
+        this.render();
+        this.scrollToTable();
+      });
+    }
+
+    if (cardConveyance && statusFilter) {   // the travel claim is for visits that were done
+      cardConveyance.addEventListener('click', () => {
+        statusFilter.value = 'Completed';
+        this.filterStatus = 'Completed';
+        this.render();
+        this.scrollToTable();
+      });
+    }
+
+    if (cardAvgAge) {   // oldest tickets first
+      cardAvgAge.addEventListener('click', () => {
+        this.sortColumn = 'ageDays';
+        this.sortDirection = 'desc';
         this.render();
         this.scrollToTable();
       });

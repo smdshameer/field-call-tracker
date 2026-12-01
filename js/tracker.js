@@ -176,26 +176,29 @@ class FieldCallTracker {
 
     const editDistanceInput = document.getElementById('editDistanceKm');
     const editConveyanceInput = document.getElementById('editConveyanceCost');
-    const addDistanceInput = document.getElementById('addDistanceKm');
-    const addConveyanceInput = document.getElementById('addConveyanceCost');
+    // Add Call form: the 11-digit UDISE code fills in the school name, block and district from the school list
+    const addUdiseInput = document.getElementById('addUdise');
+    if (addUdiseInput) {
+      const fillSchool = () => {
+        const code = String(addUdiseInput.value || '').trim();
+        const hint = document.getElementById('addSchoolHint');
+        if (!/^\d{11}$/.test(code)) { if (hint) hint.textContent = 'Type the code and the school and block fill in by themselves.'; return; }
+        const sc = window.schoolDb && window.schoolDb.get ? window.schoolDb.get(code) : null;
+        if (!sc) { if (hint) hint.textContent = 'This code is not in the school list. Type the school name and block yourself.'; return; }
+        const name = document.getElementById('addSchoolName'), block = document.getElementById('addBlock');
+        if (name && !name.value.trim()) name.value = sc.schoolName;
+        if (block && !block.value.trim()) block.value = sc.block || '';
+        if (hint) hint.textContent = sc.schoolName + (sc.block ? ', ' + sc.block : '') + (sc.district ? ', ' + sc.district : '');
+      };
+      ['input', 'change'].forEach(evt => addUdiseInput.addEventListener(evt, fillSchool));
+    }
+
     const editStatusSelect = document.getElementById('editStatus');
     const editDateClosedInput = document.getElementById('editDateClosed');
 
     if (editDistanceInput && editConveyanceInput) {
       ['input', 'change', 'keyup', 'paste'].forEach(evtType => {
         editDistanceInput.addEventListener(evtType, () => updateConveyanceValue(editDistanceInput, editConveyanceInput));
-      });
-    }
-
-    // Add Call form: once the UDISE code is complete, prefill the distance from the engineer's base
-    const addUdiseInput = document.getElementById('addUdise');
-    if (addUdiseInput && window.ticketDistance) {
-      ['input', 'change'].forEach(evtType => addUdiseInput.addEventListener(evtType, () => window.ticketDistance.fillAdd(addUdiseInput.value)));
-    }
-
-    if (addDistanceInput && addConveyanceInput) {
-      ['input', 'change', 'keyup', 'paste'].forEach(evtType => {
-        addDistanceInput.addEventListener(evtType, () => updateConveyanceValue(addDistanceInput, addConveyanceInput));
       });
     }
 
@@ -372,7 +375,6 @@ class FieldCallTracker {
           }
         } catch(e) {}
         try { if (typeof window.generateAndPopulateDailyReport === 'function') window.generateAndPopulateDailyReport(); } catch(e) {}
-        try { if (typeof window.renderSingleCallCards === 'function') window.renderSingleCallCards(); } catch(e) {}
       });
     }
 
@@ -387,6 +389,11 @@ class FieldCallTracker {
       addCallBtn.addEventListener('click', () => {
         addCallModalOverlay.classList.add('active');
       });
+      new MutationObserver(() => {
+        if (!addCallModalOverlay.classList.contains('active')) return;
+        const dl = document.getElementById('addBlockList');
+        if (dl) dl.innerHTML = [...new Set(((window.appStore && window.appStore.calls) || []).map(c => String(c.block || '').trim()).filter(Boolean))].sort().map(b => '<option value="' + b.replace(/"/g, '&quot;') + '"></option>').join('');
+      }).observe(addCallModalOverlay, { attributes: true, attributeFilter: ['class'] });
     }
 
     const closeAddFn = () => {
@@ -406,17 +413,8 @@ class FieldCallTracker {
           block: getV('addBlock'),
           issue: getV('addIssue'),
           category: getV('addCategory'),
-          contactNo: getV('addContactNo'),
-          zone611001: getV('addZone'),
-          status: getV('addStatus', 'PENDING'),
-          distanceKm: getV('addDistanceKm', ''),
-          isManualInput: getV('addDistanceKm', '') !== '',   // without this the store drops the distance
-          distanceSource: window.ticketDistance ? window.ticketDistance.sourceFor('addDistanceKm', getV('addDistanceKm', '')) : null,
-          visitedBy: getV('addVisitedBy'),
-          actionTaken: getV('addActionTaken'),
-          materialsUsed: getV('addMaterialsUsed'),
-          ownCashSpent: parseFloat(getV('addOwnCashSpent', 0)) || 0,
-          ownCashReason: getV('addOwnCashReason'),
+          status: getV('addStatus', 'Not Started'),
+          district: (window.schoolDb && window.schoolDb.get && (window.schoolDb.get(getV('addUdise')) || {}).district) ? (window.canonicalDistrict ? window.canonicalDistrict(window.schoolDb.get(getV('addUdise')).district) : window.schoolDb.get(getV('addUdise')).district) : '',
         };
 
         if (window.appStore && typeof window.appStore.addCall === 'function') {
@@ -430,7 +428,6 @@ class FieldCallTracker {
           }
         } catch(e) {}
         try { if (typeof window.generateAndPopulateDailyReport === 'function') window.generateAndPopulateDailyReport(); } catch(e) {}
-        try { if (typeof window.renderSingleCallCards === 'function') window.renderSingleCallCards(); } catch(e) {}
       });
     }
 

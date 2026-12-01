@@ -52,12 +52,6 @@ class FieldCallExporter {
       exportExcelBtn.addEventListener('click', () => this.exportToExcel());
     }
 
-    const downloadExcelReportBtn = document.getElementById('downloadExcelReportBtn');
-    if (downloadExcelReportBtn && !downloadExcelReportBtn._hasExporterListener) {
-      downloadExcelReportBtn._hasExporterListener = true;
-      downloadExcelReportBtn.addEventListener('click', () => this.exportToExcel());
-    }
-
     // Daily Report Modal Trigger
     const shareReportBtn = document.getElementById('shareReportBtn');
     const shareModalOverlay = document.getElementById('shareModalOverlay');
@@ -232,8 +226,9 @@ class FieldCallExporter {
       completedLogText = '  - No completed calls recorded for today yet.\n  (Complete a call log with Action Taken and HM Signature to record completed visits in real-time).';
     }
 
-    const companyName = user ? S(user.companyName, 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS';
-    const projectName = user ? S(user.projectName, 'TAMIL NADU SCHOOL PROJECT') : 'TAMIL NADU SCHOOL PROJECT';
+    const co = (window.appSettings && window.appSettings.loaded) ? window.appSettings.values.company : null;
+    const companyName = co ? co.companyName : (user ? S(user.companyName, 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS');
+    const projectName = co ? co.projectName : (user ? S(user.projectName, 'TAMIL NADU SCHOOL PROJECT') : 'TAMIL NADU SCHOOL PROJECT');
     const transportMode = user ? S(user.vehicleType, 'Own Bike') : 'Own Bike';
     const vehicleNoStr = (user && S(user.vehicleNo)) ? ` (${S(user.vehicleNo)})` : '';
 
@@ -286,219 +281,8 @@ ${completedLogText}
         reportArea.value = text;
         reportArea.textContent = text;
       }
-      this.renderSingleCallCards();
     } catch(err) {
       console.error('Error generating daily report text:', err);
-    }
-  }
-
-  generateConveyanceClaimText() {
-    const calls = this.getCallsData();
-    const todayCompleted = calls.filter(c => this.isCallCompletedToday(c));
-    const user = window.authStore ? window.authStore.currentUser : null;
-    const companyName = user ? (user.companyName || 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS';
-    const engineerName = user ? (user.name || 'Mohamed Shameer') : 'Mohamed Shameer';
-    const engineerEmpId = user ? (user.empId || '569') : '569';
-    const engineerDistrict = user ? (user.district || 'Nagapattinam') : 'Nagapattinam';
-    const transportMode = user ? (user.vehicleType || 'Own Bike') : 'Own Bike';
-    const conveyanceRate = user ? (user.conveyanceRate || 5) : 5;
-    const vehicleNoStr = user && user.vehicleNo ? ` (${user.vehicleNo})` : '';
-    const todayFormatted = new Date().toLocaleDateString('en-IN', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
-
-    const totalDistance = todayCompleted.reduce((sum, c) => sum + (parseFloat(c.distanceKm) || 0), 0);
-    const totalConveyance = todayCompleted.reduce((sum, c) => sum + (parseFloat(c.conveyanceCost) || ((parseFloat(c.distanceKm) || 0) * conveyanceRate) || 0), 0);
-    const totalOwnCash = todayCompleted.reduce((sum, c) => sum + (parseFloat(c.ownCashSpent) || 0), 0);
-    const grandTotalClaim = totalConveyance + totalOwnCash;
-
-    let routeSequenceText = '';
-    if (todayCompleted.length > 0) {
-      routeSequenceText = todayCompleted.map((c, idx) => {
-        const kmStr = c.distanceKm ? ` (${c.distanceKm} km)` : '';
-        return `  ${idx + 1}. *${c.schoolName}* [${c.block} Block]${kmStr}`;
-      }).join('\n');
-    } else {
-      routeSequenceText = '  - No completed calls recorded for today yet.';
-    }
-
-    const hmSignedCount = todayCompleted.filter(c => c.hmSignedSheet).length;
-
-    return `*🏢 ${companyName.toUpperCase()} - PETROL CONVEYANCE REIMBURSEMENT CLAIM*
-*📅 Date:* ${todayFormatted}
-*👷 Field Engineer:* ${engineerName} (*Emp ID:* ${engineerEmpId} | ${engineerDistrict} District)
-*🏍️ Transport:* ${transportMode}${vehicleNoStr} | *Rate:* ₹${conveyanceRate}/km
-============================================
-
-*📍 TODAY'S TRAVEL ROUTE (${todayCompleted.length} CALLS COMPLETED):*
-${routeSequenceText}
-
-============================================
-*💰 REIMBURSEMENT CLAIM BREAKDOWN:*
-• *Total Distance Traveled Today:* *${totalDistance} km*
-• *Petrol Conveyance Expense:* *₹${totalConveyance.toLocaleString('en-IN')}* (${totalDistance} km × ₹${conveyanceRate}/km)
-• *Own Cash Spent for Spares:* *₹${totalOwnCash.toLocaleString('en-IN')}*
---------------------------------------------
-*💵 TOTAL AMOUNT CLAIMED:* *₹${grandTotalClaim.toLocaleString('en-IN')}*
-============================================
-• *HM Signed Report Sheets:* *${hmSignedCount} / ${todayCompleted.length > 0 ? todayCompleted.length : 1} Attached* ✅
-
-*Submitted for approval to Reporting Manager.*`;
-  }
-
-  copyConveyanceClaimText() {
-    const text = this.generateConveyanceClaimText();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        alert('✅ Petrol Conveyance Claim Message copied to clipboard!\n\nYou can now paste it directly into WhatsApp for your Reporting Head.');
-      });
-    } else {
-      this.fallbackCopyText(text);
-    }
-  }
-
-  switchShareTab(tab) {
-    if (typeof window.switchShareTab === 'function') {
-      window.switchShareTab(tab);
-    } else {
-      const summaryView = document.getElementById('shareSummaryView');
-      const singleView = document.getElementById('shareSingleView');
-      const btnSummary = document.getElementById('shareTabSummaryBtn');
-      const btnSingle = document.getElementById('shareTabSingleBtn');
-
-      if (tab === 'single') {
-        if (summaryView) summaryView.style.display = 'none';
-        if (singleView) singleView.style.display = 'block';
-        if (btnSummary) { btnSummary.className = 'btn btn-sm btn-outline'; }
-        if (btnSingle) { btnSingle.className = 'btn btn-sm btn-primary'; }
-        this.renderSingleCallCards();
-      } else {
-        if (summaryView) summaryView.style.display = 'block';
-        if (singleView) singleView.style.display = 'none';
-        if (btnSummary) { btnSummary.className = 'btn btn-sm btn-primary'; }
-        if (btnSingle) { btnSingle.className = 'btn btn-sm btn-outline'; }
-      }
-    }
-  }
-
-  generateSingleCallWhatsappText(c) {
-    if (typeof window.generateSingleCallWhatsappText === 'function') {
-      return window.generateSingleCallWhatsappText(c);
-    }
-    if (!c) return '';
-    const S = (v, def = '') => (v !== null && v !== undefined && String(v).trim() !== '') ? String(v).trim() : def;
-    const user = window.authStore ? window.authStore.currentUser : null;
-    const district = (S(c.district) || (user ? S(user.district) : '') || 'NAGAPATTINAM').toUpperCase();
-    const rawSpares = S(c.materialsUsed);
-    const sparesStr = rawSpares ? `. Spares: ${rawSpares}` : '';
-    const rawAction = S(c.actionTaken);
-    const actionText = rawAction ? rawAction : 'Hi-Tech Lab Equipment Serviced & Verified';
-    const rectifiedText = `${actionText}${sparesStr}`;
-    let remarkText = S(c.remark) ? S(c.remark) : 'All equipments working fine';
-    if (!remarkText.endsWith('.')) remarkText += '.';
-
-    return `1.UDISE CODE : ${S(c.udise, 'N/A')}
-
-2.DISTRICT: ${district}
-
-3.BLOCK : ${S(c.block, 'N/A')}
-
-4.SCHOOL NAME : ${S(c.schoolName, 'N/A')}
-
-5.ISSUE : ${S(c.issue, 'N/A')}
-
-6.RECTIFIED : ${rectifiedText}
-
-7.REMARK : ${remarkText}`;
-  }
-
-  renderSingleCallCards() {
-    if (typeof window.renderSingleCallCards === 'function') {
-      window.renderSingleCallCards();
-      return;
-    }
-    const container = document.getElementById('singleCallShareContainer');
-    if (!container) return;
-
-    const calls = this.getCallsData() || [];
-    const todayCompleted = calls.filter(c => this.isCallCompletedToday(c));
-    let displayCalls = todayCompleted;
-
-    const tabSingleBtn = document.getElementById('shareTabSingleBtn');
-    if (tabSingleBtn) {
-      tabSingleBtn.innerHTML = `📋 Today's Completed Calls (${todayCompleted.length})`;
-    }
-
-    if (displayCalls.length === 0) {
-      container.innerHTML = `<div style="text-align:center; padding: 2rem 1rem; color: var(--text-muted); font-size: 0.84rem; background: var(--bg-main); border: 1.5px dashed var(--border-color); border-radius: 12px; margin: 0.5rem 0;">
-        <i class="fas fa-clipboard-check" style="font-size: 2.2rem; color: #10b981; margin-bottom: 0.6rem; display: block;"></i>
-        <div style="font-weight: 800; color: var(--text-primary); font-size: 0.95rem; margin-bottom: 0.35rem;">No Completed Calls Logged for Today Yet</div>
-        <div style="font-size: 0.78rem; line-height: 1.45; max-width: 360px; margin: 0 auto; color: var(--text-secondary);">
-          When you visit schools and mark their status as <strong>"Completed"</strong> with action taken and HM signature, their individual 7-field WhatsApp messages and signed sheets will appear here in real-time.
-        </div>
-      </div>`;
-      return;
-    }
-
-    container.innerHTML = displayCalls.map((c, idx) => {
-      const msgText = this.generateSingleCallWhatsappText(c);
-      const photoHTML = c.hmSignedSheet 
-        ? `<div style="display:flex; align-items:center; gap: 0.6rem; margin-top: 0.55rem; background: rgba(16,185,129,0.06); padding: 0.5rem 0.65rem; border-radius: 8px; border: 1px solid rgba(16,185,129,0.25);">
-            <img src="${c.hmSignedSheet}" style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border-color);" alt="HM Signed Sheet">
-            <div style="flex:1;">
-              <div style="font-size: 0.74rem; font-weight: 700; color: #10b981;"><i class="fas fa-file-signature"></i> School HM Signed Sheet Photo Attached</div>
-              <div style="font-size: 0.68rem; color: var(--text-muted);">${c.hmName ? 'HM: ' + c.hmName : 'Signed & Stamped O&M Sheet'}</div>
-            </div>
-            <a href="${c.hmSignedSheet}" download="HM_Signed_Sheet_${c.udise}.png" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.25rem 0.5rem; background: var(--bg-card); color: var(--primary); border-color: var(--primary);" title="Download signed sheet photo to attach in WhatsApp">
-              <i class="fas fa-download"></i> Save Photo
-            </a>
-           </div>` 
-        : `<div style="font-size: 0.71rem; color: var(--danger); margin-top: 0.4rem; background: rgba(239,68,68,0.05); padding: 0.35rem 0.55rem; border-radius: 6px; border: 1px solid rgba(239,68,68,0.2);"><i class="fas fa-exclamation-triangle"></i> School HM Signed Sheet photo missing</div>`;
-
-      return `
-        <div class="single-call-card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.95rem; margin-bottom: 0.85rem; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
-            <div style="font-weight: 800; font-size: 0.86rem; color: var(--text-primary);">${idx + 1}. ${c.schoolName || 'School'}</div>
-            <span class="badge" style="font-size: 0.7rem; background: rgba(16,185,129,0.12); color: #10b981; font-weight: 700;"><i class="fas fa-check-circle"></i> Completed Today</span>
-          </div>
-
-          <textarea id="singleCallMsgText_${c.id}" class="form-control font-mono single-call-textarea" style="font-size: 0.8rem; min-height: 180px; line-height: 1.45; margin-bottom: 0.5rem; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; -webkit-opacity: 1 !important; opacity: 1 !important; background: #f8fafc !important; border: 1.5px solid #cbd5e1; padding: 0.65rem; width: 100%; box-sizing: border-box;" readonly>${msgText}</textarea>
-          
-          <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-            <button type="button" onclick="window.copySingleCallText ? window.copySingleCallText('${c.id}') : window.exporter.copySingleCallText('${c.id}')" class="btn btn-sm" style="background: #25D366; color: #ffffff; border: none; font-weight: 800; font-size: 0.75rem; padding: 0.45rem 0.9rem; border-radius: 6px; box-shadow: 0 3px 8px rgba(37,211,102,0.25);">
-              <i class="fab fa-whatsapp"></i> Copy 7-Field WhatsApp Msg
-            </button>
-          </div>
-          ${photoHTML}
-        </div>
-      `;
-    }).join('');
-
-    displayCalls.forEach(c => {
-      const ta = document.getElementById('singleCallMsgText_' + c.id);
-      if (ta) {
-        const msg = this.generateSingleCallWhatsappText(c);
-        ta.value = msg;
-        ta.textContent = msg;
-      }
-    });
-  }
-
-  copySingleCallText(id) {
-    if (typeof window.copySingleCallText === 'function') {
-      window.copySingleCallText(id);
-      return;
-    }
-    const el = document.getElementById('singleCallMsgText_' + id);
-    if (el) {
-      const text = el.value || el.textContent || '';
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => {
-          alert('✅ 7-Field WhatsApp message copied to clipboard!\n\nYou can now paste it into WhatsApp alongside the saved HM Signed Sheet photo.');
-        });
-      } else {
-        el.select();
-        document.execCommand('copy');
-        alert('✅ 7-Field WhatsApp message copied to clipboard!');
-      }
     }
   }
 

@@ -289,9 +289,6 @@ class AppStore {
       }
     } catch(e) {}
     try {
-      if (typeof window.renderSingleCallCards === 'function') {
-        window.renderSingleCallCards();
-      }
     } catch(e) {}
   }
 
@@ -381,7 +378,8 @@ class AppStore {
     const fullCall = {
       id: nextId,
       udise: newCallData.udise || '',
-      block: newCallData.block || 'Nagapattinam',
+      block: newCallData.block || '',
+      district: newCallData.district || '',   // blank = the signed-in engineer's district (enrichCalls)
       schoolName: newCallData.schoolName || '',
       issue: newCallData.issue || '',
       category: newCallData.category || 'TICKETING TOOL TICKET',

@@ -191,11 +191,6 @@ class RoutePlanner {
     if (homeInput) {
       this.loadSavedHomeBase();
 
-      const keyInput = document.getElementById('routeGmapsApiKeyInput');
-      const savedKey = (window.appStore && window.appStore.settings ? window.appStore.settings.gmapsApiKey : '') || localStorage.getItem('fieldTracker_gmapsApiKey') || '';
-      if (keyInput) keyInput.value = savedKey;
-      if (savedKey) this.loadGoogleMapsScript(savedKey);
-
       if (!homeInput._hasRouteListener) {
         homeInput._hasRouteListener = true;
         homeInput.addEventListener('change', () => {
@@ -1020,99 +1015,6 @@ class RoutePlanner {
   }
 
   /**
-   * Dynamically load Google Maps JavaScript SDK if API key is provided
-   */
-  async loadGoogleMapsScript(apiKey) {
-    if (window.google && window.google.maps && window.google.maps.DirectionsService) {
-      return true;
-    }
-    if (!apiKey) return false;
-
-    return new Promise((resolve) => {
-      const scriptId = 'gmaps_sdk_script';
-      if (document.getElementById(scriptId)) {
-        let retries = 0;
-        const check = setInterval(() => {
-          if (window.google && window.google.maps && window.google.maps.DirectionsService) {
-            clearInterval(check);
-            resolve(true);
-          } else if (++retries > 20) {
-            clearInterval(check);
-            resolve(false);
-          }
-        }, 100);
-        return;
-      }
-
-      const script = document.createElement('script');
-      script.id = scriptId;
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places`;
-      script.async = true;
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.head.appendChild(script);
-    });
-  }
-
-  /**
-   * Fetch live leg distances directly from official Google Maps DirectionsService SDK
-   */
-  async fetchLiveGoogleMapsDistances(waypoints) {
-    const apiKey = (window.appStore && window.appStore.settings ? window.appStore.settings.gmapsApiKey : '') || localStorage.getItem('fieldTracker_gmapsApiKey') || '';
-    if (!apiKey && (!window.google || !window.google.maps)) return null;
-
-    const loaded = await this.loadGoogleMapsScript(apiKey);
-    if (!loaded || !window.google || !window.google.maps || !window.google.maps.DirectionsService) {
-      return null;
-    }
-
-    try {
-      const directionsService = new window.google.maps.DirectionsService();
-      const origin = new window.google.maps.LatLng(waypoints[0].coords.lat, waypoints[0].coords.lng);
-      const destination = new window.google.maps.LatLng(waypoints[waypoints.length - 1].coords.lat, waypoints[waypoints.length - 1].coords.lng);
-
-      const intermediate = waypoints.slice(1, waypoints.length - 1).map(wp => ({
-        location: new window.google.maps.LatLng(wp.coords.lat, wp.coords.lng),
-        stopover: true
-      }));
-
-      return new Promise((resolve) => {
-        directionsService.route({
-          origin: origin,
-          destination: destination,
-          waypoints: intermediate,
-          travelMode: window.google.maps.TravelMode.TWO_WHEELER || window.google.maps.TravelMode.DRIVING,
-          optimizeWaypoints: false
-        }, (result, status) => {
-          if (status === 'OK' && result.routes && result.routes[0]) {
-            const legKmList = result.routes[0].legs.map(leg => Math.round((leg.distance.value / 1000) * 10) / 10);
-            resolve(legKmList);
-          } else {
-            console.warn('Google Maps DirectionsService status:', status);
-            resolve(null);
-          }
-        });
-      });
-    } catch (err) {
-      console.warn('Google Maps DirectionsService error:', err);
-      return null;
-    }
-  }
-
-  saveGmapsApiKey(keyVal) {
-    const key = (keyVal || '').trim();
-    localStorage.setItem('fieldTracker_gmapsApiKey', key);
-    if (window.appStore) {
-      window.appStore.settings.gmapsApiKey = key;
-      window.appStore.saveSettings();
-    }
-    if (key) {
-      this.loadGoogleMapsScript(key);
-      alert('🔑 Google Maps API Key saved! Direct Google Maps Live SDK active.');
-    }
-  }
-
-  /**
    * Calculate and display the full route with inter-school distances
    */
   async calculateAndDisplayRoute() {
@@ -1189,21 +1091,14 @@ class RoutePlanner {
       }
       waypoints.push({ label: `🏠 Return to ${homeName}`, coords: homeCoords, type: 'home' });
 
-      // Step 1: Try live Google Maps DirectionsService SDK (requires Google API key)
+      // Road distances from the free OSRM road-routing service (no key needed)
       let liveLegDistances = null;
+      this.distanceSource = null;
       try {
-        liveLegDistances = await this.fetchLiveGoogleMapsDistances(waypoints);
+        const osrmCoords = waypoints.map(wp => wp.coords);
+        liveLegDistances = await this.fetchOSRMFullRoute(osrmCoords);
+        if (liveLegDistances) this.distanceSource = 'osrm';
       } catch(e) {}
-      this.distanceSource = liveLegDistances ? 'google' : null;
-
-      // Step 2: If no Google Maps API key, use OSRM free road routing (no key needed)
-      if (!liveLegDistances) {
-        try {
-          const osrmCoords = waypoints.map(wp => wp.coords);
-          liveLegDistances = await this.fetchOSRMFullRoute(osrmCoords);
-          if (liveLegDistances) this.distanceSource = 'osrm';
-        } catch(e) {}
-      }
 
       this.isLiveGoogleMapsActive = !!liveLegDistances;
 

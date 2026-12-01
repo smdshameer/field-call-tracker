@@ -684,7 +684,12 @@ class FieldCallTracker {
     const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
     const isHead = window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead();
     const prev = window.appStore && window.appStore.getCallById ? window.appStore.getCallById(activeId) : null;
-    if (isHead || val('editStatus') !== 'Completed' || (prev && prev.status === 'Completed')) return null;
+    const status = val('editStatus');
+    if (isHead || (status !== 'Completed' && status !== 'Incomplete') || (prev && prev.status === status)) return null;
+    if (status === 'Incomplete') {   // a call left open must say why
+      if (val('editReasonIncomplete')) return null;
+      return { fieldId: 'editReasonIncomplete', text: 'To mark this call Incomplete, say why it could not be closed (Reason).' };
+    }
     const missing = [];
     if (!val('editActionTaken')) missing.push({ id: 'editActionTaken', label: 'what was done (Action taken)' });
     if (!val('editDateClosed')) missing.push({ id: 'editDateClosed', label: 'the date closed' });
@@ -710,9 +715,11 @@ class FieldCallTracker {
     if (text && focusId) {
       const el = document.getElementById(focusId);
       if (el) { el.classList.add('lg-invalid'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } catch (e) {} }
-      const need = ['editActionTaken', 'editDateClosed', 'editSitePhotoInput'];
-      need.forEach(id => { const e = document.getElementById(id); if (e && !String(e.value || '').trim() && id !== 'editSitePhotoInput') e.classList.add('lg-invalid'); });
-      if (!(this.activeSitePhotos && this.activeSitePhotos.length)) { const g = document.getElementById('editSitePhotoInput'); if (g) g.classList.add('lg-invalid'); }
+      const status = (document.getElementById('editStatus') || {}).value;
+      if (status === 'Completed') {
+        ['editActionTaken', 'editDateClosed'].forEach(id => { const e = document.getElementById(id); if (e && !String(e.value || '').trim()) e.classList.add('lg-invalid'); });
+        if (!(this.activeSitePhotos && this.activeSitePhotos.length)) { const g = document.getElementById('editSitePhotoInput'); if (g) g.classList.add('lg-invalid'); }
+      }
     }
   }
 

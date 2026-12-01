@@ -222,6 +222,23 @@ class FieldCallTracker {
     const editConveyanceInput = document.getElementById('editConveyanceCost');
     const addDistanceInput = document.getElementById('addDistanceKm');
     const addConveyanceInput = document.getElementById('addConveyanceCost');
+    // Add Call form: the 11-digit UDISE code fills in the school name, block and district from the school list
+    const addUdiseInput = document.getElementById('addUdise');
+    if (addUdiseInput) {
+      const fillSchool = () => {
+        const code = String(addUdiseInput.value || '').trim();
+        const hint = document.getElementById('addSchoolHint');
+        if (!/^\d{11}$/.test(code)) { if (hint) hint.textContent = 'Type the code and the school and block fill in by themselves.'; return; }
+        const sc = window.schoolDb && window.schoolDb.get ? window.schoolDb.get(code) : null;
+        if (!sc) { if (hint) hint.textContent = 'This code is not in the school list. Type the school name and block yourself.'; return; }
+        const name = document.getElementById('addSchoolName'), block = document.getElementById('addBlock');
+        if (name && !name.value.trim()) name.value = sc.schoolName;
+        if (block && !block.value.trim()) block.value = sc.block || '';
+        if (hint) hint.textContent = sc.schoolName + (sc.block ? ', ' + sc.block : '') + (sc.district ? ', ' + sc.district : '');
+      };
+      ['input', 'change'].forEach(evt => addUdiseInput.addEventListener(evt, fillSchool));
+    }
+
     const editStatusSelect = document.getElementById('editStatus');
     const editDateClosedInput = document.getElementById('editDateClosed');
 
@@ -232,9 +249,9 @@ class FieldCallTracker {
     }
 
     // Add Call form: once the UDISE code is complete, prefill the distance from the engineer's base
-    const addUdiseInput = document.getElementById('addUdise');
-    if (addUdiseInput && window.ticketDistance) {
-      ['input', 'change'].forEach(evtType => addUdiseInput.addEventListener(evtType, () => window.ticketDistance.fillAdd(addUdiseInput.value)));
+    const addUdiseEl = document.getElementById('addUdise');
+    if (addUdiseEl && window.ticketDistance) {
+      ['input', 'change'].forEach(evtType => addUdiseEl.addEventListener(evtType, () => window.ticketDistance.fillAdd(addUdiseEl.value)));
     }
 
     if (addDistanceInput && addConveyanceInput) {
@@ -248,7 +265,7 @@ class FieldCallTracker {
       editStatusSelect.addEventListener('change', (e) => {
         if (e.target.value === 'Completed') {
           if (!editDateClosedInput.value) {
-            editDateClosedInput.value = new Date().toISOString().split('T')[0];
+            editDateClosedInput.value = window.localISODate();
           }
         }
       });
@@ -434,6 +451,11 @@ class FieldCallTracker {
       addCallBtn.addEventListener('click', () => {
         addCallModalOverlay.classList.add('active');
       });
+      new MutationObserver(() => {
+        if (!addCallModalOverlay.classList.contains('active')) return;
+        const dl = document.getElementById('addBlockList');
+        if (dl) dl.innerHTML = [...new Set(((window.appStore && window.appStore.calls) || []).map(c => String(c.block || '').trim()).filter(Boolean))].sort().map(b => '<option value="' + b.replace(/"/g, '&quot;') + '"></option>').join('');
+      }).observe(addCallModalOverlay, { attributes: true, attributeFilter: ['class'] });
     }
 
     const closeAddFn = () => {
@@ -451,6 +473,7 @@ class FieldCallTracker {
           udise: getV('addUdise'),
           schoolName: getV('addSchoolName'),
           block: getV('addBlock'),
+          district: (() => { const sc = window.schoolDb && window.schoolDb.get ? window.schoolDb.get(getV('addUdise')) : null; return sc && sc.district ? (window.canonicalDistrict ? window.canonicalDistrict(sc.district) : sc.district) : ''; })(),
           issue: getV('addIssue'),
           category: getV('addCategory'),
           contactNo: getV('addContactNo'),
@@ -808,7 +831,7 @@ class FieldCallTracker {
     }
     if (this.filterStatus !== 'ALL') {
       if (this.filterStatus === 'TODAY') {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = window.localISODate();
         list = list.filter(c => c.ticketRaisedOn === todayStr || c.category === 'CCC PORTAL COMPLAINT');
       } else {
         list = list.filter(c => c.status === this.filterStatus);
@@ -889,7 +912,7 @@ class FieldCallTracker {
       setV('editConveyanceCost', conveyance);
       if (window.ticketDistance) window.ticketDistance.fill(call, distNum);   // prefill from the engineer's base and the school's GPS
 
-      const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
+      const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? window.localISODate() : (call.dateClosed || '');
       setV('editDateClosed', defaultDateClosed);
       setV('editVisitedBy', call.visitedBy || '');
       setV('editActionTaken', call.actionTaken || '');
@@ -1329,7 +1352,7 @@ class FieldCallTracker {
       return;
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = window.localISODate();
 
     // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
     const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');

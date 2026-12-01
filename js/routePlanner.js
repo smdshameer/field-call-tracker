@@ -633,6 +633,13 @@ class RoutePlanner {
     const addr = raw.toLowerCase();
 
     if (!raw) {
+      // no start typed: the engineer's saved base, else the middle of the schools of their tickets, and only then the old default
+      const me = window.authStore && window.authStore.currentUser;
+      const g = String((me && me.homeGps) || '').split(',').map(parseFloat);
+      if (g.length === 2 && isFinite(g[0]) && isFinite(g[1])) return { lat: g[0], lng: g[1], name: 'My base' };
+      const pts = [];
+      ((window.appStore && window.appStore.calls) || []).forEach(c => { const p = window.schoolDb && window.schoolDb.coords ? window.schoolDb.coords(c.udise) : null; if (p && isFinite(p.lat) && isFinite(p.lng)) pts.push(p); });
+      if (pts.length) return { lat: pts.reduce((s, p) => s + p.lat, 0) / pts.length, lng: pts.reduce((s, p) => s + p.lng, 0) / pts.length, name: 'Centre of my schools' };
       return { lat: 10.757167, lng: 79.847306, name: 'Nagapattinam Base (10.7571, 79.8473)' };
     }
 

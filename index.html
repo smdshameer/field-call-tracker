@@ -27,7 +27,7 @@
     };
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KS Smart Solutions - Chennai Field Call Tracker</title>
+  <title>KS Smart Solutions - Field Call Tracker</title>
   <!-- KS Smart Solutions Favicon -->
   <link rel="icon" type="image/png" sizes="32x32" href="https://kssmart.co/wp-content/uploads/2023/01/cropped-KS-Smart-Logo-Mark-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="https://kssmart.co/wp-content/uploads/2023/01/cropped-KS-Smart-Logo-Mark-180x180.png">
@@ -94,7 +94,7 @@
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="css/styles.css?v=6.3">
   <!-- Core Auth Module (Pre-loaded) -->
-  <script src="js/districts.js?v=1.2z"></script>
+  <script src="js/districts.js?v=1.2zd"></script>
   <script src="js/auth.js?v=109.0"></script>
   <script>
     // Force immediate unregistration of any old service worker & purge CacheStorage
@@ -1531,24 +1531,19 @@
                 <i class="fas fa-map-location-dot"></i> Browse 38 Districts
               </button>
             </div>
-            <input type="text" id="addSchoolName" class="form-control" required placeholder="e.g. PUPS NAGAPATTINAM WEST">
+            <input type="text" id="addSchoolName" class="form-control" required placeholder="School name">
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="addUdise">UDISE Code</label>
-            <input type="text" id="addUdise" class="form-control" required placeholder="e.g. 33190100101">
+            <label class="form-label" for="addUdise">UDISE code (11 digits)</label>
+            <input type="text" id="addUdise" class="form-control" required inputmode="numeric" maxlength="11" placeholder="e.g. 33190100101">
+            <div id="addSchoolHint" class="form-hint" style="font-size: .78rem; color: var(--text-muted); margin-top: 2px;">Type the code and the school and block fill in by themselves.</div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="addBlock">Block</label>
-            <select id="addBlock" class="form-control" required>
-              <option value="Nagapattinam">Nagapattinam</option>
-              <option value="Kelvelur">Kelvelur</option>
-              <option value="Thirumarugal">Thirumarugal</option>
-              <option value="Vedaranyam">Vedaranyam</option>
-              <option value="Thalainayar">Thalainayar</option>
-              <option value="Keezhaiyur">Keezhaiyur</option>
-            </select>
+            <input type="text" id="addBlock" class="form-control" required list="addBlockList" autocomplete="off" placeholder="Filled in when you type the UDISE code">
+            <datalist id="addBlockList"></datalist>
           </div>
 
           <div class="form-group">
@@ -2209,12 +2204,12 @@
   <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrsta"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=2.19xvewza"></script>
-  <script src="js/app.js?v=112.3.r1"></script>
-  <script src="js/tracker.js?v=113.3.r1h"></script>
-  <script src="js/dashboard.js?v=112.1.r1"></script>
-  <script src="js/export.js?v=112.3.r1xz"></script>
+  <script src="js/app.js?v=112.3.r1bcd"></script>
+  <script src="js/tracker.js?v=113.3.r1hbd"></script>
+  <script src="js/dashboard.js?v=112.1.r1b"></script>
+  <script src="js/export.js?v=112.3.r1xzbd"></script>
   <script src="js/import.js?v=111.1"></script>
-  <script src="js/routePlanner.js?v=112.0.r1"></script>
+  <script src="js/routePlanner.js?v=112.0.r1b"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
   <script src="js/portalSync.js?v=112.0"></script>
@@ -2256,7 +2251,7 @@
         var distVal = (call.distanceKm !== undefined && call.distanceKm !== null && !isNaN(parseFloat(call.distanceKm))) ? parseFloat(call.distanceKm) : null;
         if (distEl) distEl.value = distVal !== null ? distVal : '';
         if (costEl) costEl.value = distVal !== null ? ('₹' + Math.round(distVal * rate)) : '';
-        if (dateEl) dateEl.value = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
+        if (dateEl) dateEl.value = (call.status === 'Completed' && !call.dateClosed) ? window.localISODate() : (call.dateClosed || '');
         if (overlay) overlay.classList.add('active');
       }
     };
@@ -4522,7 +4517,7 @@
         var user = (window.authStore && window.authStore.currentUser) || {};
         var engineerName = user.name || 'Mohamed Shameer';
         var rate = user.conveyanceRate || 5;
-        var todayStr = new Date().toISOString().split('T')[0];
+        var todayStr = window.localISODate();
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
@@ -4624,7 +4619,7 @@
 
         var user = (window.authStore && window.authStore.currentUser) || {};
         var engineerName = user.name || 'Mohamed Shameer';
-        var todayStr = new Date().toISOString().split('T')[0];
+        var todayStr = window.localISODate();
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
@@ -4763,7 +4758,7 @@
           if (t.value === 'Completed') {
             var dateEl = document.getElementById('editDateClosed');
             if (dateEl && !dateEl.value) {
-              dateEl.value = new Date().toISOString().split('T')[0];
+              dateEl.value = window.localISODate();
             }
           }
         }

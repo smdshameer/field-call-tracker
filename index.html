@@ -94,7 +94,7 @@
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="css/styles.css?v=6.3">
   <!-- Core Auth Module (Pre-loaded) -->
-  <script src="js/districts.js?v=1.2"></script>
+  <script src="js/districts.js?v=1.2z"></script>
   <script src="js/auth.js?v=109.0"></script>
   <script>
     // Force immediate unregistration of any old service worker & purge CacheStorage
@@ -2207,12 +2207,12 @@
   <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrst"></script>
-  <script src="js/admin/adminStore.js?v=2.1.2.r1"></script>
-  <script src="js/admin/adminViews.js?v=2.19xvew"></script>
+  <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
+  <script src="js/admin/adminViews.js?v=2.19xvewz"></script>
   <script src="js/app.js?v=112.3.r1"></script>
   <script src="js/tracker.js?v=113.3.r1h"></script>
   <script src="js/dashboard.js?v=112.1.r1"></script>
-  <script src="js/export.js?v=112.3.r1x"></script>
+  <script src="js/export.js?v=112.3.r1xz"></script>
   <script src="js/import.js?v=111.1"></script>
   <script src="js/routePlanner.js?v=112.0.r1"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
@@ -4003,11 +4003,7 @@
       var todayDash = d + '-' + m + '-' + y;
 
       var dc = String(c.dateClosed || '').trim();
-      if (!dc) {
-        var tr = String(c.ticketRaisedOn || '').trim();
-        if (tr === todayISO || tr === todayIN || tr === todayDash) return true;
-        return true;
-      }
+      if (!dc) return false;   // closed on an unknown day (imported): not "today"
 
       if (dc === todayISO || dc === todayIN || dc === todayDash || dc.indexOf(todayISO) !== -1) {
         return true;
@@ -4047,10 +4043,10 @@
           } catch(e) {}
         }
 
-        var engineerName = (user && user.name) ? String(user.name).trim() : 'Mohamed Shameer';
-        var engineerEmpId = (user && user.empId) ? String(user.empId).trim() : '569';
-        var engineerEmail = (user && user.email) ? String(user.email).trim() : 'smssiddiq2011@gmail.com';
-        var engineerDistrict = (user && user.district) ? String(user.district).trim() : 'Nagapattinam';
+        var engineerName = (user && user.name) ? String(user.name).trim() : 'Field Engineer';
+        var engineerEmpId = (user && user.empId) ? String(user.empId).trim() : '-';
+        var engineerEmail = (user && user.email) ? String(user.email).trim() : '-';
+        var engineerDistrict = (user && user.district) ? String(user.district).trim() : '-';
         var _co = (window.appSettings && window.appSettings.loaded) ? window.appSettings.values.company : null;
         var companyName = _co ? String(_co.companyName).trim() : ((user && user.companyName) ? String(user.companyName).trim() : 'KS SMART SOLUTIONS');
         var projectName = _co ? String(_co.projectName).trim() : ((user && user.projectName) ? String(user.projectName).trim() : 'TAMIL NADU SCHOOL PROJECT');
@@ -4058,9 +4054,12 @@
         var conveyanceRate = (user && user.conveyanceRate) ? Number(user.conveyanceRate) || 5 : 5;
         var dailyTargetGoal = window.appSettings ? window.appSettings.dailyTarget(user) : ((user && user.dailyTargetGoal) ? Number(user.dailyTargetGoal) || 3 : 3);
         var vehicleNoStr = (user && user.vehicleNo) ? ' (' + String(user.vehicleNo).trim() + ')' : '';
-        var homeLocation = (user && user.homeBaseLocation) ? String(user.homeBaseLocation).trim() : engineerDistrict + ', Tamil Nadu 611001';
+        var homeLocation = (user && /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(user.homeGps || '')) ? 'https://www.google.com/maps?q=' + String(user.homeGps).replace(/\s+/g, '') : 'not set';
 
         var todayFormatted = new Date().toLocaleDateString('en-IN', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+
+        // only the tickets this engineer is responsible for (in a district shared with colleagues, a colleague's tickets are not counted)
+        if (user && user.role !== 'REPORTING_HEAD') calls = calls.filter(function(c) { return !c.ownerId || c.ownerId === user.id; });
 
         var total = calls.length;
         var todayCompleted = calls.filter(window.isCallCompletedToday);
@@ -4080,9 +4079,11 @@
           totalConveyance += co;
           totalOwnCash += ow;
         });
+        totalDistance = Math.round(totalDistance * 10) / 10;
+        totalConveyance = Math.round(totalConveyance * 100) / 100;
 
-        var blocks = ['Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Vedaranyam', 'Thalainayar', 'Keezhaiyur'];
-        var blockSummary = '';
+        var blocks = []; calls.forEach(function(c) { var b = String(c.block || '').trim(); if (b && blocks.indexOf(b) === -1) blocks.push(b); }); blocks.sort();
+        var blockSummary = blocks.length ? '' : '  • No blocks recorded\n';
         blocks.forEach(function(b) {
           var bCalls = calls.filter(function(c) { return String(c.block || '').trim() === b; });
           var bComp = todayCompleted.filter(function(c) { return String(c.block || '').trim() === b; }).length;
@@ -4105,7 +4106,7 @@
             var remarkStr = (c.remark && String(c.remark).trim()) ? String(c.remark).trim() : 'All equipments working fine';
             var distVal = (c.distanceKm !== null && c.distanceKm !== undefined && !isNaN(parseFloat(c.distanceKm))) ? c.distanceKm + ' km' : '0 km';
 
-            return (idx + 1) + '. *' + (c.schoolName || 'School') + '* (*' + (c.block || 'Nagapattinam') + ' Block* | *' + categoryStr + '*)\n' +
+            return (idx + 1) + '. *' + (c.schoolName || 'School') + '* (*' + (c.block || '-') + ' Block* | *' + categoryStr + '*)\n' +
               '   • *UDISE Code:* ' + (c.udise || 'N/A') + '\n' +
               '   • *Issue Reported:* ' + (c.issue || 'N/A') + '\n' +
               '   • *Action Taken to Rectify:* ' + action + '\n' +
@@ -4133,7 +4134,7 @@
           '============================================\n\n' +
           '*🎯 TODAY\'S TARGET STATUS (MIN ' + dailyTargetGoal + ' CALLS/DAY):*\n' +
           '• ' + targetStatusStr + '\n' +
-          '• *HM Signed Report Sheets:* *' + hmSignedCount + ' / ' + (todayCompleted.length > 0 ? todayCompleted.length : 1) + ' Attached*\n\n' +
+          '• *HM Signed Report Sheets:* *' + hmSignedCount + ' / ' + todayCompleted.length + ' Attached*\n\n' +
           '*📈 EXECUTIVE TICKETING SUMMARY:*\n' +
           '• *Total Field Tickets:* ' + total + '\n' +
           '• *Today\'s Completed Calls:* *' + todayCompleted.length + '*\n' +

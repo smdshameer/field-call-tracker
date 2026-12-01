@@ -563,12 +563,10 @@
       const start = startDate ? new Date(startDate + 'T00:00:00') : new Date('2020-01-01');
       const end = endDate ? new Date(endDate + 'T23:59:59') : new Date();
 
-      return calls.filter(c => {
-        try {
-          const regDate = new Date(c.dateRegistered || c.date);
-          return regDate >= start && regDate <= end;
-        } catch (e) { return false; }
-      });
+      const parse = window.parseCallDate || ((v) => { const p = new Date(v); return isNaN(p.getTime()) ? null : p; });
+      const inside = (v) => { const p = parse(v); return !!p && p >= start && p <= end; };
+      // a ticket belongs to the range when it was raised or closed inside it
+      return calls.filter(c => inside(c.ticketRaisedOn || c.dateRegistered || c.date) || (c.status === 'Completed' && inside(c.dateClosed)));
     }
 
     getFilteredDefects(startDate, endDate) {

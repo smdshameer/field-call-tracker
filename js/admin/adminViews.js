@@ -1211,14 +1211,14 @@
         const fd = this.filteredDefects || [];
         const fcCompleted = fc.filter(c => c.status === 'Completed').length;
         const fcInProgress = fc.filter(c => c.status === 'In Progress').length;
-        const fcNotStarted = fc.filter(c => c.status === 'Not Started').length;
+        const fcNotStarted = fc.filter(c => c.status === 'Not Started' || !c.status).length;
 
         let callRows = '';
         fc.slice(0, 50).forEach(c => {
-          const statusColor = { 'Completed': '#10b981', 'In Progress': '#3b82f6', 'Not Started': '#f59e0b' }[c.status] || '#64748b';
+          const statusColor = { 'Completed': '#10b981', 'In Progress': '#3b82f6', 'Not Started': '#f59e0b', 'Incomplete': '#b42318' }[c.status] || '#64748b';
           callRows += `
             <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
-              <td style="padding: 0.6rem 0.8rem; font-size: 0.76rem; color: var(--text-muted);">${c.dateRegistered || 'N/A'}</td>
+              <td style="padding: 0.6rem 0.8rem; font-size: 0.76rem; color: var(--text-muted);">${c.ticketRaisedOn || c.dateRegistered || c.date || 'N/A'}</td>
               <td style="padding: 0.6rem 0.8rem; font-weight: 700; font-size: 0.8rem;">${c.schoolName || 'N/A'}</td>
               <td style="padding: 0.6rem 0.8rem; font-size: 0.76rem;">${c.district || 'N/A'}</td>
               <td style="padding: 0.6rem 0.8rem; font-size: 0.76rem; max-width: 200px;">${c.issue || 'Service Call'}</td>
@@ -1241,7 +1241,8 @@
 
           <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; overflow: hidden;">
             <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color, #e2e8f0); font-weight: 800; font-size: 0.85rem; color: var(--text-primary);">
-              Filtered Results — ${fc.length} calls ${fc.length > 50 ? '(showing first 50)' : ''}
+              <span>Filtered Results — ${fc.length} calls ${fc.length > 50 ? '(showing first 50; the Excel file has all)' : ''}</span>
+              <button type="button" class="btn btn-primary btn-sm" style="float: right;" onclick="window.adminViews.downloadFilteredCalls()"><i class="fas fa-file-excel"></i> Download Excel</button>
             </div>
             <div style="overflow-x: auto; max-height: 400px; overflow-y: auto;">
               <table style="width: 100%; border-collapse: collapse; text-align: left;">
@@ -1322,6 +1323,20 @@
       this.filteredDefects = store ? store.getFilteredDefects(this.dateRange.start, this.dateRange.end) : [];
       
       this.render();
+    }
+
+    async downloadFilteredCalls() {
+      const fc = this.filteredCalls || [];
+      if (!fc.length) { alert('No records in the selected period.'); return; }
+      if (!window.XLSX && window.loadLib) await window.loadLib('xlsx');
+      if (!window.XLSX) { alert('The Excel library could not be loaded. Check your connection and try again.'); return; }
+      const rows = fc.map((c, i) => ({ 'S.No': i + 1, 'Ticket': c.ticketId || '', 'Raised on': c.ticketRaisedOn || c.dateRegistered || '', 'District': c.district || '', 'Block': c.block || '', 'UDISE': c.udise || '', 'School': c.schoolName || '',
+        'Issue': c.issue || '', 'Status': c.status || '', 'Date closed': c.dateClosed || '', 'Age (days)': c.ageDays || 0, 'Distance (km)': c.distanceKm === '' || c.distanceKm == null ? '' : c.distanceKm, 'Conveyance (Rs)': c.conveyanceCost == null ? '' : c.conveyanceCost, 'Action taken': c.actionTaken || '', 'Engineer': c.visitedBy || c.ownerName || '' }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = [6, 12, 12, 16, 16, 13, 40, 36, 12, 12, 9, 12, 14, 36, 20].map(w => ({ wch: w }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Calls');
+      XLSX.writeFile(wb, 'Calls_' + this.dateRange.start + '_to_' + this.dateRange.end + '.xlsx');
     }
 
     clearDateFilter() {

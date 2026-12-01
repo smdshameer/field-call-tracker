@@ -29,6 +29,17 @@
     return byKey.get(districtKey(name)) || String(name || '').trim();
   }
   root.ACCOUNT_DISTRICTS = ACCOUNT_DISTRICTS;
+  // "2026-11-30", "30/11/2026", "30-11-2026" or anything Date understands -> Date (local midday) or null
+  root.parseCallDate = function (v) {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return null;
+    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3], 12);
+    m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(t);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1], 12);
+    const p = new Date(t);
+    return isNaN(p.getTime()) ? null : p;
+  };
   root.districtKey = districtKey;
   root.canonicalDistrict = canonicalDistrict;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -139,11 +139,7 @@ class FieldCallExporter {
     const todayDash = `${d}-${m}-${y}`;
 
     const dc = String(c.dateClosed || '').trim();
-    if (!dc) {
-      const tr = String(c.ticketRaisedOn || '').trim();
-      if (tr === todayISO || tr === todayIN || tr === todayDash) return true;
-      return true;
-    }
+    if (!dc) return false;   // closed on an unknown day (imported): not "today"
 
     if (dc === todayISO || dc === todayIN || dc === todayDash || dc.includes(todayISO)) {
       return true;

@@ -35,6 +35,7 @@ const KV = {
   async get(k, o) { const v = store.get(k); return v == null ? null : o && o.type === "json" ? JSON.parse(v) : v; },
   async put(k, v) { store.set(k, v); },
   async delete(k) { store.delete(k); },
+  async list({ prefix = "" } = {}) { return { keys: [...store.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }; },
 };
 const env = { ASSETS: { fetch: async () => new Response(fs.readFileSync(new URL("../public/data/schools.json", import.meta.url)), { headers: { "Content-Type": "application/json" } }) }, CALLS_KV: KV, AUTH_SECRET: "dev-only-secret-dev-only-secret!", SEED_SECRET: "dev-seed", AUTH_ENFORCE: "1", ALLOW_SIGNUP: "1", RESEND_API_KEY: "" };
 const TEST_USERS = [

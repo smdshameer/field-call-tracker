@@ -10,8 +10,6 @@ class FieldCallTracker {
     this.filterBlock = 'ALL';
     this.filterOwner = 'ALL';
     this.filterStatus = 'ALL';
-    this.filterCategory = 'ALL';
-    this.filterZone = 'ALL';
     this.sortColumn = 'id';
     this.sortDirection = 'asc'; // 'asc' or 'desc'
 
@@ -71,24 +69,6 @@ class FieldCallTracker {
       this.setupCustomDownwardDropdown('statusFilter');
     }
 
-    const categoryFilter = document.getElementById('categoryFilter');
-    if (categoryFilter) {
-      categoryFilter.addEventListener('change', (e) => {
-        this.filterCategory = e.target.value;
-        this.render();
-      });
-      this.setupCustomDownwardDropdown('categoryFilter');
-    }
-
-    const zoneFilter = document.getElementById('zoneFilter');
-    if (zoneFilter) {
-      zoneFilter.addEventListener('change', (e) => {
-        this.filterZone = e.target.value;
-        this.render();
-      });
-      this.setupCustomDownwardDropdown('zoneFilter');
-    }
-
     // Reset Filters Button
     const resetFiltersBtn = document.getElementById('resetFiltersBtn');
     if (resetFiltersBtn) {
@@ -98,14 +78,10 @@ class FieldCallTracker {
         this.filterDistrict = 'ALL';
         this.filterOwner = 'ALL';
         this.filterStatus = 'ALL';
-        this.filterCategory = 'ALL';
-        this.filterZone = 'ALL';
 
         if (searchInput) searchInput.value = '';
         if (blockFilter) blockFilter.value = 'ALL';
         if (statusFilter) statusFilter.value = 'ALL';
-        if (categoryFilter) categoryFilter.value = 'ALL';
-        if (zoneFilter) zoneFilter.value = 'ALL';
 
         this.render();
       });
@@ -116,8 +92,6 @@ class FieldCallTracker {
     const cardCompleted = document.getElementById('kpiCardCompleted');
     const cardInProgress = document.getElementById('kpiCardInProgress');
     const cardNotStarted = document.getElementById('kpiCardNotStarted');
-    const cardConveyance = document.getElementById('kpiCardConveyance');
-    const cardAvgAge = document.getElementById('kpiCardAvgAge');
 
     if (cardTotal && statusFilter) {
       cardTotal.addEventListener('click', () => {
@@ -150,24 +124,6 @@ class FieldCallTracker {
       cardNotStarted.addEventListener('click', () => {
         statusFilter.value = 'Not Started';
         this.filterStatus = 'Not Started';
-        this.render();
-        this.scrollToTable();
-      });
-    }
-
-    if (cardConveyance && statusFilter) {
-      cardConveyance.addEventListener('click', () => {
-        statusFilter.value = 'Completed';
-        this.filterStatus = 'Completed';
-        this.render();
-        this.scrollToTable();
-      });
-    }
-
-    if (cardAvgAge) {
-      cardAvgAge.addEventListener('click', () => {
-        this.sortColumn = 'ageDays';
-        this.sortDirection = 'desc';
         this.render();
         this.scrollToTable();
       });
@@ -811,13 +767,6 @@ class FieldCallTracker {
         list = list.filter(c => c.status === this.filterStatus);
       }
     }
-    if (this.filterCategory !== 'ALL') {
-      list = list.filter(c => c.category === this.filterCategory);
-    }
-    if (this.filterZone !== 'ALL') {
-      list = list.filter(c => c.zone611001 === this.filterZone);
-    }
-
     // Sorting
     list.sort((a, b) => {
       let valA = a[this.sortColumn];
@@ -1326,7 +1275,7 @@ class FieldCallTracker {
     const todayStr = new Date().toISOString().split('T')[0];
 
     // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
-    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');
+    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterOwner, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');
     if (limitKey !== this._limitKey) {
       this._limitKey = limitKey; this._limit = 40;
       const scroller = this.tableBody.closest('.table-responsive');   // a new filter or sort starts from the top

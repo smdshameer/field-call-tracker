@@ -8,8 +8,8 @@
   const PIN_AT = 1200;
 
   function openAdd() {
-    const b = document.getElementById('topNavAddCallBtn');
-    if (b) b.click();
+    const m = document.getElementById('addCallModalOverlay');
+    if (m) { m.classList.add('active'); m.style.display = 'flex'; }
   }
   function scrollToCalls() {
     const t = document.querySelector('#fieldEngineerMainView .table-card') || document.querySelector('.table-card');
@@ -181,22 +181,6 @@
     const v = Math.max(220, Math.round(h)) + 'px';
     if (document.documentElement.style.getPropertyValue('--lg-list-h') !== v) document.documentElement.style.setProperty('--lg-list-h', v);
   }
-  // phones: the charts fold into one button above the filters, so the ticket list is the last thing on the page
-  function buildChartsToggle() {
-    const grid = document.querySelector('#fieldEngineerMainView .dashboard-overview-grid');
-    if (!grid || document.getElementById('lgChartsToggle')) return;
-    const b = document.createElement('button');
-    b.type = 'button'; b.id = 'lgChartsToggle'; b.setAttribute('aria-expanded', 'false');
-    b.innerHTML = '<span><i class="fas fa-chart-pie" aria-hidden="true"></i> Charts and summary</span><i class="fas fa-chevron-down" aria-hidden="true"></i>';
-    b.addEventListener('click', () => {
-      const view = document.getElementById('fieldEngineerMainView');
-      const open = view.classList.toggle('lg-charts-open');
-      b.setAttribute('aria-expanded', String(open));
-      setTimeout(sizeTicketList, 30);
-    });
-    grid.parentNode.insertBefore(b, grid);
-  }
-
   // phones: the search box and one filter button stay at the top while you scroll; the four drop-downs open under the button
   function buildFilterToggle() {
     const row = document.querySelector('#fieldEngineerMainView .filter-card .filter-row');
@@ -210,7 +194,7 @@
     b.addEventListener('click', () => { const open = card.classList.toggle('lg-filters-open'); b.setAttribute('aria-expanded', String(open)); });
     const count = () => {
       const t = window.tracker || {};
-      const n = ['filterDistrict', 'filterBlock', 'filterStatus', 'filterCategory', 'filterOwner', 'filterZone'].filter((k) => t[k] && t[k] !== 'ALL').length;
+      const n = ['filterDistrict', 'filterBlock', 'filterStatus', 'filterOwner'].filter((k) => t[k] && t[k] !== 'ALL').length;
       const c = document.getElementById('lgFilterCount');
       if (c) { if (c.textContent !== String(n)) c.textContent = n; if (c.hidden !== !n) c.hidden = !n; }
       if (b.classList.contains('has-filters') !== (n > 0)) b.classList.toggle('has-filters', n > 0);
@@ -276,7 +260,6 @@
     syncPin();
     syncFeatures();
     wrapNav();
-    buildChartsToggle();
     buildFilterToggle();
     watchTicketList();
     window.lgSyncKpi();

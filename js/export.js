@@ -238,8 +238,9 @@ class FieldCallExporter {
       completedLogText = '  - No completed calls recorded for today yet.\n  (Complete a call log with Action Taken and HM Signature to record completed visits in real-time).';
     }
 
-    const companyName = user ? S(user.companyName, 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS';
-    const projectName = user ? S(user.projectName, 'TAMIL NADU SCHOOL PROJECT') : 'TAMIL NADU SCHOOL PROJECT';
+    const co = (window.appSettings && window.appSettings.loaded) ? window.appSettings.values.company : null;
+    const companyName = co ? co.companyName : (user ? S(user.companyName, 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS');
+    const projectName = co ? co.projectName : (user ? S(user.projectName, 'TAMIL NADU SCHOOL PROJECT') : 'TAMIL NADU SCHOOL PROJECT');
     const transportMode = user ? S(user.vehicleType, 'Own Bike') : 'Own Bike';
     const vehicleNoStr = (user && S(user.vehicleNo)) ? ` (${S(user.vehicleNo)})` : '';
 

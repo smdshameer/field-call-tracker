@@ -9,10 +9,12 @@ export const DEFAULTS = {
   features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },   // engineerImport: Import calls for engineers (the Reporting Head always has it)
   accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
   allocation: { auto: true },   // new tickets of districts shared by several engineers go to the nearest base
+  company: { companyName: "KS Smart Solutions", projectName: "Tamil Nadu School Project" },   // heading of the daily report (engineers used to type their own)
 };
 
 const bool = (v) => typeof v === "boolean" && (v ? "T" : "F");
 const int = (min, max) => (v) => Number.isInteger(v) && v >= min && v <= max && v;
+const text = (max) => (v) => typeof v === "string" && v.trim().length > 0 && v.trim().length <= max && v.trim();
 
 const RULES = {
   distance: {
@@ -30,6 +32,7 @@ const RULES = {
     maxFailedLogins: int(3, 30),       // wrong passwords allowed per account per 15 minutes
   },
   allocation: { auto: bool },
+  company: { companyName: text(80), projectName: text(80) },
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));

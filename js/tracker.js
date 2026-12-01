@@ -244,6 +244,7 @@ class FieldCallTracker {
     }
 
     if (editStatusSelect && editDateClosedInput) {
+      editStatusSelect.addEventListener('change', () => { this.showFormError(''); });
       editStatusSelect.addEventListener('change', (e) => {
         if (e.target.value === 'Completed') {
           if (!editDateClosedInput.value) {
@@ -362,6 +363,12 @@ class FieldCallTracker {
           console.error('No active call ID for editCallForm submission');
           return;
         }
+
+        // An engineer closing a ticket (Not Started / In Progress / Incomplete / Cancelled -> Completed) must say what was done, when, and show a site photo.
+        // Tickets already Completed (for example closed in the portal) can still be edited, and the Reporting Head may correct any record.
+        const requireMsg = this.completedRequirements(activeId);
+        if (requireMsg) { this.showFormError(requireMsg.text, requireMsg.fieldId); e.stopPropagation(); return; }   // stopPropagation: the document-level save in index.html must not save it anyway
+        this.showFormError('');
 
         const adminEngSelect = document.getElementById('editAssignedEngineerSelect');
         const reassignedEng = (adminEngSelect && adminEngSelect.value) ? adminEngSelect.value : getV('editVisitedBy');
@@ -670,6 +677,43 @@ class FieldCallTracker {
     const c = document.getElementById('ownerFilter_customContainer'); if (c) c.style.display = '';
     const lab = document.querySelector('#ownerFilter_customContainer .trigger-label');
     if (lab && sel.options[sel.selectedIndex]) lab.textContent = sel.options[sel.selectedIndex].textContent;
+  }
+
+  /** What is still missing before an engineer may mark this ticket Completed; null when nothing is. */
+  completedRequirements(activeId) {
+    const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    const isHead = window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead();
+    const prev = window.appStore && window.appStore.getCallById ? window.appStore.getCallById(activeId) : null;
+    if (isHead || val('editStatus') !== 'Completed' || (prev && prev.status === 'Completed')) return null;
+    const missing = [];
+    if (!val('editActionTaken')) missing.push({ id: 'editActionTaken', label: 'what was done (Action taken)' });
+    if (!val('editDateClosed')) missing.push({ id: 'editDateClosed', label: 'the date closed' });
+    if (!(this.activeSitePhotos && this.activeSitePhotos.length)) missing.push({ id: 'editSitePhotoInput', label: 'at least one site photo' });
+    if (!missing.length) return null;
+    return { fieldId: missing[0].id, text: 'To mark this call Completed, add ' + (missing.length > 1 ? missing.slice(0, -1).map(m => m.label).join(', ') + ' and ' + missing[missing.length - 1].label : missing[0].label) + '.' };
+  }
+
+  /** Message at the top of the Log Call form (pop-ups are blocked inside some app windows, so no alert()). */
+  showFormError(text, focusId) {
+    let box = document.getElementById('editCallError');
+    if (!box) {
+      const form = document.getElementById('editCallForm');
+      if (!form) return;
+      box = document.createElement('div');
+      box.id = 'editCallError';
+      box.setAttribute('role', 'alert');
+      form.insertBefore(box, form.firstChild);
+    }
+    box.textContent = text || '';
+    box.style.display = text ? 'block' : 'none';
+    document.querySelectorAll('#editCallForm .lg-invalid').forEach(el => el.classList.remove('lg-invalid'));
+    if (text && focusId) {
+      const el = document.getElementById(focusId);
+      if (el) { el.classList.add('lg-invalid'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } catch (e) {} }
+      const need = ['editActionTaken', 'editDateClosed', 'editSitePhotoInput'];
+      need.forEach(id => { const e = document.getElementById(id); if (e && !String(e.value || '').trim() && id !== 'editSitePhotoInput') e.classList.add('lg-invalid'); });
+      if (!(this.activeSitePhotos && this.activeSitePhotos.length)) { const g = document.getElementById('editSitePhotoInput'); if (g) g.classList.add('lg-invalid'); }
+    }
   }
 
   _dKey(name) { return window.districtKey ? window.districtKey(name) : String(name || '').toLowerCase(); }

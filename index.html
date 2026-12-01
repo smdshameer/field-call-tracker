@@ -329,7 +329,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=7.20">
+  <link rel="stylesheet" href="css/ledger.css?v=7.21">
 </head>
 <body class="auth-active">
 
@@ -1301,7 +1301,7 @@
           <div id="editAiBlock" style="margin-bottom: 0.75rem;"></div>
           
           <div class="form-group">
-            <label class="form-label" for="editStatus">Call Status</label>
+            <label class="form-label" for="editStatus">Call Status <span class="lg-req-note">Completed needs: action taken, date closed and a site photo</span></label>
             <select id="editStatus" class="form-control" required>
               <option value="Not Started">Not Started</option>
               <option value="In Progress">In Progress</option>
@@ -2276,7 +2276,7 @@
   <script src="js/admin/adminStore.js?v=2.0.4"></script>
   <script src="js/admin/adminViews.js?v=2.11"></script>
   <script src="js/app.js?v=112.1"></script>
-  <script src="js/tracker.js?v=112.3"></script>
+  <script src="js/tracker.js?v=112.6"></script>
   <script src="js/dashboard.js?v=111.4"></script>
   <script src="js/export.js?v=112.1"></script>
   <script src="js/import.js?v=111.1"></script>
@@ -4843,6 +4843,10 @@
             }
           }
           if (!activeId) return;
+
+          // same rule as in tracker.js (this handler is the one that saves when that one is not bound): Completed needs action taken, date closed and a photo
+          var needs = (window.tracker && window.tracker.completedRequirements) ? window.tracker.completedRequirements(activeId) : null;
+          if (needs) { window.tracker.showFormError(needs.text, needs.fieldId); return; }
 
           var distInput = document.getElementById('editDistanceKm');
           var distVal = (distInput && distInput.value !== '' && !isNaN(parseFloat(distInput.value))) ? parseFloat(distInput.value) : null;

@@ -58,12 +58,6 @@ class FieldCallExporter {
       downloadExcelReportBtn.addEventListener('click', () => this.exportToExcel());
     }
 
-    const downloadWeeklyEscalationsExcelBtn = document.getElementById('downloadWeeklyEscalationsExcelBtn');
-    if (downloadWeeklyEscalationsExcelBtn && !downloadWeeklyEscalationsExcelBtn._hasExporterListener) {
-      downloadWeeklyEscalationsExcelBtn._hasExporterListener = true;
-      downloadWeeklyEscalationsExcelBtn.addEventListener('click', () => this.exportWeeklyMissingMaterialsExcel());
-    }
-
     // Daily Report Modal Trigger
     const shareReportBtn = document.getElementById('shareReportBtn');
     const shareModalOverlay = document.getElementById('shareModalOverlay');
@@ -248,24 +242,6 @@ class FieldCallExporter {
       ? `*${todayCompleted.length} / ${dailyTargetGoal} Calls Completed Today (100% Target Met)* ✅` 
       : `*${todayCompleted.length} / ${dailyTargetGoal} Calls Completed Today (${dailyTargetGoal - todayCompleted.length} remaining to reach target)* ⚠️`;
 
-    // Escalations & Blockers Block for Management / Vendor Action
-    const escalatedCalls = calls.filter(c => (S(c.escalationFlag) && S(c.escalationFlag) !== 'NONE') || S(c.missingMaterials));
-    let escalationBlock = '';
-    if (escalatedCalls.length > 0) {
-      escalationBlock = `\n\n============================================\n*🚨 ESCALATIONS & ACTIONS REQUIRED FROM MANAGEMENT / VENDOR (${escalatedCalls.length}):*\n--------------------------------------------\n` + 
-      escalatedCalls.map((c, i) => {
-        let flagLabel = 'Action Required';
-        const flag = S(c.escalationFlag);
-        if (flag === 'INSTALLATION_PENDING') flagLabel = '📦 Requires Installation Team Action (UPS/Wiring Pending)';
-        else if (flag === 'MATERIAL_REQUIRED') flagLabel = '🛒 Material / Spares Needed from Vendor';
-        else if (flag === 'VENDOR_REPLACEMENT') flagLabel = '⚠️ Vendor Replacement Required';
-        else if (flag === 'ADDITIONAL_ISSUE') flagLabel = '🔍 Additional On-Site Issues Reported';
-        else if (S(c.missingMaterials)) flagLabel = '🛒 Material / Spares Needed';
-        
-        return `${i + 1}. *${S(c.schoolName, 'School')}* (UDISE: ${S(c.udise, 'N/A')})\n   • *Issue Reported:* ${S(c.issue, 'N/A')}\n   • *Escalation Type:* ${flagLabel}\n   • *Details / Missing Items:* ${S(c.missingMaterials) || S(c.reasonIncomplete) || S(c.actionTaken) || 'Awaiting vendor/team support'}`;
-      }).join('\n\n');
-    }
-
     return `*🏢 ${companyName.toUpperCase()} - ${projectName.toUpperCase()}*
 *📊 DAILY FIELD EXECUTIVE EVENING REPORT*
 *📅 Date:* ${todayFormatted}
@@ -292,7 +268,6 @@ class FieldCallExporter {
 
 *📍 BLOCK-WISE TODAY'S PROGRESS:*
 ${blockSummary.trimEnd()}
-${escalationBlock}
 
 ============================================
 *🛠️ TODAY'S COMPLETED CALLS - ACTION, SPARES & HM SIGNATURE LOG (${todayCompleted.length} Call(s)):*
@@ -651,18 +626,7 @@ ${routeSequenceText}
             row.getCell(15).value = '';
           }
 
-          // Reason Incomplete with Manager Escalation Flag
-          let reasonText = c.reasonIncomplete || '';
-          if (c.escalationFlag && c.escalationFlag !== 'NONE') {
-            const flagMap = {
-              'INSTALLATION_PENDING': 'Installation Pending',
-              'MATERIAL_REQUIRED': 'Material Dispatch Required',
-              'VENDOR_REPLACEMENT': 'Vendor Replacement Required',
-              'NEW_TICKET_LOG': 'New Ticket Required'
-            };
-            const fLabel = flagMap[c.escalationFlag] || c.escalationFlag;
-            reasonText += (reasonText ? ' | ' : '') + 'Escalation: ' + fLabel;
-          }
+          const reasonText = c.reasonIncomplete || '';
           row.getCell(16).value = reasonText;
           
           // Action Taken with On-Site Discoveries & Remark
@@ -740,161 +704,6 @@ ${routeSequenceText}
       if (downloadBtn) {
         downloadBtn.disabled = false;
         downloadBtn.innerHTML = '<i class="fas fa-file-excel"></i> Download Excel (.xlsx)';
-      }
-    }
-  }
-
-  async exportWeeklyMissingMaterialsExcel() {
-    if (typeof ExcelJS === 'undefined' && window.loadLib) await window.loadLib('excel');
-    if (typeof ExcelJS === 'undefined') {
-      alert('Error: ExcelJS library is loading. Please check your internet connection or try again in a few seconds.');
-      return;
-    }
-
-    try {
-      const btn = document.getElementById('downloadWeeklyEscalationsExcelBtn');
-      const origText = btn ? btn.innerHTML : '';
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Building Weekly Report...';
-      }
-
-      const calls = this.getCallsData();
-      const user = window.authStore ? window.authStore.currentUser : null;
-      const engineerName = user ? user.name : 'Mohamad Shameer';
-      const engineerDistrict = user ? user.district : 'Nagapattinam';
-
-      // Filter calls with missing materials, additional issues, or escalation flags
-      const escalatedCalls = calls.filter(c => 
-        (c.missingMaterials && c.missingMaterials.trim()) || 
-        (c.addlIssues && c.addlIssues.trim()) || 
-        (c.escalationFlag && c.escalationFlag !== 'NONE')
-      );
-
-      const workbook = new ExcelJS.Workbook();
-      workbook.creator = 'KS Smart Solutions';
-      workbook.created = new Date();
-
-      const sheet = workbook.addWorksheet('Weekly Missing Materials', {
-        views: [{ showGridLines: true }]
-      });
-
-      // Title Row
-      sheet.mergeCells('A1:J1');
-      const titleCell = sheet.getCell('A1');
-      titleCell.value = 'KS SMART SOLUTIONS - HI-TECH LAB WEEKLY MISSING MATERIALS & INSTALLATION ESCALATION REPORT';
-      titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B4B' } };
-      titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      sheet.getRow(1).height = 32;
-
-      // Meta Header Rows
-      sheet.getCell('A2').value = `District: ${engineerDistrict}`;
-      sheet.getCell('D2').value = `Field Engineer: ${engineerName}`;
-      sheet.getCell('G2').value = `Date Generated: ${new Date().toLocaleDateString('en-IN')}`;
-      sheet.getCell('J2').value = `Total Escalated Schools: ${escalatedCalls.length}`;
-
-      for (let r = 2; r <= 3; r++) {
-        sheet.getRow(r).font = { bold: true, size: 10, color: { argb: 'FF334155' } };
-      }
-
-      // Column Headers
-      const headers = [
-        'S.No', 'UDISE Code', 'School Name', 'Block', 'Call Status',
-        'Original Ticket Complaint', 'New / Unlisted On-Site Issues',
-        'Missing Materials & Pending Installation Work',
-        'Manager Escalation / Action Required', 'Field Engineer'
-      ];
-
-      const headerRow = sheet.getRow(4);
-      headerRow.values = headers;
-      headerRow.height = 26;
-      headerRow.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-      headerRow.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-      
-      headerRow.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF312E81' } };
-        cell.border = {
-          top: { style: 'thin', color: { argb: 'FF64748B' } },
-          bottom: { style: 'medium', color: { argb: 'FF1E1B4B' } },
-          left: { style: 'thin', color: { argb: 'FF64748B' } },
-          right: { style: 'thin', color: { argb: 'FF64748B' } }
-        };
-      });
-
-      const flagMap = {
-        'INSTALLATION_PENDING': '📦 REQUIRES INSTALLATION TEAM ACTION (UPS/Wiring Pending)',
-        'MATERIAL_REQUIRED': '🛒 REQUIRES MATERIAL DISPATCH (Spares/Hardware Pending)',
-        'VENDOR_REPLACEMENT': '⚠️ REQUIRES VENDOR REPLACEMENT (Warranty/Hardware Failure)',
-        'NEW_TICKET_LOG': '🔍 NEW COMPLAINT TICKET TO BE LOGGED',
-        'NONE': 'NONE'
-      };
-
-      // Populate Data Rows
-      const rowsToUse = escalatedCalls.length > 0 ? escalatedCalls : calls;
-      rowsToUse.forEach((c, idx) => {
-        const row = sheet.addRow([
-          idx + 1,
-          c.udise || '',
-          c.schoolName || '',
-          c.block || '',
-          c.status || 'Not Started',
-          c.issue || '',
-          c.addlIssues || 'None',
-          c.missingMaterials || 'None',
-          flagMap[c.escalationFlag] || c.escalationFlag || 'None',
-          c.visitedBy || engineerName
-        ]);
-
-        row.height = 24;
-        row.alignment = { vertical: 'middle' };
-        row.font = { size: 10 };
-
-        // Zebra striping
-        if (idx % 2 === 1) {
-          row.eachCell((cell) => {
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
-          });
-        }
-      });
-
-      // Enable Excel AutoFilter dropdowns on column headers
-      sheet.autoFilter = {
-        from: { row: 4, column: 1 },
-        to: { row: 3 + rowsToUse.length, column: 10 }
-      };
-
-      // Auto-fit column widths
-      sheet.columns.forEach((col) => {
-        let maxLen = 12;
-        col.eachCell({ includeEmpty: true }, (cell) => {
-          const len = cell.value ? String(cell.value).length : 0;
-          if (len > maxLen) maxLen = len;
-        });
-        col.width = Math.min(Math.max(maxLen + 4, 12), 45);
-      });
-
-      // Save buffer and download
-      const buffer = await workbook.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `HiTechLab_Weekly_Missing_Materials_${engineerDistrict}_${new Date().toISOString().split('T')[0]}.xlsx`;
-      a.click();
-      window.URL.revokeObjectURL(url);
-
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = origText;
-      }
-    } catch(err) {
-      console.error('Error exporting weekly missing materials excel:', err);
-      alert('Error generating Excel file. Please try again.');
-      const btn = document.getElementById('downloadWeeklyEscalationsExcelBtn');
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-file-excel"></i> Export Weekly Missing Materials Excel (.xlsx)';
       }
     }
   }

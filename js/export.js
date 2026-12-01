@@ -597,7 +597,8 @@ ${routeSequenceText}
           row.getCell(5).value = c.issue || '';
           row.getCell(6).value = c.category || '';
           
-          row.getCell(7).value = '';   // legacy template column, left blank
+          // Column 7 (Ai Name in legacy template - replace Ranjitha with On-Site Issues or leave blank)
+          row.getCell(7).value = c.addlIssues && c.addlIssues !== 'None' ? c.addlIssues : '';
           
           row.getCell(8).value = c.contactNo || '';
           row.getCell(9).value = c.zone611001 || 'NO';
@@ -628,15 +629,21 @@ ${routeSequenceText}
           const reasonText = c.reasonIncomplete || '';
           row.getCell(16).value = reasonText;
           
-          // Action Taken & Remark
+          // Action Taken with On-Site Discoveries & Remark
           let actionText = c.actionTaken || '';
+          if (c.addlIssues && c.addlIssues.trim() && c.addlIssues.trim() !== 'None') {
+            actionText += (actionText ? ' | ' : '') + 'New On-Site Issue: ' + c.addlIssues.trim();
+          }
           if (c.remark && c.remark.trim() && c.remark.trim() !== 'All equipments working fine') {
             actionText += (actionText ? ' | ' : '') + 'Remark: ' + c.remark.trim();
           }
           row.getCell(17).value = actionText;
 
-          // Materials Used & Own Cash Spent
+          // Materials Used with Missing Materials & Own Cash Spent
           let materialsText = c.materialsUsed || '';
+          if (c.missingMaterials && c.missingMaterials.trim() && c.missingMaterials.trim() !== 'None') {
+            materialsText += (materialsText ? ' | ' : '') + 'Missing Materials: ' + c.missingMaterials.trim();
+          }
           if (c.ownCashSpent && parseFloat(c.ownCashSpent) > 0) {
             materialsText += (materialsText ? ' | ' : '') + 'Own Cash Spent: ₹' + c.ownCashSpent;
           }

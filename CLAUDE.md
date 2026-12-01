@@ -51,8 +51,3 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Hardware defect log
 - Shared through the server (`server/defects.js`, KV `defect_log_v1`, `GET/POST /api/defects`): an engineer sees/adds only entries of districts they cover, the head sees all and is the only one who can delete. Client: `adminStore.recordHardwareDefect` saves locally (`unsynced`) then `syncDefects()` sends it; the head's Assets/Overview pages call `syncDefects()` before drawing. Entries made before this existed are sent up once per device (flag `KSSMART_DEFECTS_SHARED_V1`). The Log Call drawer's lab/item lists come from `adminStore.hardwareDefs` (same catalogue as the Assets page); "Field engineer who visited" is a drop-down of the district's engineers (`teamPlan.team`).
-
-## Clean workflow (what is deliberately NOT in the app)
-- Engineer: My calls (four numbers, search, filter button), Log Call, Add a call (school, issue, category, status only), Route, Daily report (one view), Contacts and map, Settings (My details, Base location, Refresh device). No charts, no top-bar copies of menu items, no category filter, no Google key box.
-- Head: Calls dashboard, Engineers (real accounts + progress), Team plan, Reports by date, Schools and contacts, School map, Hardware defects, Import calls, Download Excel, App settings (incl. report heading), My profile, Sign out. The old Overview, Search, Performance pages and the locally stored seeded engineers (569-572) are gone: `adminStore.state.engineers` is built from `authStore.users` (`syncEngineersFromAccounts`).
-- Report heading (company, project) is an App setting (`company` group), not typed by engineers. Employee ID, email and districts are read-only for engineers.

@@ -800,9 +800,15 @@
 
         if (schoolNameInput) schoolNameInput.value = s.schoolName;
         if (udiseInput) udiseInput.value = s.udise;
-        if (blockInput && s.block) blockInput.value = s.block;   // the Add call form takes any block as text
-        const hintBox = document.getElementById('addSchoolHint');
-        if (hintBox) hintBox.textContent = s.schoolName + (s.block ? ', ' + s.block : '') + (s.district ? ', ' + s.district : '');
+        if (blockInput && s.block) {
+          // If block exists in select options
+          for (let i = 0; i < blockInput.options.length; i++) {
+            if (blockInput.options[i].value.toLowerCase() === s.block.toLowerCase()) {
+              blockInput.selectedIndex = i;
+              break;
+            }
+          }
+        }
         if (districtInput) districtInput.value = s.district;
         if (contactPersonInput && s.aiName) contactPersonInput.value = s.aiName;
         if (contactNoInput && s.aiPhone) contactNoInput.value = s.aiPhone;

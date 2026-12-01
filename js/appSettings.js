@@ -10,7 +10,6 @@
     features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },
     accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
     allocation: { auto: true },
-    company: { companyName: 'KS Smart Solutions', projectName: 'Tamil Nadu School Project' },
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
 

@@ -665,6 +665,7 @@
     }
 
     closeModal() {
+      this.dataForm = null; const _p = document.getElementById('scEditPopup'); if (_p) _p.remove();
       const modal = document.getElementById('tnSchoolGeoModalOverlay');
       if (modal) {
         modal.classList.remove('active');
@@ -1314,8 +1315,25 @@
     setNoAiOnly(v) { this.noAiOnly = !!v; this.cardLimit = 60; this.renderModal(); }
 
     // ============ HM / LOCATION CORRECTIONS AND REPORTS ============
-    openDataForm(kind, udise) { this.dataForm = { kind, udise }; this.aiFormError = ''; this.updateSchoolListUI(); }
-    closeDataForm() { this.dataForm = null; this.aiFormError = ''; this.updateSchoolListUI(); }
+    openDataForm(kind, udise) { this.dataForm = { kind, udise }; this.aiFormError = ''; this.updateSchoolListUI(); this.syncPopup(); }
+    closeDataForm() { this.dataForm = null; this.aiFormError = ''; this.updateSchoolListUI(); this.syncPopup(); }
+
+    /** School contacts: the edit form opens in its own pop-up instead of inside the list. */
+    syncPopup() {
+      const old = document.getElementById('scEditPopup');
+      const f = this.dataForm;
+      if (!f || this.view !== 'hm') { if (old) old.remove(); return; }
+      const s = this.schools.find(x => x.udise === f.udise);
+      if (!s) { if (old) old.remove(); return; }
+      const box = old || document.createElement('div');
+      box.id = 'scEditPopup';
+      box.style.cssText = 'position:fixed;inset:0;z-index:106000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:1rem';
+      box.onclick = (e) => { if (e.target === box) this.closeDataForm(); };
+      box.innerHTML = '<div style="background:var(--bg-card,#fff);color:var(--text-primary,#0f172a);width:460px;max-width:100%;max-height:90vh;overflow:auto;border-radius:14px;padding:1rem 1rem .6rem;box-shadow:0 25px 50px -12px rgba(0,0,0,.5)">' +
+        '<div style="font-size:.8rem;color:var(--text-muted,#64748b);margin-bottom:.4rem">' + String(s.schoolName || '').replace(/</g, '&lt;') + ' &middot; UDISE ' + s.udise + '</div>' + this.dataFormHtml(s) + '</div>';
+      if (!old) document.body.appendChild(box);
+      const first = box.querySelector('input'); if (first && !old) first.focus();
+    }
 
     async submitDataForm() {
       const f = this.dataForm;
@@ -1351,6 +1369,7 @@
         this.dataForm = null; this.aiFormError = '';
       } catch (e) { this.aiFormError = e.message; }
       this.updateSchoolListUI();
+      this.syncPopup();
     }
 
     async removeGpsFix(udise) {
@@ -1644,7 +1663,7 @@
         return '<div class="sc-row">' +
           '<div class="sc-cell sc-school"><div class="sc-school-name">' + esc(s.schoolName || 'School') + '</div><div class="sc-sub">UDISE ' + u + (s.block ? ' &middot; ' + esc(s.block) : '') + '</div></div>' +
           hmCell + aiCell +
-          (this.dataForm && this.dataForm.udise === u ? '<div style="grid-column:1 / -1">' + this.dataFormHtml(s) + '</div>' : '') + '</div>';
+          '</div>';
       }).join('');
       const headerRow = '<div class="sc-head"><div>School</div><div>Headmaster (HM)</div><div>Academic Instructor (AI)</div></div>';
       const more = list.length - LIMIT;

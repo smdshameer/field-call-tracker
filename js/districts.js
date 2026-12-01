@@ -28,6 +28,7 @@
   function canonicalDistrict(name) {
     return byKey.get(districtKey(name)) || String(name || '').trim();
   }
+  root.ACCOUNT_DISTRICTS = ACCOUNT_DISTRICTS;
   root.districtKey = districtKey;
   root.canonicalDistrict = canonicalDistrict;
 })(typeof window !== 'undefined' ? window : globalThis);

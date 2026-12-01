@@ -46,6 +46,13 @@
     }
 
     showSection(sectionKey) {
+      if ((sectionKey === 'engineers' || sectionKey === 'performance') && window.authStore && window.authStore.refreshUsers && window.adminStore) {
+        const before = JSON.stringify((window.adminStore.state.engineers || []).map(e => e.empId + e.status + e.assignedDistricts.join()));
+        window.authStore.refreshUsers().then(() => {   // the lists are the server accounts: fetch them, redraw only when they changed
+          const after = JSON.stringify((window.adminStore.state.engineers || []).map(e => e.empId + e.status + e.assignedDistricts.join()));
+          if (after !== before && this.currentTab === sectionKey) this.showSection(sectionKey);
+        });
+      }
       if ((sectionKey === 'assets' || sectionKey === 'overview') && window.adminStore && window.adminStore.syncDefects) {
         window.adminStore.syncDefects().then((changed) => { if (changed && this.currentTab === sectionKey) this.showSection(sectionKey); });
       }
@@ -123,10 +130,10 @@
             actionBtn: `<button type="button" onclick="if(window.tnGeoDirectory){window.tnGeoDirectory.view='ai';window.openTnSchoolGeoDirectory();}" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none;"><i class="fas fa-address-book"></i> Open AI contacts</button>`
           },
           'assets': {
-            title: 'ICT Hi-Tech Lab Hardware Assets & Defect Logs',
+            title: 'Hardware defects',
             icon: 'fa-cubes-stacked',
-            sub: 'Multi-lab multipliers, defect chain reaction & product complaint aggregation',
-            actionBtn: `<button type="button" onclick="window.adminViews.openDefectModal()" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 0.4rem; cursor: pointer; transition: all 0.2s ease;"><i class="fas fa-plus"></i> Log Defect</button>`
+            sub: 'What engineers found broken, missing or needing replacement, from every district',
+            actionBtn: ''
           },
           'reports': {
             title: 'Reports by date',
@@ -367,6 +374,7 @@
       const engineers = (store.state && Array.isArray(store.state.engineers)) ? store.state.engineers : [];
 
       let engRows = '';
+      if (!engineers.length) engRows = '<tr><td colspan="6" style="padding: 1.25rem; color: var(--text-muted, #64748b);">No engineer accounts yet. Add one with the button above, or sign in again if you have just logged in.</td></tr>';
       engineers.forEach(eng => {
         const isInactive = eng.status === 'Inactive';
         const rowOpacity = isInactive ? 'opacity: 0.5;' : '';
@@ -388,7 +396,8 @@
               </div>
             </td>
             <td style="padding: 0.85rem 1rem; font-size: 0.8rem;">
-              <span class="badge" style="background: rgba(16,185,129,0.1); color: #10b981; font-weight: 800; padding: 0.2rem 0.5rem; border-radius: 6px;">🔑 ${eng.pin}</span>
+              <span class="badge" style="background: ${isInactive ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)'}; color: ${isInactive ? '#ef4444' : '#10b981'}; font-weight: 800; padding: 0.2rem 0.5rem; border-radius: 6px;">${isInactive ? 'Off' : 'On'}</span>
+              <div style="font-size: 0.7rem; color: var(--text-muted, #64748b); margin-top: 2px;">${eng.homeGps ? 'Base saved' : 'No base location'}</div>
             </td>
             <td style="padding: 0.85rem 1rem; text-align: right;">
               <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.35rem; flex-wrap: wrap;">
@@ -399,11 +408,9 @@
                   <i class="fas fa-map-pin"></i> Districts
                 </button>
                 <button type="button" onclick="window.adminViews.openResetPinModal('${eng.empId}')" class="btn btn-xs btn-outline" style="font-size: 0.68rem; font-weight: 700; color: #f59e0b; border-color: rgba(245,158,11,0.3); padding: 0.2rem 0.45rem; cursor: pointer;" title="Reset PIN">
-                  <i class="fas fa-key"></i> PIN
+                  <i class="fas fa-key"></i> Password
                 </button>
-                ${!isInactive ? `<button type="button" onclick="window.adminViews.confirmDeactivateEngineer('${eng.empId}')" class="btn btn-xs btn-outline" style="font-size: 0.68rem; font-weight: 700; color: #ef4444; border-color: rgba(239,68,68,0.3); padding: 0.2rem 0.45rem; cursor: pointer;" title="Deactivate">
-                  <i class="fas fa-user-slash"></i>
-                </button>` : ''}
+                <button type="button" onclick="window.adminViews.toggleEngineerLogin('${eng.empId}', ${isInactive})" class="btn btn-xs btn-outline" style="font-size: 0.68rem; font-weight: 700; padding: 0.2rem 0.45rem; cursor: pointer;">${isInactive ? '<i class="fas fa-user-check"></i> Switch on' : '<i class="fas fa-user-slash"></i> Switch off'}</button>
               </div>
             </td>
           </tr>
@@ -420,7 +427,7 @@
                   <th style="padding: 0.75rem 1rem;">Engineer</th>
                   <th style="padding: 0.75rem 1rem;">Base</th>
                   <th style="padding: 0.75rem 1rem;">Assigned Districts</th>
-                  <th style="padding: 0.75rem 1rem;">Login PIN</th>
+                  <th style="padding: 0.75rem 1rem;">Login</th>
                   <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
                 </tr>
               </thead>
@@ -1065,10 +1072,6 @@
       });
       if (totalLabs === 0 && totalSchools > 0) totalLabs = totalSchools;
 
-      const totalThinClients = totalLabs * 10;
-      const totalServers = totalLabs * 1;
-      const totalUps = totalLabs * 1;
-      const totalBatteries = totalLabs * 14;
       const totalDefectCount = defects.reduce((sum, d) => sum + (parseInt(d.qty) || 1), 0);
 
       // Product complaint summary
@@ -1117,26 +1120,6 @@
         `;
       }
 
-      // Catalog Table Rows
-      let catalogRows = '';
-      hitechCatalog.forEach((item, idx) => {
-        const statewideTotal = item.unitQty * totalLabs;
-        catalogRows += `
-          <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
-            <td style="padding: 0.65rem 0.9rem; font-size: 0.75rem; color: var(--text-muted); font-weight: 700; width: 40px; text-align: center;">${idx + 1}</td>
-            <td style="padding: 0.65rem 0.9rem;">
-              <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary);">${item.name}</div>
-              <div style="font-size: 0.68rem; color: var(--text-muted);">${item.desc} • Brand: <strong>${item.brand}</strong></div>
-            </td>
-            <td style="padding: 0.65rem 0.9rem; text-align: center; font-size: 0.8rem; font-weight: 700;">${item.unitQty} ${item.unit}</td>
-            <td style="padding: 0.65rem 0.9rem; text-align: center; font-size: 0.85rem; font-weight: 800; color: #2563eb;">${statewideTotal.toLocaleString()} ${item.unit}</td>
-            <td style="padding: 0.65rem 0.9rem; text-align: center;">
-              <span class="badge" style="background: rgba(16,185,129,0.1); color: #10b981; font-weight: 800; font-size: 0.68rem; padding: 0.15rem 0.45rem; border-radius: 6px;">✓ Standard Spec</span>
-            </td>
-          </tr>
-        `;
-      });
-
       // Defect log table
       let defectRows = '';
       defects.forEach(d => {
@@ -1146,7 +1129,7 @@
             <td style="padding: 0.8rem 1rem; font-size: 0.78rem; font-weight: 700; color: var(--text-muted);">${d.reportedDate || 'N/A'}</td>
             <td style="padding: 0.8rem 1rem;">
               <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary);">${d.schoolName}</div>
-              <div style="font-size: 0.7rem; color: var(--text-muted);">${d.district || 'NAGAPATTINAM'} • UDISE: ${d.udise || 'N/A'} • <strong>${d.labNo || 'Lab 1'}</strong></div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">${d.district || 'NAGAPATTINAM'} • UDISE: ${d.udise || 'N/A'} • <strong>${d.labNo || 'Lab 1'}</strong>${d.reportedBy ? ' • by ' + d.reportedBy : ''}</div>
             </td>
             <td style="padding: 0.8rem 1rem; font-weight: 800; font-size: 0.82rem; color: #2563eb;">${d.qty || 1}x ${d.itemName}</td>
             <td style="padding: 0.8rem 1rem;">
@@ -1168,43 +1151,12 @@
           <!-- 1. STATEWIDE MULTI-LAB KPI SUMMARY CARDS -->
           <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;">
             ${this._kpiCard('Schools Tracked', totalSchools, 'blue', 'In Directory', 'fa-school')}
-            ${this._kpiCard('Hi-Tech Labs', totalLabs, 'amber', 'Configured Units', 'fa-network-wired')}
-            ${this._kpiCard('Thin Clients / PCs', totalThinClients, 'green', '10 per Lab Multiplier', 'fa-desktop')}
-            ${this._kpiCard('Master Servers', totalServers, 'purple', '1 per Lab', 'fa-server')}
-            ${this._kpiCard('5/6 KVA Online UPS', totalUps, 'blue', 'Main Power Backup', 'fa-bolt')}
-            ${this._kpiCard('UPS Batteries (12V)', totalBatteries, 'amber', '14 per 5KVA Lab Bank', 'fa-car-battery')}
+            ${this._kpiCard('Hi-Tech Labs', totalLabs, 'amber', 'In the school list', 'fa-network-wired')}
             ${this._kpiCard('Logged Defects', totalDefectCount, totalDefectCount > 0 ? 'red' : 'green', totalDefectCount > 0 ? 'Needs Attention' : 'All Clear', 'fa-wrench')}
           </div>
 
           <!-- 2. PRODUCT COMPLAINT AGGREGATION (if any) -->
           ${summaryHtml}
-
-          <!-- 3. STANDARD ICT HI-TECH LAB HARDWARE CATALOG (16 CORE ITEMS) -->
-          <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.05));">
-            <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color, #e2e8f0); background: var(--bg-main, #f8fafc); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-              <div>
-                <div style="font-size: 0.95rem; font-weight: 800; color: var(--text-primary);"><i class="fas fa-cubes-stacked" style="color: #2563eb;"></i> Standard Hi-Tech Lab Equipment Specifications (16 Core Items)</div>
-                <div style="font-size: 0.72rem; color: var(--text-muted);">Per-lab baseline multipliers & statewide asset allocation</div>
-              </div>
-              <button type="button" onclick="window.adminViews.openDefectModal()" class="btn btn-sm btn-primary" style="font-size: 0.78rem; font-weight: 700; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;">
-                <i class="fas fa-plus"></i> Log Hardware Defect
-              </button>
-            </div>
-            <div style="overflow-x: auto;">
-              <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                <thead>
-                  <tr style="background: var(--bg-main, #f8fafc); font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted);">
-                    <th style="padding: 0.65rem 0.9rem; text-align: center;">#</th>
-                    <th style="padding: 0.65rem 0.9rem;">Equipment & Specification</th>
-                    <th style="padding: 0.65rem 0.9rem; text-align: center;">Per-Lab Qty</th>
-                    <th style="padding: 0.65rem 0.9rem; text-align: center;">Statewide Total (${totalLabs} Labs)</th>
-                    <th style="padding: 0.65rem 0.9rem; text-align: center;">Standard Status</th>
-                  </tr>
-                </thead>
-                <tbody>${catalogRows}</tbody>
-              </table>
-            </div>
-          </div>
 
           <!-- 4. LIVE HARDWARE DEFECT & REPLACEMENT LOG TABLE -->
           <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.05));">
@@ -1514,7 +1466,6 @@
             district: data.baseLocation, homeBaseLocation: data.baseLocation + ' Base', role: 'FIELD_ENGINEER', password: data.password
           });
         } catch (e) { return say(e.message); }
-        window.adminStore.addEngineer({ ...data, skipAuthSync: true });   // the admin lists here; the login account is already on the server
         this._closeModal('adminAddEngModal');
         this._toast('Account created for ' + data.name + '. Login: ' + (data.email || data.empId + '@kssmart.co') + ' or employee ID ' + data.empId + '.', true);
         this.render();
@@ -1540,38 +1491,34 @@
             <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Email</label>
             <input type="text" id="editEngEmail" value="${eng.email}" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;"></div>
           </div>
-          <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Base Location</label>
-          <input type="text" id="editEngBase" value="${eng.baseLocation}" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;"></div>
         </div>
       `, async () => {
         const newId = (document.getElementById('editEngEmpId').value || '').trim();
-        if (!newId) { alert('Employee ID cannot be empty.'); return; }
+        if (!newId) { this._toast('Employee ID cannot be empty.', false); return; }
         if (newId !== empId) {
-          const clash = window.adminStore.changeEngineerEmpId(empId, newId);   // checks the admin list first, then the login account
-          if (!clash.success) { alert(clash.message); return; }
+          const clash = window.adminStore.changeEngineerEmpId(empId, newId);   // checks the list first, then the login account
+          if (!clash.success) { this._toast(clash.message, false); return; }
           try { await window.authStore.adminChangeEmpId(empId, newId); }
-          catch (e) { window.adminStore.changeEngineerEmpId(newId, empId); alert(e.message); return; }
+          catch (e) { window.adminStore.changeEngineerEmpId(newId, empId); this._toast(e.message, false); return; }
           empId = newId;
         }
-        const res = window.adminStore.updateEngineer(empId, {
+        const res = await window.adminStore.updateEngineer(empId, {
           name: document.getElementById('editEngName').value,
           phone: document.getElementById('editEngPhone').value,
-          email: document.getElementById('editEngEmail').value,
-          baseLocation: document.getElementById('editEngBase').value
+          email: document.getElementById('editEngEmail').value
         });
-        alert(res.message);
+        this._toast(res.message, res.success);
         if (res.success) { this._closeModal('adminEditEngModal'); this.render(); }
       });
     }
 
-    confirmDeactivateEngineer(empId) {
-      const eng = (window.adminStore.state.engineers || []).find(e => e.empId === empId);
+    async toggleEngineerLogin(empId, on) {
+      const eng = (window.adminStore.state.engineers || []).find(e => String(e.empId) === String(empId));
       if (!eng) return;
-      if (confirm(`Are you sure you want to deactivate engineer "${eng.name}" (#${empId})? They will no longer appear in active rosters.`)) {
-        const res = window.adminStore.deleteEngineer(empId);
-        alert(res.message);
-        this.render();
-      }
+      if (!on && !confirm(`Switch off the login of ${eng.name} (#${empId})? They are signed out within seconds. Their tickets and history stay.`)) return;
+      const res = await window.adminStore.setEngineerLogin(empId, on);
+      this._toast(res.message, res.success);
+      this.render();
     }
 
     // ═══════════════════════════════════════════════════════
@@ -2071,12 +2018,13 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
       const eng = (store.state.engineers || []).find(e => e.empId === empId);
       if (!eng) return;
 
-      const allDistricts = store.tnDistricts || [];
-      const currentAssigned = eng.assignedDistricts || [];
+      const allDistricts = window.ACCOUNT_DISTRICTS || [];
+      const key = (x) => (window.districtKey ? window.districtKey(x) : String(x).toLowerCase());
+      const currentAssigned = (eng.assignedDistricts || []).map(key);
 
       let checkboxesHtml = '';
       allDistricts.forEach(d => {
-        const isChecked = currentAssigned.includes(d);
+        const isChecked = currentAssigned.includes(key(d));
         checkboxesHtml += `
           <label style="display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.5rem; background: var(--bg-main, #f8fafc); border-radius: 6px; font-size: 0.75rem; cursor: pointer;">
             <input type="checkbox" name="assignDistCheckbox" value="${d}" ${isChecked ? 'checked' : ''}>
@@ -2108,12 +2056,12 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
       document.body.appendChild(div.firstElementChild);
     }
 
-    saveAssignedDistricts(empId) {
+    async saveAssignedDistricts(empId) {
       const checkboxes = document.querySelectorAll('input[name="assignDistCheckbox"]:checked');
       const selectedDistricts = Array.from(checkboxes).map(cb => cb.value);
 
-      const res = window.adminStore.assignDistricts(empId, selectedDistricts);
-      alert(res.message);
+      const res = await window.adminStore.assignDistricts(empId, selectedDistricts);
+      this._toast(res.message, res.success);
       if (res.success) {
         const modal = document.getElementById('adminAssignDistModal');
         if (modal) modal.remove();
@@ -2123,24 +2071,29 @@ PUMS EXAMPLE,33190600201,NAGAPATTINAM,K. Teacher,9876543210,UPS not working,2026
 
     openResetPinModal(empId) {
       const store = window.adminStore;
-      const eng = (store.state.engineers || []).find(e => e.empId === empId);
+      const eng = (store.state.engineers || []).find(e => String(e.empId) === String(empId));
       if (!eng) return;
+      const minPw = (window.appSettings && window.appSettings.loaded) ? window.appSettings.values.accounts.minPasswordLength : 8;
 
-      this._showModal('adminResetPinModal', `Reset Login PIN: ${eng.name}`, `
+      this._showModal('adminResetPinModal', `New password: ${eng.name}`, `
         <div style="display: flex; flex-direction: column; gap: 0.85rem; padding: 0.5rem 0;">
-          <p style="font-size: 0.82rem; color: var(--text-secondary);">Engineer <strong>${eng.name}</strong> (#${eng.empId}) currently logs in with PIN: <code style="color: #10b981; font-weight: 800; font-size: 0.95rem;">${eng.pin}</code></p>
+          <p style="font-size: 0.82rem; color: var(--text-secondary);">Type a new password for <strong>${eng.name}</strong> (#${eng.empId}) and tell them. Passwords are stored scrambled, so the current one cannot be shown.</p>
           <div>
-            <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">New 4–6 Digit PIN *</label>
-            <input type="text" id="resetPinInput" class="form-input" style="width:100%; padding:0.5rem 0.6rem; border-radius:6px; border: 1.5px solid var(--border-color); font-size:1.1rem; font-family: monospace; font-weight: 800; letter-spacing: 0.15em; box-sizing:border-box;" placeholder="e.g. 8899" maxlength="6">
+            <label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">New password (at least ${minPw} characters) *</label>
+            <input type="text" id="resetPinInput" autocomplete="off" class="form-input" style="width:100%; padding:0.5rem 0.6rem; border-radius:6px; border: 1.5px solid var(--border-color); box-sizing:border-box;">
           </div>
+          <div id="resetPinMsg" style="font-size: 0.8rem; font-weight: 700; color: #b91c1c;"></div>
         </div>
-      `, () => {
-        const newPin = document.getElementById('resetPinInput').value.trim();
-        if (!newPin || newPin.length < 4) { alert('PIN must be at least 4 digits'); return; }
-        const res = window.adminStore.resetPin(empId, newPin);
-        alert(res.message);
-        if (res.success) { this._closeModal('adminResetPinModal'); this.render(); }
-      }, 'Update PIN');
+      `, async () => {
+        const pw = document.getElementById('resetPinInput').value.trim();
+        const msg = document.getElementById('resetPinMsg');
+        if (pw.length < minPw) { msg.textContent = 'The password needs at least ' + minPw + ' characters.'; return; }
+        msg.textContent = '';
+        const res = await window.adminStore.resetEngineerPassword(empId, pw);
+        if (!res.success) { msg.textContent = res.message; return; }
+        this._toast(res.message, true);
+        this._closeModal('adminResetPinModal');
+      }, 'Save password');
     }
 
     // ═══════════════════════════════════════════════════════

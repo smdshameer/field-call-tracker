@@ -76,9 +76,8 @@
 
     init() {
       this.loadLocal();
-      if (!Array.isArray(this.state.engineers) || this.state.engineers.length === 0) {
-        this.seedInitialEngineers();
-      }
+      this.state.engineers = [];   // the engineer list is the server accounts (syncEngineersFromAccounts); four old seeded engineers used to live here
+      this.state.districtAllocations = {};
       if (!Array.isArray(this.state.schoolsMaster) || this.state.schoolsMaster.length === 0) {
         this.seedInitialSchools();
       }
@@ -109,7 +108,8 @@
 
     saveLocal() {
       try {
-        localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+        const { engineers, districtAllocations, ...keep } = this.state;   // engineers come from the accounts, never from this browser
+        localStorage.setItem(this.storageKey, JSON.stringify(keep));
       } catch (err) {
         console.warn('[AdminStore] Failed to save local state:', err);
       }
@@ -130,58 +130,6 @@
     }
 
     // ─── SEED DATA ────────────────────────────────────────
-    seedInitialEngineers() {
-      this.state.engineers = [
-        {
-          empId: '569',
-          name: 'Mohamed Shameer',
-          phone: '9840000001',
-          email: 'shameer.field@kssmart.co',
-          baseLocation: 'Nagapattinam',
-          assignedDistricts: ['NAGAPATTINAM', 'MAYILADUTHURAI'],
-          pin: '5690',
-          role: 'district_lead',
-          status: 'Active'
-        },
-        {
-          empId: '570',
-          name: 'Elavarasan',
-          phone: '9840000002',
-          email: 'elavarasan@kssmart.co',
-          baseLocation: 'Ariyalur',
-          assignedDistricts: ['ARIYALUR', 'PERAMBALUR'],
-          pin: '5700',
-          role: 'field_engineer',
-          status: 'Active'
-        },
-        {
-          empId: '571',
-          name: 'Vignesh',
-          phone: '9840000003',
-          email: 'vignesh@kssmart.co',
-          baseLocation: 'Thanjavur',
-          assignedDistricts: ['THANJAVUR', 'PUDUKKOTTAI'],
-          pin: '5710',
-          role: 'field_engineer',
-          status: 'Active'
-        },
-        {
-          empId: '572',
-          name: 'Ramesh',
-          phone: '9840000004',
-          email: 'ramesh@kssmart.co',
-          baseLocation: 'Thiruvarur',
-          assignedDistricts: ['THIRUVARUR', 'TIRUCHIRAPPALLI'],
-          pin: '5720',
-          role: 'field_engineer',
-          status: 'Active'
-        }
-      ];
-
-      this.rebuildDistrictMap();
-      this.saveLocal();
-    }
-
     seedInitialSchools() {
       this.state.schoolsMaster = [
         {
@@ -274,40 +222,31 @@
 
     // ─── ENGINEER CRUD ────────────────────────────────────
 
-    addEngineer(data) {
-      if (!data.name || !data.empId) return { success: false, message: 'Name and Employee ID are required.' };
-      
-      // Check for duplicate empId
-      const exists = (this.state.engineers || []).find(e => e.empId === data.empId.toString().trim());
-      if (exists) return { success: false, message: `Employee ID ${data.empId} already exists (${exists.name}).` };
-
-      const newEng = {
-        empId: data.empId.toString().trim(),
-        name: data.name.trim(),
-        phone: (data.phone || '').trim(),
-        email: (data.email || '').trim(),
-        baseLocation: (data.baseLocation || '').trim(),
-        assignedDistricts: Array.isArray(data.assignedDistricts) ? data.assignedDistricts.map(d => d.toUpperCase().trim()) : [],
-        pin: (data.pin || data.empId.toString().trim() + '0').substring(0, 4),
-        role: data.role || 'field_engineer',
-        status: 'Active'
-      };
-
-      this.state.engineers.push(newEng);
+    /** The engineer list IS the server accounts (authStore.users). */
+    syncEngineersFromAccounts() {
+      const users = (window.authStore && window.authStore.users) || [];
+      const canon = (d) => (window.canonicalDistrict ? window.canonicalDistrict(d) : d);
+      this.state.engineers = users.filter(u => u.role === 'FIELD_ENGINEER').map(u => ({
+        id: u.id,
+        empId: String(u.empId),
+        name: u.name || '',
+        phone: u.contactNo || '',
+        email: u.email || '',
+        baseLocation: u.district || '',
+        homeGps: u.homeGps || '',
+        assignedDistricts: [...new Set([u.district].concat(u.districts || []).filter(Boolean).map(canon))],
+        status: u.disabled ? 'Inactive' : 'Active',
+        role: 'field_engineer'
+      }));
       this.rebuildDistrictMap();
-
-      // Sync to authStore
-      if (!data.skipAuthSync) this._syncEngineerToAuth(newEng, data.password || newEng.pin);
-
-      this.addAuditLog('ADD_ENGINEER', `Added engineer: ${newEng.name} (#${newEng.empId})`);
-      this.saveLocal();
-      return { success: true, message: `Engineer ${newEng.name} added successfully!` };
     }
 
-    /** Local admin-list part of an employee ID correction (the login account is changed by authStore.adminChangeEmpId). */
+    _engineer(empId) { return (this.state.engineers || []).find(e => String(e.empId) === String(empId)) || null; }
+
+    /** Local part of an employee ID correction (the login account is changed by authStore.adminChangeEmpId). */
     changeEngineerEmpId(oldId, newId) {
       newId = String(newId || '').trim();
-      const eng = (this.state.engineers || []).find(e => e.empId === oldId);
+      const eng = this._engineer(oldId);
       if (!eng) return { success: false, message: 'Engineer not found.' };
       if (!newId) return { success: false, message: 'Employee ID cannot be empty.' };
       const clash = (this.state.engineers || []).find(e => e !== eng && e.empId === newId);
@@ -315,81 +254,57 @@
       eng.empId = newId;
       this.rebuildDistrictMap();
       this.addAuditLog('CHANGE_EMP_ID', `Changed employee ID of ${eng.name}: #${oldId} -> #${newId}`);
-      this.saveLocal();
       return { success: true };
     }
 
-    updateEngineer(empId, updates) {
-      const eng = (this.state.engineers || []).find(e => e.empId === empId);
+    /** Name, phone and email go to the account on the server. */
+    async updateEngineer(empId, updates) {
+      const eng = this._engineer(empId);
       if (!eng) return { success: false, message: 'Engineer not found.' };
-
-      if (updates.name) eng.name = updates.name.trim();
-      if (updates.phone) eng.phone = updates.phone.trim();
-      if (updates.email) eng.email = updates.email.trim();
-      if (updates.baseLocation) eng.baseLocation = updates.baseLocation.trim();
-      if (updates.role) eng.role = updates.role;
-      if (updates.status) eng.status = updates.status;
-
-      // Sync name/email changes to authStore
-      this._syncEngineerProfileToAuth(eng);
-
-      this.addAuditLog('UPDATE_ENGINEER', `Updated engineer: ${eng.name} (#${eng.empId})`);
-      this.saveLocal();
-      return { success: true, message: `Engineer ${eng.name} updated successfully!` };
+      const patch = {};
+      if (updates.name && updates.name.trim()) patch.name = updates.name.trim();
+      if (updates.phone !== undefined) patch.contactNo = String(updates.phone).trim();
+      if (updates.email && updates.email.trim()) patch.email = updates.email.trim();
+      try { await window.authStore.adminUpsertUser(empId, patch); }
+      catch (err) { return { success: false, message: err.message || 'Could not save.' }; }
+      this.addAuditLog('UPDATE_ENGINEER', `Updated engineer: ${patch.name || eng.name} (#${empId})`);
+      return { success: true, message: 'Saved.' };
     }
 
-    deleteEngineer(empId) {
-      const idx = (this.state.engineers || []).findIndex(e => e.empId === empId);
-      if (idx === -1) return { success: false, message: 'Engineer not found.' };
-
-      const eng = this.state.engineers[idx];
-      eng.status = 'Inactive';
-      this.addAuditLog('DEACTIVATE_ENGINEER', `Deactivated engineer: ${eng.name} (#${eng.empId})`);
-      this.rebuildDistrictMap();
-      this.saveLocal();
-      return { success: true, message: `Engineer ${eng.name} has been deactivated.` };
+    /** Switch a login off or on (the account stays, with all its history). */
+    async setEngineerLogin(empId, on) {
+      const eng = this._engineer(empId);
+      if (!eng) return { success: false, message: 'Engineer not found.' };
+      try { await window.authStore.adminUpsertUser(empId, { disabled: !on }); }
+      catch (err) { return { success: false, message: err.message || 'Could not save.' }; }
+      this.addAuditLog(on ? 'ENABLE_ENGINEER' : 'DISABLE_ENGINEER', `${on ? 'Switched on' : 'Switched off'} the login of ${eng.name} (#${empId})`);
+      return { success: true, message: on ? 'Login switched on.' : 'Login switched off. They are signed out within seconds.' };
     }
 
-    assignDistrictsToEngineer(empId, districtsArray) {
-      const eng = (this.state.engineers || []).find(e => e.empId === empId);
+    /** Districts live on the account: `districts` is the list, and the profile `district` must be one of them (an engineer sees both). */
+    async assignDistrictsToEngineer(empId, districtsArray) {
+      const eng = this._engineer(empId);
       if (!eng) return { success: false, message: 'Engineer not found' };
-
-      eng.assignedDistricts = (districtsArray || []).map(d => d.toUpperCase().trim());
-      this.rebuildDistrictMap();
-      this.addAuditLog('ASSIGN_DISTRICTS', `Assigned districts [${eng.assignedDistricts.join(', ')}] to ${eng.name}`);
-      this.saveLocal();
-      // the server shows this engineer the tickets of every assigned district, so save the list on their account
-      if (window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()) {
-        const names = eng.assignedDistricts.map(d => (window.canonicalDistrict ? window.canonicalDistrict(d) : d));
-        window.authStore.adminUpsertUser(empId, { districts: names }).catch((err) => this._authSyncFail(eng.name, err));
-      }
-      return { success: true, message: `Districts assigned to ${eng.name} successfully!` };
+      const canon = (d) => (window.canonicalDistrict ? window.canonicalDistrict(d) : d);
+      const names = [...new Set((districtsArray || []).map(d => canon(String(d).trim())).filter(Boolean))];
+      if (!names.length) return { success: false, message: 'Choose at least one district.' };
+      const key = (d) => (window.districtKey ? window.districtKey(d) : String(d).toLowerCase());
+      const keepProfile = names.find(n => key(n) === key(eng.baseLocation));
+      try { await window.authStore.adminUpsertUser(empId, { districts: names, district: keepProfile || names[0] }); }
+      catch (err) { return { success: false, message: err.message || 'Could not save.' }; }
+      this.addAuditLog('ASSIGN_DISTRICTS', `Assigned districts [${names.join(', ')}] to ${eng.name}`);
+      return { success: true, message: `Districts saved for ${eng.name}. They see those tickets within seconds.` };
     }
+    assignDistricts(empId, districtsArray) { return this.assignDistrictsToEngineer(empId, districtsArray); }
 
-    // Alias so adminViews.js can call either name
-    assignDistricts(empId, districtsArray) {
-      return this.assignDistrictsToEngineer(empId, districtsArray);
-    }
-
-    // ─── CREDENTIAL RESET WITH AUTH BRIDGE ────────────────
-    resetEngineerPin(empId, newPin) {
-      const eng = (this.state.engineers || []).find(e => e.empId === empId);
+    /** A new password, set on the server (it applies the minimum length). */
+    async resetEngineerPassword(empId, password) {
+      const eng = this._engineer(empId);
       if (!eng) return { success: false, message: 'Engineer not found' };
-      
-      const cleanPin = (newPin || '1234').toString().trim();
-      eng.pin = cleanPin;
-
-      // BRIDGE: Sync to authStore so login actually works
-      this._syncCredentialToAuth(empId, cleanPin);
-
-      this.addAuditLog('RESET_PIN', `Reset login credentials for ${eng.name} (#${empId})`);
-      this.saveLocal();
-      return { success: true, message: `Login credentials reset successfully for ${eng.name}. New password: ${cleanPin}` };
-    }
-
-    // Alias so adminViews.js can call either name
-    resetPin(empId, newPin) {
-      return this.resetEngineerPin(empId, newPin);
+      try { await window.authStore.adminUpsertUser(empId, { password }); }
+      catch (err) { return { success: false, message: err.message || 'Could not set the password.' }; }
+      this.addAuditLog('RESET_PASSWORD', `Set a new password for ${eng.name} (#${empId})`);
+      return { success: true, message: `New password saved for ${eng.name}.` };
     }
 
     // Auth sync: credentials/users live on the server now (hashed); only the Reporting Head can change them.
@@ -397,35 +312,6 @@
       console.warn('[AdminStore] Failed to sync ' + what + ' to server:', err);
       const text = '⚠️ Could not update login for ' + what + ': ' + (err && err.message ? err.message : err);
       if (window.adminViews && window.adminViews._toast) window.adminViews._toast(text, false); else alert(text);
-    }
-
-    _syncCredentialToAuth(empId, newPassword) {
-      if (!window.authStore) return;
-      window.authStore.adminUpsertUser(empId, { password: newPassword })
-        .catch((err) => this._authSyncFail('empId ' + empId, err));
-    }
-
-    _syncEngineerToAuth(eng, password) {
-      if (!window.authStore) return;
-      window.authStore.adminUpsertUser(eng.empId, {
-        name: eng.name,
-        email: eng.email || (eng.empId + '@kssmart.co'),
-        contactNo: eng.phone || '',
-        district: eng.baseLocation || (eng.assignedDistricts && eng.assignedDistricts[0]) || 'TN',
-        homeBaseLocation: (eng.baseLocation || 'Field') + ' Base',
-        role: 'FIELD_ENGINEER',
-        password: password || eng.pin
-      }).catch((err) => this._authSyncFail(eng.name, err));
-    }
-
-    _syncEngineerProfileToAuth(eng) {
-      if (!window.authStore) return;
-      window.authStore.adminUpsertUser(eng.empId, {
-        name: eng.name,
-        email: eng.email,
-        contactNo: eng.phone,
-        district: eng.baseLocation
-      }).catch((err) => this._authSyncFail(eng.name, err));
     }
 
     // ─── SCHOOL CRUD ──────────────────────────────────────
@@ -608,8 +494,12 @@
       const dKey = window.districtKey || ((x) => String(x || '').toUpperCase());
       const districts = (eng.assignedDistricts || []).map(d => dKey(d));
 
-      // Filter calls by engineer's assigned districts (same district whatever its spelling)
-      const assignedCalls = calls.filter(c => districts.includes(dKey(c.district)));
+      // A ticket counts once: for its owner (districts shared by several engineers), otherwise for the only engineer who covers the district.
+      const active = (this.state.engineers || []).filter(e => e.status === 'Active');
+      const cover = new Map();
+      active.forEach(e => new Set((e.assignedDistricts || []).map(d => dKey(d))).forEach(k => cover.set(k, (cover.get(k) || 0) + 1)));
+      const mine = new Set(districts);
+      const assignedCalls = calls.filter(c => c.ownerId ? c.ownerId === eng.id : (mine.has(dKey(c.district)) && cover.get(dKey(c.district)) === 1));
 
       const completed = assignedCalls.filter(c => c.status === 'Completed').length;
       const inProgress = assignedCalls.filter(c => c.status === 'In Progress').length;

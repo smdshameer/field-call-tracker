@@ -54,6 +54,9 @@
       return this.ensure(district);
     }
 
+    /** The loaded document of a district (spelling-tolerant), or null. */
+    docFor(district) { return this.docs.get(norm(district)) || null; }
+
     /** Headmaster of a school: {name, phone} or null. */
     hmFor(udise) {
       if (window.appSettings && !window.appSettings.contactsOn('hm')) return null;

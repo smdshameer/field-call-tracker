@@ -1574,7 +1574,7 @@
     getFilteredHms() {
       const dist = this.effDistrict();
       if (dist === 'ALL' || !window.hmDirectory) return null;
-      const hdoc = window.hmDirectory.docs.size ? [...window.hmDirectory.docs.values()].find(d => String(d.district).toUpperCase() === String(dist).toUpperCase()) : null;
+      const hdoc = window.hmDirectory.docFor(dist);
       if (!hdoc) return null;
       const q = (this.searchQuery || '').trim().toLowerCase();
       const blk = (this.selectedBlock || 'ALL').toLowerCase();

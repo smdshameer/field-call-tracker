@@ -637,7 +637,7 @@ class FieldCallTracker {
   /** "Whose tickets" filter: only for districts shared by several engineers (see teamPlan.js). */
   syncOwnerFilter() {
     const tp = window.teamPlan;
-    const show = !!(tp && tp.loaded && window._hasSharedDistrict);
+    const show = false && !!(tp && tp.loaded && window._hasSharedDistrict);   // hidden for now; set the false to true to bring the filter back
     let sel = document.getElementById('ownerFilter');
     const anchor = document.getElementById('statusFilter_customContainer') || document.getElementById('statusFilter');
     if (!show) {

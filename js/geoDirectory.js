@@ -1583,7 +1583,6 @@
         if (!s.district || s.district.toUpperCase() !== String(dist).toUpperCase()) continue;
         if (blk !== 'all' && (s.block || '').toLowerCase() !== blk) continue;
         const hm = hdoc.bySchool.get(String(s.udise)) || null;
-        if (this.aiFilter === 'nophone' && hm) continue;
         if (q) {
           const m = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(s.udise) : null;
           const ai = m ? m.ai : null;
@@ -1874,7 +1873,6 @@
             </select>
             <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone, school or UDISE' : hmView ? 'Search UDISE, school, HM or AI name or phone' : 'Search school name or UDISE (optional)'}">
           </div>
-          ${hmView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All schools</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No HM number</button></span></div>` : ''}
           ${aiView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All AIs</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No phone number</button></span><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.aiDirectory.exportGapsCsv(window.tnGeoDirectory.selectedDistrict)" title="Download what is missing in this district"><i class="fas fa-download"></i> Gaps list</button></div>` : ''}
           ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=true;window.tnGeoDirectory.handleOriginChange('gps')"><i class="fas fa-location-crosshairs"></i> Use my current location</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick on map</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
           <div class="gd-stack gd-only-schools ${expanded ? '' : 'gd-collapsed'}">

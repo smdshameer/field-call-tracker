@@ -418,6 +418,7 @@
       });
 
       return `
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 0.6rem;"><button type="button" class="btn btn-primary btn-sm" onclick="window.adminViews.downloadEngineerSheet()" title="Districts and their engineers, engineers with phone and base, schools handled"><i class="fas fa-file-excel"></i> Download Excel</button></div>
         <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-xs, 0 1px 3px rgba(0,0,0,0.05));">
           <div style="overflow-x: auto;">
             <table style="width: 100%; border-collapse: collapse; text-align: left;">
@@ -687,9 +688,10 @@
       const canon = (d) => (window.canonicalDistrict ? window.canonicalDistrict(d) : d);
       const calls = (window.appStore && window.appStore.calls) || [];
       const engs = window.authStore.users.filter(u => u.role === 'FIELD_ENGINEER');
-      const engRows = [], schoolRows = [];
+      const engRows = [], schoolRows = [], byDistrict = new Map();
       engs.forEach(u => {
         const names = [...new Set([u.district].concat(u.districts || []).filter(Boolean).map(canon))];
+        names.forEach(n => { const l = byDistrict.get(n) || []; l.push(u.name + (u.disabled ? ' (switched off)' : '') + (u.contactNo ? ' ' + u.contactNo : '')); byDistrict.set(n, l); });
         const keys = new Set(names.map(dk));
         const mine = calls.filter(c => keys.has(dk(c.district)));
         const open = mine.filter(c => c.status !== 'Completed').length;
@@ -707,6 +709,9 @@
       const wb = XLSX.utils.book_new();
       const w1 = XLSX.utils.json_to_sheet(engRows); w1['!cols'] = [28, 12, 30, 14, 44, 20, 8, 9, 9, 12].map(w => ({ wch: w }));
       const w2 = XLSX.utils.json_to_sheet(schoolRows); w2['!cols'] = [26, 12, 16, 18, 13, 46, 9, 7].map(w => ({ wch: w }));
+      const distRows = [...byDistrict.entries()].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([d, l]) => ({ District: d, 'Number of engineers': l.length, Engineers: l.join('; ') }));
+      const w0 = XLSX.utils.json_to_sheet(distRows.length ? distRows : [{ District: '', 'Number of engineers': 0, Engineers: '' }]); w0['!cols'] = [22, 12, 70].map(w => ({ wch: w }));
+      XLSX.utils.book_append_sheet(wb, w0, 'Districts and engineers');
       XLSX.utils.book_append_sheet(wb, w1, 'Engineers');
       XLSX.utils.book_append_sheet(wb, w2, 'Schools handled');
       XLSX.writeFile(wb, 'Engineers_and_Schools_' + new Date().toISOString().slice(0, 10) + '.xlsx');

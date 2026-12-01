@@ -784,9 +784,43 @@
       }, defectData);
 
       this.state.defectLogs.unshift(record);
+      record.unsynced = true;   // cleared once the server has it; retried by syncDefects()
       this.addAuditLog('HARDWARE_DEFECT', `Defect reported: ${record.qty}x ${record.itemName} at ${record.schoolName}`);
       this.saveLocal();
+      this.syncDefects();
       return record;
+    }
+
+    /** Shared defect log: send entries the server has not got yet, then replace the local list with the server's (head: every district; engineer: own districts). */
+    async syncDefects() {
+      const as = window.authStore;
+      if (!as || !as.getToken || !as.getToken() || this._syncingDefects) return false;
+      this._syncingDefects = true;
+      try {
+        // first time on this device: entries made before the shared log existed are sent up as well (the server skips ones it has)
+        try { if (!localStorage.getItem('KSSMART_DEFECTS_SHARED_V1')) { (this.state.defectLogs || []).forEach(d => { d.unsynced = true; }); localStorage.setItem('KSSMART_DEFECTS_SHARED_V1', '1'); } } catch (e) {}
+        const pending = (this.state.defectLogs || []).filter(d => d.unsynced);
+        if (pending.length) {
+          const res = await as.authFetch('/api/defects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ defects: pending.map(d => { const { unsynced, ...rest } = d; return rest; }) }) });
+          const out = await res.json().catch(() => ({}));
+          const done = new Set(out.saved || []);
+          const refused = new Set(out.refused || []);
+          this.state.defectLogs = (this.state.defectLogs || []).filter(d => !refused.has(d.id));   // not allowed (another district): drop it
+          this.state.defectLogs.forEach(d => { if (done.has(d.id)) delete d.unsynced; });
+        }
+        const res2 = await as.authFetch('/api/defects', { cache: 'no-store' });
+        const data = await res2.json().catch(() => ({}));
+        if (res2.ok && Array.isArray(data.defects)) {
+          const keep = (this.state.defectLogs || []).filter(d => d.unsynced);   // still waiting to be sent
+          const ids = new Set(data.defects.map(d => d.id));
+          const before = JSON.stringify((this.state.defectLogs || []).map(d => d.id));
+          this.state.defectLogs = keep.filter(d => !ids.has(d.id)).concat(data.defects);
+          this.saveLocal();
+          return before !== JSON.stringify(this.state.defectLogs.map(d => d.id));
+        }
+      } catch (e) { /* offline: tried again next time */ }
+      finally { this._syncingDefects = false; }
+      return false;
     }
 
     logDefect(defectData) {
@@ -801,6 +835,9 @@
       const removed = this.state.defectLogs.splice(idx, 1)[0];
       this.addAuditLog('DELETE_DEFECT', `Removed defect record: ${removed.itemName} at ${removed.schoolName}`);
       this.saveLocal();
+      if (window.authStore && window.authStore.authFetch && !removed.unsynced) {
+        window.authStore.authFetch('/api/defects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remove: removed.id }) }).catch(() => {});
+      }
       return { success: true, message: 'Defect record deleted.' };
     }
 

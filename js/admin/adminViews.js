@@ -46,6 +46,9 @@
     }
 
     showSection(sectionKey) {
+      if ((sectionKey === 'assets' || sectionKey === 'overview') && window.adminStore && window.adminStore.syncDefects) {
+        window.adminStore.syncDefects().then((changed) => { if (changed && this.currentTab === sectionKey) this.showSection(sectionKey); });
+      }
       this.currentTab = sectionKey;
       this.filteredCalls = null;
       this.filteredDefects = null;

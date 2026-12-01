@@ -47,3 +47,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Page load (mobile)
 - Heavy libraries are no longer in `<head>`: `window.loadLib('chart'|'excel'|'xlsx'|'ocr')` (inline script in index.html) loads them on demand (Chart.js at once without blocking; ExcelJS/SheetJS/Tesseract 3 s after `load`, or when export/import code awaits them). `js/schoolDb.js` starts 0.8 s after `load` and only rewrites its IndexedDB copy when the list version changes. New code that needs a library should `await window.loadLib(...)` first.
+
+## Hardware defect log
+- Shared through the server (`server/defects.js`, KV `defect_log_v1`, `GET/POST /api/defects`): an engineer sees/adds only entries of districts they cover, the head sees all and is the only one who can delete. Client: `adminStore.recordHardwareDefect` saves locally (`unsynced`) then `syncDefects()` sends it; the head's Assets/Overview pages call `syncDefects()` before drawing. Entries made before this existed are sent up once per device (flag `KSSMART_DEFECTS_SHARED_V1`). The Log Call drawer's lab/item lists come from `adminStore.hardwareDefs` (same catalogue as the Assets page); "Field engineer who visited" is a drop-down of the district's engineers (`teamPlan.team`).

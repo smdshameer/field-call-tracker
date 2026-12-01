@@ -852,28 +852,40 @@ class FieldCallTracker {
       setV('editHmName', call.hmName || '');
       setV('editReasonIncomplete', call.reasonIncomplete || '');
 
-      // Admin Reassign Permission Block for Reporting Head
-      const adminBlock = document.getElementById('adminReassignCallBlock');
-      const adminEngSelect = document.getElementById('editAssignedEngineerSelect');
-      const isHead = window.authStore ? window.authStore.isReportingHead() : false;
-
-      if (adminBlock && adminEngSelect) {
-        if (isHead) {
-          adminBlock.style.display = 'block';
-          const engineers = window.authStore ? window.authStore.getAllEngineers() : [];
-          adminEngSelect.innerHTML = `<option value="">-- Keep Current (${call.visitedBy || 'Unassigned'}) --</option>`;
-          engineers.forEach(eng => {
-            const opt = document.createElement('option');
-            opt.value = eng.name;
-            opt.textContent = `👷 ${eng.name} (${eng.district})`;
-            if (call.visitedBy && call.visitedBy.toLowerCase() === eng.name.toLowerCase()) {
-              opt.selected = true;
-            }
-            adminEngSelect.appendChild(opt);
-          });
-        } else {
-          adminBlock.style.display = 'none';
+      // Field engineer drop-down: the engineers of this ticket's district (the Reporting Head: every engineer), plus whoever is already on the ticket
+      {
+        const sel = document.getElementById('editVisitedBy');
+        const me = window.authStore && window.authStore.currentUser;
+        const isHead = window.authStore ? window.authStore.isReportingHead() : false;
+        if (sel) {
+          const key = (d) => (window.districtKey ? window.districtKey(d) : String(d || '').toLowerCase());
+          const dk = key(call.district);
+          const team = (window.teamPlan && window.teamPlan.team) || [];
+          const seen = new Set(), names = [];
+          const add = (n) => { n = String(n || '').trim(); if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); names.push(n); } };
+          team.filter(e => isHead || (e.districts || []).some(d => key(d) === dk)).forEach(e => add(e.name));
+          if (isHead && window.authStore.getAllEngineers) window.authStore.getAllEngineers().forEach(e => add(e.name));
+          if (me && !isHead) add(me.name);
+          add(call.visitedBy);
+          const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+          sel.innerHTML = '<option value="">Not set</option>' + names.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+          sel.value = call.visitedBy || ((me && !isHead) ? me.name : '');   // an engineer logging the visit is the visitor
         }
+      }
+
+      // Conveyance label with the real rate, equipment list from the catalogue, lab default from the ticket, optional extras open only when used
+      {
+        const lbl = document.querySelector('label[for="editConveyanceCost"]');
+        if (lbl) lbl.textContent = 'Conveyance cost (₹' + rate + '/km, calculated)';
+        const defs = (window.adminStore && window.adminStore.hardwareDefs) || {};
+        const seenItem = new Set(), items = [];
+        [].concat(defs.HITECH_LAB || [], defs.SMART_CLASSROOM || []).forEach(i => { if (!seenItem.has(i.name)) { seenItem.add(i.name); items.push(i.name); } });
+        const itemSel = document.getElementById('drawerDefectItemSelect');
+        if (itemSel) itemSel.innerHTML = items.map(n => '<option value="' + n.replace(/"/g, '&quot;') + '">' + n + '</option>').join('') + '<option value="Other hardware component">Other hardware component</option>';
+        const labSel = document.getElementById('drawerDefectLabSelect');
+        if (labSel) labSel.value = /smart/i.test(call.labType || '') ? 'Smart Classroom' : 'Hi-Tech Lab';
+        const ex = document.getElementById('editExtras');
+        if (ex) ex.open = !!((Number(call.ownCashSpent) > 0) || call.ownCashReason || call.hmName || call.hmSignedSheet);
       }
 
       // HM Signed Sheet Preview loading

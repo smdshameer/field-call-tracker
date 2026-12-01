@@ -329,7 +329,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=7.19">
+  <link rel="stylesheet" href="css/ledger.css?v=7.20">
 </head>
 <body class="auth-active">
 
@@ -1318,7 +1318,7 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="editConveyanceCost">Auto-Calculated Conveyance Cost (₹5/km)</label>
+            <label class="form-label" for="editConveyanceCost">Conveyance cost (calculated from the distance)</label>
             <input type="text" id="editConveyanceCost" class="form-control font-mono" readonly placeholder="Auto-computed">
           </div>
 
@@ -1328,22 +1328,10 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="editVisitedBy">Assigned Field Engineer</label>
-            <input type="text" id="editVisitedBy" class="form-control" placeholder="e.g. Shameer, Elavarasan, Vignesh...">
+            <label class="form-label" for="editVisitedBy">Field engineer who visited</label>
+            <select id="editVisitedBy" class="form-control"><option value="">Not set</option></select>
           </div>
 
-          <!-- 👑 REPORTING HEAD SPECIAL PERMISSION: CALL ALLOCATION & REASSIGNMENT -->
-          <div id="adminReassignCallBlock" style="display: none; background: rgba(139, 92, 246, 0.08); border: 1.5px solid #8b5cf6; padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 0.85rem;">
-            <label class="form-label" style="color: #6d28d9; font-weight: 800; font-size: 0.82rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.4rem;">
-              <i class="fas fa-crown"></i> 👑 Reporting Head Permission: Reassign Call to Engineer
-            </label>
-            <select id="editAssignedEngineerSelect" class="form-control" style="font-weight: 700; border-color: #8b5cf6; color: #5b21b6;">
-              <!-- Dynamically populated via tracker.js -->
-            </select>
-            <span style="font-size: 0.71rem; color: var(--text-muted); margin-top: 0.25rem; display: block;">
-              As Reporting Head, you have special permission to allocate this call to any Field Engineer across any district.
-            </span>
-          </div>
 
           <div class="form-group">
             <label class="form-label" for="editActionTaken">If Completed - Action Taken</label>
@@ -1356,10 +1344,12 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="editRemark">7. Final Call Remark (For Daily WhatsApp Msg)</label>
+            <label class="form-label" for="editRemark">Final remark (goes into the daily WhatsApp message)</label>
             <input type="text" id="editRemark" class="form-control" placeholder="e.g. All equipments working fine / Solved after kroning">
           </div>
 
+          <details id="editExtras" class="lg-extras">
+            <summary>Expenses and headmaster sign-off (optional)</summary>
           <div class="form-group">
             <label class="form-label" for="editOwnCashSpent">Own Cash Spent for Spares (₹)</label>
             <input type="number" step="1" id="editOwnCashSpent" class="form-control" placeholder="e.g. 150">
@@ -1399,6 +1389,8 @@
             </div>
           </div>
 
+          </details>
+
           <!-- 📷 ON-SITE WORK COMPLETION / EQUIPMENT STATUS PHOTOS (MULTI-PHOTO) -->
           <div style="background: rgba(14, 165, 233, 0.06); border: 1px dashed #0284c7; padding: 0.75rem; border-radius: var(--radius-md); margin-top: 0.65rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
@@ -1435,16 +1427,8 @@
               <div>
                 <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Target Lab</label>
                 <select id="drawerDefectLabSelect" class="form-control" style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-                  <option value="Lab 1">Lab 1</option>
-                  <option value="Lab 2">Lab 2</option>
-                  <option value="Lab 3">Lab 3</option>
-                  <option value="Lab 4">Lab 4</option>
-                  <option value="Lab 5">Lab 5</option>
-                  <option value="Lab 6">Lab 6</option>
-                  <option value="Lab 7">Lab 7</option>
-                  <option value="Lab 8">Lab 8</option>
-                  <option value="Lab 9">Lab 9</option>
-                  <option value="Smart Classroom">Smart Classroom</option>
+                  <option value="Hi-Tech Lab">Hi-Tech Lab</option>
+                  <option value="Smart Classroom">Smart Class</option>
                 </select>
               </div>
 
@@ -1455,6 +1439,7 @@
                   <option value="Faulty">⚠️ Faulty / Not Working</option>
                   <option value="Broken">💥 Broken / Physical Damage</option>
                   <option value="Missing">❌ Missing / Not Found</option>
+                  <option value="Needs Replacement">🔄 Needs Replacement</option>
                 </select>
               </div>
             </div>
@@ -1463,25 +1448,7 @@
               <div>
                 <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Select Hardware Item</label>
                 <select id="drawerDefectItemSelect" class="form-control" style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-                  <option value="UPS Batteries (12V)">UPS Batteries (12V - 14 Nos Bank)</option>
-                  <option value="5 KVA Online UPS">5 KVA Online UPS</option>
-                  <option value="5 KVA Isolation Transformer">5 KVA Isolation Transformer</option>
-                  <option value="Acer Desktop CPU">Acer Desktop CPU</option>
-                  <option value="Acer Monitor (TFT/LED)">Acer Monitor (TFT/LED)</option>
-                  <option value="Acer USB Keyboard">Acer USB Keyboard</option>
-                  <option value="Acer USB Optical Mouse">Acer USB Optical Mouse</option>
-                  <option value="CP Plus IP Surveillance Camera">CP Plus IP Surveillance Camera</option>
-                  <option value="24-Port D-Link Switch">24-Port D-Link Switch</option>
-                  <option value="Cisco Meraki Security Router">Cisco Meraki Security Router</option>
-                  <option value="Short-Throw Projector">Short-Throw Projector</option>
-                  <option value="Projector Display Screen">Projector Display Screen</option>
-                  <option value="Projector Remote Control">Projector Remote Control</option>
-                  <option value="Web Camera (HD)">Web Camera (HD)</option>
-                  <option value="Headphone Audio Splitter">Headphone Audio Splitter</option>
-                  <option value="Zebronics Multimedia Speakers">Zebronics Multimedia Speakers</option>
-                  <option value="Smart Board (Interactive Flat Panel)">Smart Board (IFPD Interactive Panel)</option>
-                  <option value="1 KVA Line-Interactive UPS">1 KVA Line-Interactive UPS (PUPS)</option>
-                  <option value="UPS Batteries for 1KVA">UPS Batteries for 1KVA (3 Nos)</option>
+                  <!-- filled from the equipment catalogue (tracker.js) -->
                 </select>
               </div>
 
@@ -1521,7 +1488,7 @@
                 <option value="INSTALLATION_PENDING">📦 REQUIRES INSTALLATION TEAM ACTION (UPS/Wiring Pending)</option>
                 <option value="MATERIAL_REQUIRED">🛒 REQUIRES MATERIAL DISPATCH (Spares/Hardware Pending)</option>
                 <option value="VENDOR_REPLACEMENT">⚠️ REQUIRES VENDOR REPLACEMENT (Warranty/Hardware Failure)</option>
-                <option value="NEW_TICKET_LOG">🔍 NEW COMPLAINT TICKET TO BE LOGGED</option>
+                <option value="NEW_TICKET_LOG">🔍 A NEW COMPLAINT IS NEEDED (the head will raise it)</option>
               </select>
             </div>
           </div>
@@ -2306,10 +2273,10 @@
   <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=1.0.2"></script>
-  <script src="js/admin/adminStore.js?v=2.0.3"></script>
-  <script src="js/admin/adminViews.js?v=2.10"></script>
+  <script src="js/admin/adminStore.js?v=2.0.4"></script>
+  <script src="js/admin/adminViews.js?v=2.11"></script>
   <script src="js/app.js?v=112.1"></script>
-  <script src="js/tracker.js?v=112.2"></script>
+  <script src="js/tracker.js?v=112.3"></script>
   <script src="js/dashboard.js?v=111.4"></script>
   <script src="js/export.js?v=112.1"></script>
   <script src="js/import.js?v=111.1"></script>

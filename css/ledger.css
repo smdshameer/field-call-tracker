@@ -1066,3 +1066,11 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   /* body{overflow-x:hidden} turned the body into its own scroll box, which stops position:sticky; html{overflow-x:clip} (above) already prevents sideways scrolling */
   body { overflow-x: visible !important; overflow-y: visible !important; }
 }
+
+/* Log Call: optional extras folded away */
+.lg-extras { border: 1px solid var(--border-color); border-radius: 12px; margin: 0 0 1rem; padding: 0 0.85rem; background: var(--bg-card); }
+.lg-extras > summary { cursor: pointer; font-weight: 700; font-size: 0.88rem; padding: 0.75rem 0; min-height: 44px; display: flex; align-items: center; list-style: none; color: var(--text-primary); }
+.lg-extras > summary::-webkit-details-marker { display: none; }
+.lg-extras > summary::after { content: "\f078"; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 0.7rem; margin-left: auto; transition: transform 0.15s; }
+.lg-extras[open] > summary::after { transform: rotate(180deg); }
+.lg-extras[open] { padding-bottom: 0.25rem; }

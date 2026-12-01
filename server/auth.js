@@ -18,6 +18,7 @@ import { getSettings } from "./settingsStore.js";
 
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
 import { schoolCoords } from "./schoolgeo.js";
+import { cleanDefect, loadDefects, addDefects, removeDefect } from "./defects.js";
 import { OWNERS_KEY, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
 const CALLS_KEY = "central_db_v2";
@@ -247,7 +248,7 @@ export async function handleAuthRoutes(request, env, url) {
   const enforce = env.AUTH_ENFORCE === "1";
   const p = url.pathname;
   const m = request.method;
-  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners", "/api/allocate"];
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners", "/api/allocate", "/api/defects"];
   const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
 
   if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
@@ -453,6 +454,34 @@ export async function handleAuthRoutes(request, env, url) {
       const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
       const events = all.filter((e) => !keys || keys.has(districtKey(e.district))).slice(-100).reverse();
       return J({ success: true, events, now: Date.now() });
+    }
+
+    if (p === "/api/defects") {
+      // shared hardware defect log: the head sees every district, an engineer the districts they cover
+      const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
+      const visible = (r) => !keys || keys.has(districtKey(r.district));
+      if (m === "GET") {
+        const all = await loadDefects(env);
+        return J({ success: true, defects: all.filter(visible) });
+      }
+      if (m === "POST") {
+        const body = await request.json();
+        if (body && body.remove) {
+          if (!isHead) return J({ success: false, error: "Only the Reporting Head can delete a defect entry." }, 403);
+          return J({ success: true, removed: await removeDefect(env, String(body.remove)) });
+        }
+        const list = (Array.isArray(body && body.defects) ? body.defects : body && body.defect ? [body.defect] : []).slice(0, 50);
+        const who = await nameOf(env, session.uid);
+        const records = [], refused = [];
+        for (const d of list) {
+          const rec = cleanDefect(d, who);
+          if (!rec.district) rec.district = session.district || "";
+          if (keys && !keys.has(districtKey(rec.district))) { refused.push(rec.id); continue; }   // an engineer reports only in their own districts
+          records.push(rec);
+        }
+        if (records.length) await addDefects(env, records);
+        return J({ success: refused.length === 0, saved: records.map((r) => r.id), refused });
+      }
     }
 
     if (p === "/api/team" && m === "GET") {

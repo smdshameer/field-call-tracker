@@ -1615,22 +1615,29 @@
         const am = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(u) : null;
         const ai = am ? am.ai : null;
         const msg = hm ? window.hmDirectory.visitMessage({ schoolName: s.schoolName }) : '';
-        return '<div class="gd-row">' +
-          '<div class="gd-dist"><i class="fas fa-user-graduate" style="font-size:1.3rem;color:#7c3aed"></i></div>' +
-          '<div class="gd-main"><div class="gd-name">' + (s.schoolName || 'School') + '</div>' +
-          '<div class="gd-sub">UDISE ' + u + ' &middot; ' + (s.block || '') + '</div>' +
-          (hm ? '<div class="gd-sub" style="font-weight:700">HM: ' + (hm.name || 'Headmaster') + ' &middot; <span style="font-family:monospace">' + hm.phone + '</span></div>'
-              : '<div class="gd-sub" style="color:#b45309;font-weight:700">No HM number on file</div>') +
-          (ai ? '<div class="gd-sub">AI: ' + ai.name + (ai.phone ? ' &middot; <span style="font-family:monospace">' + ai.phone + '</span>' : ' (no number)') + '</div>' : '') + '</div>' +
-          (hm ? '<a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hm.phone) + '"><i class="fas fa-phone"></i> Call HM</a>' +
-                '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hm.phone, msg) + '" title="WhatsApp the HM"><i class="fab fa-whatsapp"></i></a>' : '') +
-          (ai && ai.phone ? '<a class="gd-btn" href="' + window.aiDirectory.telUrl(ai.phone) + '" title="Call the AI"><i class="fas fa-user-tie"></i> AI</a>' : '') +
-          (head ? '<button type="button" class="gd-btn gd-icon" title="Correct the HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
-                : '<button type="button" class="gd-btn gd-icon" title="Report a wrong or missing HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i></button>') +
-          '</div>';
+        const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const hmCell = '<div class="sc-cell"><div class="sc-who">Headmaster</div>' +
+          (hm ? '<div class="sc-name">' + esc(hm.name || 'Not named') + '</div><div class="sc-phone">' + esc(hm.phone) + '</div>' +
+                '<div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hm.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
+                '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hm.phone, msg) + '" title="WhatsApp the headmaster"><i class="fab fa-whatsapp"></i></a>' +
+                (head ? '<button type="button" class="gd-btn gd-icon" title="Correct the HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
+                      : '<button type="button" class="gd-btn gd-icon" title="Report a wrong HM number" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i></button>') + '</div>'
+              : '<div class="sc-none">No number on file</div>' +
+                '<div class="sc-btns">' + (head ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add</button>'
+                      : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Report</button>') + '</div>') + '</div>';
+        const aiCell = '<div class="sc-cell"><div class="sc-who">Academic Instructor (AI)</div>' +
+          (ai ? '<div class="sc-name">' + esc(ai.name) + '</div>' +
+                (ai.phone ? '<div class="sc-phone">' + esc(ai.phone) + '</div><div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.aiDirectory.telUrl(ai.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
+                            '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.aiDirectory.whatsappUrl(ai.phone) + '" title="WhatsApp the AI"><i class="fab fa-whatsapp"></i></a></div>'
+                          : '<div class="sc-none">No number on file</div>')
+              : '<div class="sc-none">No AI listed</div>') + '</div>';
+        return '<div class="sc-row">' +
+          '<div class="sc-cell sc-school"><div class="sc-school-name">' + esc(s.schoolName || 'School') + '</div><div class="sc-sub">UDISE ' + u + (s.block ? ' &middot; ' + esc(s.block) : '') + '</div></div>' +
+          hmCell + aiCell + '</div>';
       }).join('');
+      const headerRow = '<div class="sc-head"><div>School</div><div>Headmaster (HM)</div><div>Academic Instructor (AI)</div></div>';
       const more = list.length - LIMIT;
-      return rows + (more > 0 ? '<div class="gd-more-row"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.showMoreCards()">Show 120 more (' + more + ' left)</button></div>' : '');
+      return headerRow + rows + (more > 0 ? '<div class="gd-more-row"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.showMoreCards()">Show 120 more (' + more + ' left)</button></div>' : '');
     }
 
     aiKey(a) { return a.id + '|' + a.hub; }
@@ -1740,7 +1747,7 @@
     }
 
     hmSummary(list) {
-      return list ? '<strong>' + list.length + '</strong> schools &middot; <strong>' + list.filter(x => x.hm).length + '</strong> with an HM number' : 'HM contacts';
+      return list ? '<strong>' + list.length + '</strong> schools &middot; <strong>' + list.filter(x => x.hm).length + '</strong> with an HM number' : 'School contacts';
     }
 
     summaryHtml(list) {
@@ -1829,17 +1836,33 @@
         .gd-more-row{text-align:center;padding:.8rem}
         .gd-stack{display:flex;flex-direction:column;gap:.55rem}
         .gd-card.ai .gd-only-schools{display:none}
+        .sc-head,.sc-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:.8rem;align-items:start}
+        .sc-head{position:sticky;top:0;z-index:1;padding:.55rem 1rem;background:var(--bg-main,#f1f5f9);border-bottom:2px solid var(--border-color,#e2e8f0);font-size:.74rem;font-weight:800;color:var(--text-muted,#64748b)}
+        .sc-row{padding:.7rem 1rem;border-bottom:1px solid var(--border-color,#e2e8f0)}
+        .sc-school-name{font-weight:800;font-size:.9rem;line-height:1.25}
+        .sc-sub{font-size:.76rem;color:var(--text-muted,#64748b);margin-top:2px}
+        .sc-who{display:none;font-size:.7rem;font-weight:800;color:var(--text-muted,#64748b);margin-bottom:2px}
+        .sc-name{font-weight:700;font-size:.86rem}
+        .sc-phone{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:.9rem;margin-top:1px}
+        .sc-none{font-size:.8rem;font-weight:700;color:#b45309}
+        .sc-btns{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.35rem}
+        @media(max-width:640px){
+          .sc-head{display:none}
+          .sc-row{grid-template-columns:1fr 1fr;gap:.6rem .7rem}
+          .sc-school{grid-column:1 / -1}
+          .sc-who{display:block}
+        }
         .gd-card.trip .gd-controls,.gd-card.trip .gd-only-schools{display:none}
       </style>
       <div class="gd-card ${aiView || hmView ? 'ai' : ''} ${tripView ? 'trip' : ''}">
         <div class="gd-head">
           <i class="fas fa-ruler-combined" style="font-size:1.3rem"></i>
-          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : hmView ? 'HM Contacts' : 'Distance Finder'}</h2>
+          <h2>${tripView ? 'Visit plan' : aiView ? 'AI Contacts' : hmView ? 'School contacts' : 'Distance Finder'}</h2>
           ${tripView ? '<button type="button" class="gd-seg on" onclick="window.tnGeoDirectory.closeTrip()"><i class="fas fa-arrow-left"></i> Back</button>' : ''}
           <span class="gd-segs" style="background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.4);${tripView ? 'display:none' : ''}">
             <button type="button" class="gd-seg ${aiView || hmView ? '' : 'on'}" onclick="window.tnGeoDirectory.setView('schools')">Distances</button>
             <button type="button" class="gd-seg ${aiView ? 'on' : ''}" style="${aiOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('ai')">AI contacts</button>
-            <button type="button" class="gd-seg ${hmView ? 'on' : ''}" style="${hmOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('hm')">HM contacts</button>
+            <button type="button" class="gd-seg ${hmView ? 'on' : ''}" style="${hmOff ? 'display:none' : ''}" onclick="window.tnGeoDirectory.setView('hm')">School contacts</button>
           </span>
           <button type="button" class="gd-x" onclick="window.tnGeoDirectory.closeModal()" aria-label="Close">&times;</button>
         </div>

@@ -1,5 +1,5 @@
 /**
- * AI (ICT instructor) directory API. Phone numbers are personal data:
+ * AI (Administrator cum Instructor, hired by the government) directory API. Phone numbers are personal data:
  *  - stored in KV, never in the repo or the app bundle
  *  - GET needs a login token; engineers only receive their own district, the Reporting Head any district
  *  - loading data needs the SEED_SECRET (done by tools/upload-ai-directory.mjs)

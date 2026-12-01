@@ -1,4 +1,4 @@
-// Builds the AI (ICT instructor) directory from the Excel files, one private JSON file per district.
+// Builds the AI (Administrator cum Instructor, hired by the government) directory from the Excel files, one private JSON file per district.
 // Usage: node tools/build-ai-directory.mjs "D:/School Datas"
 // Output: private/ai-directory/<DISTRICT>.json + private/ai-directory/_index.json   (git-ignored: contains phone numbers)
 import fs from "node:fs";

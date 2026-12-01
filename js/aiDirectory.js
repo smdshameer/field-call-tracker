@@ -1,5 +1,5 @@
 /**
- * AI (ICT instructor) directory client.
+ * AI (Administrator cum Instructor, hired by the government) directory client.
  * Contact numbers come from the server (/api/ai-directory) after login: an engineer receives only their own
  * district, the Reporting Head any district. Nothing is stored on the device; it is cleared on logout.
  */

@@ -1652,7 +1652,7 @@
               : '<div class="sc-none">No number on file</div>' +
                 '<div class="sc-btns">' + (canEdit ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add</button>'
                       : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Report</button>') + '</div>') + '</div>';
-        const aiCell = '<div class="sc-cell"><div class="sc-who">Academic Instructor (AI)</div>' +
+        const aiCell = '<div class="sc-cell"><div class="sc-who">Administrator cum Instructor (AI)</div>' +
           (ai ? '<div class="sc-name">' + esc(ai.name) + '</div>' +
                 (ai.phone ? '<div class="sc-phone">' + esc(ai.phone) + '</div><div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.aiDirectory.telUrl(ai.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
                             '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.aiDirectory.whatsappUrl(ai.phone) + '" title="WhatsApp the AI"><i class="fab fa-whatsapp"></i></a></div>'
@@ -1665,7 +1665,7 @@
           hmCell + aiCell +
           '</div>';
       }).join('');
-      const headerRow = '<div class="sc-head"><div>School</div><div>Headmaster (HM)</div><div>Academic Instructor (AI)</div></div>';
+      const headerRow = '<div class="sc-head"><div>School</div><div>Headmaster (HM)</div><div>Administrator cum Instructor (AI)</div></div>';
       const more = list.length - LIMIT;
       return headerRow + rows + (more > 0 ? '<div class="gd-more-row"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.showMoreCards()">Show 120 more (' + more + ' left)</button></div>' : '');
     }

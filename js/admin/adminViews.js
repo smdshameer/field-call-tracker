@@ -126,7 +126,7 @@
           'schools': {
             title: 'School & AI Contact Directory',
             icon: 'fa-address-book',
-            sub: 'AI (ICT instructor) phone numbers for every district, from the department Excel files',
+            sub: 'AI (Administrator cum Instructor, hired by the government) phone numbers for every district, from the department Excel files',
             actionBtn: `<button type="button" onclick="if(window.tnGeoDirectory){window.openHmContacts();}" class="btn" style="background: #ffffff; color: #1e40af; font-weight: 700; font-size: 0.82rem; padding: 0.45rem 1rem; border-radius: 8px; border: none;"><i class="fas fa-address-book"></i> Open school contacts</button>`
           },
           'assets': {
@@ -1958,7 +1958,7 @@
               <th style="padding:0.35rem 0.5rem;">UDISE / ID</th>
               <th style="padding:0.35rem 0.5rem;">School / Description</th>
               <th style="padding:0.35rem 0.5rem;">District</th>
-              <th style="padding:0.35rem 0.5rem;">AI Instructor & Phone</th>
+              <th style="padding:0.35rem 0.5rem;">AI (Administrator cum Instructor) & Phone</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>

@@ -1155,3 +1155,8 @@ html body:not(.x) #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar
 }
 /* menu header without the word "Menu": just the close button on the right */
 #lgMenuHead { justify-content: flex-end !important; border-bottom: 0 !important; }
+/* name panel moves up to the very top (where the word "Menu" was); the close button floats at the top right beside it */
+html body #appSidebarOverlay .sidebar-drawer { position: relative; }
+html body #appSidebarOverlay #lgMenuHead { position: absolute !important; top: 0.75rem; right: 0.35rem; padding: 0 !important; background: transparent !important; border: 0 !important; z-index: 3; }
+html body #appSidebarOverlay #lgMenuHead #lgMenuClose { width: 40px; height: 40px; }
+html:not(.lg-pinned) body #appSidebarOverlay .sidebar-user-card { margin-top: 0.75rem !important; margin-right: 2.9rem !important; }

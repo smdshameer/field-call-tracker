@@ -65,19 +65,20 @@ class AppStore {
         this.broadcastChannel = new BroadcastChannel('kssmart_central_sync_v2');
         this.broadcastChannel.onmessage = (msg) => {
           if (msg.data && msg.data.type === 'SYNC') {
-            this.fetchCloudCalls(true);
+            this.fetchCloudCalls(false);
           }
         };
       } catch (e) {}
     }
 
     // High-priority mobile wakeup triggers (instant sync on app open, tab switch, unlock)
-    window.addEventListener('focus', () => this.fetchCloudCalls(true));
-    window.addEventListener('pageshow', () => this.fetchCloudCalls(true));
-    window.addEventListener('online', () => this.fetchCloudCalls(true));
+    // on phones opening the app fires pageshow, focus and visibilitychange together: each used to download every ticket again
+    window.addEventListener('focus', () => this.fetchCloudCalls(false));
+    window.addEventListener('pageshow', () => this.fetchCloudCalls(false));
+    window.addEventListener('online', () => this.fetchCloudCalls(false));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        this.fetchCloudCalls(true);
+        this.fetchCloudCalls(false);
       }
     });
 
@@ -110,7 +111,8 @@ class AppStore {
     this._isSyncing = true;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2800);
+    const full = force || !this.version;
+    const timeoutId = setTimeout(() => controller.abort(), full ? 20000 : 6000);   // a full download on a weak mobile signal needs longer than 2.8 s
 
     try {
       const url = force ? `/api/calls?t=${Date.now()}` : `/api/calls?v=${this.version}&t=${Date.now()}`;

@@ -169,7 +169,9 @@
       this.loadLocal();
       this.syncFromAdminStore();
       if (window.schoolDb) {
-        window.schoolDb.load().then((ok) => { if (ok) this.useSchoolDb(); });
+        // the list loads by itself shortly after the page (schoolDb.js); use it when it arrives instead of starting the download here
+        if (window.schoolDb.ready) this.useSchoolDb();
+        else window.addEventListener('schooldb:ready', () => this.useSchoolDb(), { once: true });
         window.addEventListener('schooldb:fixed', () => { if (this.usingDb) this.useSchoolDb(); });
       }
       console.log(`[TnSchoolGeoDirectory] Initialized with ${this.schools.length} schools across 38 Tamil Nadu districts.`);
@@ -646,6 +648,7 @@
     // ═══════════════════════════════════════════════════════
 
     openModal(prefillSearch = '') {
+      if (window.schoolDb && !window.schoolDb.ready) window.schoolDb.load().then((ok) => { if (ok) { this.useSchoolDb(); this.renderModal(); } });   // opened before the list arrived
       this.migrateLocalBase();
       if (prefillSearch) {
         this.searchQuery = prefillSearch;

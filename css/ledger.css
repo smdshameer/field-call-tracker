@@ -1129,3 +1129,10 @@ html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-li
 html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="schools"] { --sq: #7F77DD; }
 html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="assets"] { --sq: #D85A30; }
 html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="account"] { --sq: #1D9E75; }
+/* side menu type, tidied (same Atkinson Hyperlegible font): one size, steady weights, calm headings */
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { font-size: 0.875rem !important; font-weight: 600 !important; line-height: 1.25 !important; letter-spacing: 0.005em !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[aria-current="page"] .sidebar-btn-title { font-weight: 700 !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .sidebar-menu-heading { font-size: 0.75rem !important; font-weight: 700 !important; letter-spacing: 0.04em !important; text-transform: none !important; color: var(--text-secondary) !important; margin: 0.7rem 0.9rem 0.3rem !important; }
+html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { font-size: 0.84rem !important; }
+#appSidebarOverlay .sidebar-user-name { font-size: 0.95rem !important; font-weight: 700 !important; letter-spacing: 0 !important; }
+#appSidebarOverlay .sidebar-user-role { font-size: 0.78rem !important; font-weight: 500 !important; }

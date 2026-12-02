@@ -127,7 +127,9 @@ class FieldCallDashboard {
       if (headEl) headEl.textContent = field === 'district' ? 'District' : 'Block Name';
       const counts = {};
       calls.forEach(c => { const k = String(c[field] || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
-      const blocks = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || x.localeCompare(y)).slice(0, 6);
+      const blocks = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || x.localeCompare(y)).slice(0, field === 'district' ? undefined : 6);   // head: every district, scrolling inside the card
+      const scrollBox = tableBody.closest('table') && tableBody.closest('table').parentNode;
+      if (scrollBox) scrollBox.classList.toggle('pd-scroll', field === 'district');
       let tableHTML = '';
       blocks.forEach(b => {
         const bCalls = calls.filter(c => (c[field] || '').trim().toLowerCase() === b.toLowerCase());

@@ -1084,3 +1084,15 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   #adminMainView table.lg-cards td[data-label="Actions"] > div { display: flex !important; justify-content: flex-start !important; flex-wrap: wrap !important; gap: 0.4rem !important; }
   #adminMainView table.lg-cards td[data-label="Engineer"] { overflow-wrap: anywhere; }
 }
+
+/* Progress by district (Reporting Head): every district, scrolling inside the card so the three cards keep the same size */
+.dashboard-overview-grid .pd-scroll { max-height: 206px; overflow-y: auto !important; overscroll-behavior: contain; }
+.dashboard-overview-grid .pd-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-card) !important; }
+.dashboard-overview-grid .pd-scroll { overflow-x: hidden !important; }
+.dashboard-overview-grid .pd-scroll .progress-bar-container { width: 38px !important; }
+.dashboard-overview-grid .pd-scroll td, .dashboard-overview-grid .pd-scroll th { padding-left: 0.3rem !important; padding-right: 0.3rem !important; }
+.dashboard-overview-grid .pd-scroll table { table-layout: fixed; width: 100% !important; }
+.dashboard-overview-grid .pd-scroll th:nth-child(1) { width: 38%; }
+.dashboard-overview-grid .pd-scroll th:nth-child(2), .dashboard-overview-grid .pd-scroll th:nth-child(3) { width: 14%; }
+.dashboard-overview-grid .pd-scroll td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-overview-grid .pd-scroll td:last-child > div { gap: 0.3rem !important; }

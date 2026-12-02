@@ -3789,9 +3789,13 @@
           return;
         }
 
+        // draw 60 at a time: 1,500 calls drawn at once took almost a second on a phone
+        var sig = distVal + '|' + blockVal + '|' + searchVal + '|' + includeCompleted;
+        if (window._routeListSig !== sig) { window._routeListSig = sig; window._routeListLimit = 60; }
+        var limit = Math.min(calls.length, window._routeListLimit || 60);
         var selList = window.selectedRouteCalls || [];
         var html = '';
-        for (var i = 0; i < calls.length; i++) {
+        for (var i = 0; i < limit; i++) {
           var c = calls[i];
           var cIdStr = String(c.id).trim();
 
@@ -3820,6 +3824,7 @@
             + '<span style="background:var(--bg-card,#f3f4f6);border:1px solid var(--border-color,#e5e7eb);font-size:0.68rem;padding:0.15rem 0.4rem;border-radius:4px;flex-shrink:0;">' + (c.block || '') + '</span>'
             + '</div>';
         }
+        if (calls.length > limit) html += '<button type="button" class="btn btn-outline btn-sm" style="display:block;margin:0.5rem auto;font-weight:700;" onclick="window._routeListLimit=(window._routeListLimit||60)+60;window._renderCallsList();">Show 60 more (' + (calls.length - limit) + ' left)</button>';
         container.innerHTML = html;
       }
       window._renderCallsList = _renderCallsList;

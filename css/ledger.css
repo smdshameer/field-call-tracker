@@ -1142,3 +1142,9 @@ html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-li
 html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { gap: 0.5rem !important; padding-left: 0.45rem !important; padding-right: 0.35rem !important; }
 html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { font-size: 0.8rem !important; letter-spacing: 0 !important; }
 html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card { margin-left: 0.35rem !important; margin-right: 0.35rem !important; }
+/* side menu height: roomier rows that use the full height of the menu (laptop pinned menu was 34 px rows with empty space below) */
+html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { min-height: 38px !important; padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; margin-bottom: 2px !important; }
+html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-icon { width: 28px !important; height: 28px !important; flex-basis: 28px !important; }
+html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .sidebar-menu-heading { margin-top: 0.8rem !important; margin-bottom: 0.35rem !important; }
+@media (max-height: 720px) { html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { min-height: 36px !important; padding-top: 0.3rem !important; padding-bottom: 0.3rem !important; } }
+html body:not(.x) #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { min-height: 46px; }

@@ -1136,3 +1136,9 @@ html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-li
 html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { font-size: 0.84rem !important; }
 #appSidebarOverlay .sidebar-user-name { font-size: 0.95rem !important; font-weight: 700 !important; letter-spacing: 0 !important; }
 #appSidebarOverlay .sidebar-user-role { font-size: 0.78rem !important; font-weight: 500 !important; }
+/* side menu names on one line (no wrapping) */
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-text { min-width: 0 !important; overflow: hidden !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; overflow-wrap: normal !important; }
+html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { gap: 0.5rem !important; padding-left: 0.45rem !important; padding-right: 0.35rem !important; }
+html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { font-size: 0.8rem !important; letter-spacing: 0 !important; }
+html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card { margin-left: 0.35rem !important; margin-right: 0.35rem !important; }

@@ -1097,41 +1097,35 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .dashboard-overview-grid .pd-scroll td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-overview-grid .pd-scroll td:last-child > div { gap: 0.3rem !important; }
 
-/* ---- Side menu (design A, chosen by the user): blue profile header, entries grouped in cards, solid colour icon tiles with white icons. ---- */
-#appSidebarOverlay .sidebar-user-card { background: #1565d8 !important; border-radius: 14px !important; color: #fff !important; }
-#appSidebarOverlay .sidebar-user-card .sidebar-user-name, #appSidebarOverlay .sidebar-user-card .sidebar-user-role { color: #fff !important; }
-#appSidebarOverlay .sidebar-user-card .sidebar-user-avatar { background: #fff !important; color: #1565d8 !important; }
-#appSidebarMenuList .nav-card { margin: 0 0.6rem 0.35rem; border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; background: var(--bg-card, #fff); flex: 0 0 auto; }
-#appSidebarMenuList .nav-card .sidebar-menu-btn { width: 100% !important; margin: 0 !important; border-radius: 0 !important; background: transparent !important; border: 0 !important; }
-#appSidebarMenuList .nav-card .sidebar-menu-btn + .sidebar-menu-btn { border-top: 1px solid var(--border-color, #eef2f6) !important; }
-#appSidebarMenuList .nav-card .sidebar-menu-btn:hover { background: var(--bg-main, #f5f7f6) !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav] { --nav-c: #1565d8; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav] .sidebar-btn-icon { width: 32px !important; height: 32px !important; flex: 0 0 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px !important; background: var(--nav-c) !important; color: #fff !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"] { background: var(--lg-green-tint) !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: #fff !important; box-shadow: 0 0 0 2px var(--bg-card, #fff), 0 0 0 4px var(--nav-c); }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"]::before { content: none; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title { color: var(--text-primary) !important; font-weight: 700 !important; }
-html.lg-pinned #appSidebarMenuList .sidebar-menu-btn[data-nav] .sidebar-btn-icon { width: 26px !important; height: 26px !important; flex-basis: 26px; border-radius: 7px !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="dashboard"] { --nav-c: #1565d8; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="add"] { --nav-c: #3b6d11; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="hm"] { --nav-c: #534ab7; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="geo"] { --nav-c: #0f6e56; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="route"] { --nav-c: #993c1d; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="share"] { --nav-c: #854f0b; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="import"] { --nav-c: #7a5c00; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="export"] { --nav-c: #166534; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="guide"] { --nav-c: #993556; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="settings"] { --nav-c: #475569; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="teamplan"] { --nav-c: #7c2d92; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="engineers"] { --nav-c: #0c5a8a; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="performance"] { --nav-c: #4d6b0a; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="reports"] { --nav-c: #a32d53; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="search"] { --nav-c: #6b5b2a; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="schools"] { --nav-c: #3f3aa8; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="assets"] { --nav-c: #b03a12; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="account"] { --nav-c: #0f6b78; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="signout"] { --nav-c: #b42318; }
-html.lg-pinned #appSidebarMenuList .nav-card { margin-left: 0.35rem; margin-right: 0.35rem; }
-html.lg-pinned #appSidebarMenuList .nav-card .sidebar-menu-btn { gap: 0.5rem !important; padding-left: 0.5rem !important; padding-right: 0.4rem !important; }
-#appSidebarMenuList .nav-card .sidebar-btn-title { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; text-align: left; }
-html body #appSidebarOverlay #appSidebarMenuList .nav-card .sidebar-menu-btn .sidebar-btn-text .sidebar-btn-title { white-space: normal !important; overflow-wrap: anywhere; }
+/* ---- Side menu (style 20, chosen by the user): plain white list, every icon in its own solid colour square, grey row for the current page. ---- */
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card { display: block !important; margin: 0 0.5rem 0.3rem; border: 0 !important; background: transparent !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { --sq: #888780; display: flex !important; flex-direction: row !important; align-items: center !important; gap: 0.65rem !important; text-align: left !important; width: 100% !important; margin: 0 0 2px !important; border: 0 !important; border-radius: 10px !important; background: transparent !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover { background: var(--bg-main) !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn::before { content: none !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-icon { width: 30px !important; height: 30px !important; flex: 0 0 30px !important; display: flex !important; align-items: center !important; justify-content: center !important; border-radius: 8px !important; background: var(--sq) !important; color: #fff !important; font-size: 0.9rem !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-icon i { color: #fff !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-title { color: var(--text-primary) !important; font-weight: 600 !important; white-space: normal !important; overflow-wrap: anywhere; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-sub { display: none !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[aria-current="page"] { background: var(--bg-main) !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[aria-current="page"] .sidebar-btn-title { font-weight: 800 !important; }
+html.lg-pinned #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-btn-icon { width: 26px !important; height: 26px !important; flex-basis: 26px !important; border-radius: 7px !important; }
+[data-theme="dark"] html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover, [data-theme="dark"] html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[aria-current="page"] { background: rgba(255, 255, 255, 0.08) !important; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="dashboard"] { --sq: #378ADD; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="add"] { --sq: #639922; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="hm"] { --sq: #7F77DD; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="geo"] { --sq: #1D9E75; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="route"] { --sq: #D85A30; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="share"] { --sq: #BA7517; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="import"] { --sq: #BA7517; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="export"] { --sq: #D4537E; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="guide"] { --sq: #888780; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="settings"] { --sq: #888780; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="signout"] { --sq: #E24B4A; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="performance"] { --sq: #639922; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="engineers"] { --sq: #378ADD; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="teamplan"] { --sq: #7F77DD; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="reports"] { --sq: #D4537E; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="search"] { --sq: #BA7517; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="schools"] { --sq: #7F77DD; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="assets"] { --sq: #D85A30; }
+html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn[data-nav="account"] { --sq: #1D9E75; }

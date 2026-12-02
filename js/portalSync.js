@@ -277,7 +277,7 @@ class PortalSyncEngine {
         console.log('[CCC Sync] Ingested', freshTickets.length, 'real scraped schools across all 38 districts.');
       }
 
-      if (token && freshTickets.length === 0 && (status === 'connected' || isManual)) {
+      if (token && freshTickets.length === 0 && (this.getConnectionStatus() === 'connected' || isManual)) {
         const targetEndpoints = [
           this.CCC_API_BASE + 'tickets-list?from_date=' + todayStr + '&to_date=' + todayStr + '&type=all&list_type=all',
           this.CCC_API_BASE + 'detailedAssetAvailability'
@@ -286,34 +286,26 @@ class PortalSyncEngine {
         for (const targetUrl of targetEndpoints) {
           if (freshTickets.length > 0) break;
 
-          const fetchUrls = [
-            targetUrl,
-            'https://corsproxy.io/?' + encodeURIComponent(targetUrl),
-            'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl)
-          ];
-
-          for (const url of fetchUrls) {
-            try {
-              const response = await fetch(url, {
-                method: 'GET',
-                headers: {
-                  'Authorization': 'Bearer ' + token,
-                  'Accept': 'application/json'
-                }
-              });
-
-              if (response.ok) {
-                const data = await response.json();
-                const rawTickets = data.data || data.results || data.tickets || data.report || data || [];
-                if (Array.isArray(rawTickets) && rawTickets.length > 0) {
-                  freshTickets = rawTickets.map(t => this.mapCCCTicketToCall(t, userDistrict));
-                  console.log('✅ Live CCC API fetch successful from:', url, freshTickets.length, 'tickets');
-                  break;
-                }
+          try {
+            const response = await fetch(targetUrl, {
+              method: 'GET',
+              headers: {
+                'Authorization': 'Bearer ' + token,
+                'Accept': 'application/json'
               }
-            } catch (err) {
-              console.warn('Fetch attempt failed for', url, err.message);
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              const rawTickets = data.data || data.results || data.tickets || data.report || data || [];
+              if (Array.isArray(rawTickets) && rawTickets.length > 0) {
+                freshTickets = rawTickets.map(t => this.mapCCCTicketToCall(t, userDistrict));
+                console.log('✅ Live CCC API fetch successful from:', targetUrl, freshTickets.length, 'tickets');
+                break;
+              }
             }
+          } catch (err) {
+            console.warn('Fetch attempt failed for', targetUrl, err.message);
           }
         }
       }
@@ -322,7 +314,7 @@ class PortalSyncEngine {
         freshTickets = this.getFallbackSampleData(userDistrict, isHead);
       }
 
-      const ingestedCount = window.appStore.batchIngestPortalCalls(freshTickets);
+      const ingestedCount = this._ingestCalls(freshTickets);
 
       this.lastSyncTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       localStorage.setItem('KS_CCC_LAST_SYNC', this.lastSyncTime);
@@ -369,6 +361,38 @@ class PortalSyncEngine {
       this.isSyncing = false;
       this.setSyncingState(false);
     }
+  }
+
+  _ingestCalls(freshTickets) {
+    if (!window.appStore || !Array.isArray(window.appStore.calls) || !Array.isArray(freshTickets)) return 0;
+    const user = window.authStore && window.authStore.currentUser;
+    const isHead = !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
+    const dk = (d) => (window.districtKey ? window.districtKey(d) : String(d || '').toLowerCase());
+    const allowed = !isHead && user
+      ? new Set([user.district].concat(Array.isArray(user.districts) ? user.districts : []).map(dk).filter(Boolean))
+      : null;
+
+    let added = 0;
+    let maxId = window.appStore.calls.length ? Math.max(...window.appStore.calls.map(c => Number(c.id) || 0)) : 0;
+    for (const t of freshTickets) {
+      if (!t) continue;
+      if (allowed && allowed.size && t.district && !allowed.has(dk(t.district))) continue;
+      const u = String(t.udise || '').trim();
+      const iss = String(t.issue || '').trim().toLowerCase();
+      const dup = window.appStore.calls.some(c => String(c.udise || '').trim() === u && String(c.issue || '').trim().toLowerCase() === iss);
+      if (dup) continue;
+      maxId += 1;
+      window.appStore.calls.unshift({
+        ...t,
+        id: maxId,
+        district: window.canonicalDistrict ? window.canonicalDistrict(t.district) : (t.district || ''),
+        status: t.isCompleted ? 'Completed' : (t.inProgress ? 'In Progress' : (t.status || 'Not Started')),
+        ageDays: t.ageDays != null ? t.ageDays : 0
+      });
+      added++;
+    }
+    if (added > 0 && typeof window.appStore.saveCalls === 'function') window.appStore.saveCalls();
+    return added;
   }
 
   // ─── Data Mapping ────────────────────────────────────────────
@@ -454,32 +478,24 @@ class PortalSyncEngine {
     const token = this.getToken();
     if (!token) return [];
 
-    const fetchUrls = [
-      targetUrl + '?district_id=null&hours=0&phase=2',
-      'https://corsproxy.io/?' + encodeURIComponent(targetUrl + '?district_id=null&hours=0&phase=2'),
-      'https://api.allorigins.win/raw?url=' + encodeURIComponent(targetUrl + '?district_id=null&hours=0&phase=2')
-    ];
-
-    for (const url of fetchUrls) {
-      try {
-        const response = await fetch(url, {
-          method: 'GET',
-          headers: {
-            'Authorization': 'Bearer ' + token,
-            'Accept': 'application/json'
-          }
-        });
-        if (response.ok) {
-          const data = await response.json();
-          const records = this.extractEmsRecords(data);
-          if (records.length > 0) {
-            console.log(`[EMS Telemetry] Synced ${records.length} ${deviceType} records from ${url}`);
-            return records;
-          }
+    try {
+      const response = await fetch(targetUrl + '?district_id=null&hours=0&phase=2', {
+        method: 'GET',
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Accept': 'application/json'
         }
-      } catch (err) {
-        console.warn(`[EMS Telemetry] ${deviceType} fetch failed from ${url}:`, err.message);
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const records = this.extractEmsRecords(data);
+        if (records.length > 0) {
+          console.log(`[EMS Telemetry] Synced ${records.length} ${deviceType} records from ${targetUrl}`);
+          return records;
+        }
       }
+    } catch (err) {
+      console.warn(`[EMS Telemetry] ${deviceType} fetch failed from ${targetUrl}:`, err.message);
     }
     return [];
   }

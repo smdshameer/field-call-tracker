@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 let html = readFileSync("index.html", "utf8");
-const safe = (code) => code.replace(/<\/script/gi, "<\/script");
+const safe = (code) => code.replace(/<\/script/gi, "<\\/script");
 
 // <script src="js/..."></script>  ->  inline <script>
 html = html.replace(/<script src="(js\/[^"?]+)(?:\?[^"]*)?"><\/script>/g, (_, p) => `<script>\n${safe(readFileSync(p, "utf8"))}\n</script>`);

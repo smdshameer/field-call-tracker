@@ -100,7 +100,9 @@ class FieldCallExporter {
       copyEmailBtn._hasExporterListener = true;
       copyEmailBtn.addEventListener('click', () => {
         const text = document.getElementById('dailyReportText').value;
-        const subject = encodeURIComponent(`Nagapattinam Field Calls Daily Report - ${new Date().toLocaleDateString('en-IN')}`);
+        const user = window.authStore ? window.authStore.currentUser : null;
+        const dist = (user && user.district) ? user.district : 'Field';
+        const subject = encodeURIComponent(`${dist} Field Calls Daily Report - ${new Date().toLocaleDateString('en-IN')}`);
         const body = encodeURIComponent(text);
         window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
       });
@@ -179,11 +181,16 @@ class FieldCallExporter {
     const notStarted = calls.filter(c => S(c.status) === 'Not Started' || !c.status);
     const incomplete = calls.filter(c => S(c.status) === 'Incomplete');
 
-    const conveyanceRate = user ? N(user.conveyanceRate, 5) : 5;
+    const conveyanceRate = (window.appStore && typeof window.appStore._getRate === 'function')
+      ? window.appStore._getRate()
+      : (user && user.conveyanceRate ? N(user.conveyanceRate, 5) : 5);
     const dailyTargetGoal = window.appSettings ? window.appSettings.dailyTarget(user) : (user ? N(user.dailyTargetGoal, 3) : 3);
 
     const totalDistance = todayCompleted.reduce((sum, c) => sum + N(c.distanceKm), 0);
-    const totalConveyance = todayCompleted.reduce((sum, c) => sum + N(c.conveyanceCost || (N(c.distanceKm) * conveyanceRate)), 0);
+    const totalConveyance = todayCompleted.reduce((sum, c) => {
+      const hasCost = c.conveyanceCost !== null && c.conveyanceCost !== undefined && c.conveyanceCost !== '';
+      return sum + (hasCost ? N(c.conveyanceCost) : (N(c.distanceKm) * conveyanceRate));
+    }, 0);
     const totalOwnCash = todayCompleted.reduce((sum, c) => sum + N(c.ownCashSpent), 0);
 
     // Block Breakdown
@@ -323,12 +330,17 @@ ${completedLogText}
     const engineerEmpId = user ? (user.empId || '569') : '569';
     const engineerDistrict = user ? (user.district || 'Nagapattinam') : 'Nagapattinam';
     const transportMode = user ? (user.vehicleType || 'Own Bike') : 'Own Bike';
-    const conveyanceRate = user ? (user.conveyanceRate || 5) : 5;
+    const conveyanceRate = (window.appStore && typeof window.appStore._getRate === 'function')
+      ? window.appStore._getRate()
+      : (user && user.conveyanceRate ? user.conveyanceRate : 5);
     const vehicleNoStr = user && user.vehicleNo ? ` (${user.vehicleNo})` : '';
     const todayFormatted = new Date().toLocaleDateString('en-IN', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
 
     const totalDistance = todayCompleted.reduce((sum, c) => sum + (parseFloat(c.distanceKm) || 0), 0);
-    const totalConveyance = todayCompleted.reduce((sum, c) => sum + (parseFloat(c.conveyanceCost) || ((parseFloat(c.distanceKm) || 0) * conveyanceRate) || 0), 0);
+    const totalConveyance = todayCompleted.reduce((sum, c) => {
+      const hasCost = c.conveyanceCost !== null && c.conveyanceCost !== undefined && c.conveyanceCost !== '' && !isNaN(parseFloat(c.conveyanceCost));
+      return sum + (hasCost ? parseFloat(c.conveyanceCost) : ((parseFloat(c.distanceKm) || 0) * conveyanceRate));
+    }, 0);
     const totalOwnCash = todayCompleted.reduce((sum, c) => sum + (parseFloat(c.ownCashSpent) || 0), 0);
     const grandTotalClaim = totalConveyance + totalOwnCash;
 
@@ -632,12 +644,14 @@ ${routeSequenceText}
           row.getCell(8).value = c.contactNo || '';
           row.getCell(9).value = c.zone611001 || 'NO';
 
+          const toExcelDate = (raw) => {
+            if (!raw) return '';
+            const d = typeof window.parseCallDate === 'function' ? window.parseCallDate(raw) : new Date(raw);
+            return (d instanceof Date && !isNaN(d.getTime())) ? d : String(raw);
+          };
+
           // Ticket Raised On Date
-          if (c.ticketRaisedOn) {
-            row.getCell(10).value = new Date(c.ticketRaisedOn);
-          } else {
-            row.getCell(10).value = '';
-          }
+          row.getCell(10).value = toExcelDate(c.ticketRaisedOn);
 
           row.getCell(11).value = c.ageDays || 0;
           row.getCell(12).value = c.status || 'Not Started';
@@ -649,11 +663,7 @@ ${routeSequenceText}
           row.getCell(14).value = c.conveyanceCost !== null && c.conveyanceCost !== undefined ? c.conveyanceCost : '';
 
           // Date Closed
-          if (c.dateClosed) {
-            row.getCell(15).value = new Date(c.dateClosed);
-          } else {
-            row.getCell(15).value = '';
-          }
+          row.getCell(15).value = toExcelDate(c.dateClosed);
 
           // Reason Incomplete with Manager Escalation Flag
           let reasonText = c.reasonIncomplete || '';

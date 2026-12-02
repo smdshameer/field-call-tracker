@@ -79,16 +79,6 @@ class RoutePlanner {
       localStorage.setItem('fieldTracker_homeBase', saved);
     }
     
-    // Purge accidental Chennai coordinates saved by desktop browser IP geolocation (never the engineer's own saved base)
-    if (saved && !(me && me.homeGps)) {
-      const parts = saved.split(',');
-      const lat = parseFloat(parts[0]);
-      if (!isNaN(lat) && lat > 12.0) {
-        localStorage.removeItem('fieldTracker_homeBase');
-        saved = null;
-      }
-    }
-
     const homeInput = document.getElementById('routeHomeBaseInput');
     if (homeInput) {
       homeInput.value = saved || '10.757167, 79.847306';
@@ -131,14 +121,8 @@ class RoutePlanner {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        let lat = Math.round(position.coords.latitude * 1000000) / 1000000;
-        let lng = Math.round(position.coords.longitude * 1000000) / 1000000;
-
-        // If desktop ISP returns Chennai location (>12.0°N), use Nagapattinam Base
-        if (lat > 12.0) {
-          lat = 10.757167;
-          lng = 79.847306;
-        }
+        const lat = Math.round(position.coords.latitude * 1000000) / 1000000;
+        const lng = Math.round(position.coords.longitude * 1000000) / 1000000;
         setLocation(lat, lng, '📍 GPS Location Active');
       },
       (error) => {
@@ -434,6 +418,7 @@ class RoutePlanner {
 
   /**
    * Toggle a call selection for the route
+   */
   toggleCallSelection(callId) {
     if (callId === undefined || callId === null) return;
     const strId = String(callId);
@@ -648,16 +633,9 @@ class RoutePlanner {
     // 1. Try parsing as decimal GPS: "10.7571, 79.8473" or "10.7571 79.8473"
     const decimalMatch = raw.match(/^(-?\d+\.?\d*)[,\s]+(-?\d+\.?\d*)$/);
     if (decimalMatch) {
-      let lat = parseFloat(decimalMatch[1]);
-      let lng = parseFloat(decimalMatch[2]);
+      const lat = parseFloat(decimalMatch[1]);
+      const lng = parseFloat(decimalMatch[2]);
       if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-        // If desktop browser IP returned Chennai/distant location (>12.0°N), correct to Nagapattinam Base
-        if (lat > 12.0) {
-          lat = 10.757167;
-          lng = 79.847306;
-          if (homeInput) homeInput.value = `${lat}, ${lng}`;
-          localStorage.setItem('fieldTracker_homeBase', `${lat}, ${lng}`);
-        }
         return { lat, lng, name: `GPS (${lat}, ${lng})` };
       }
     }
@@ -1235,7 +1213,10 @@ class RoutePlanner {
       }
 
       // Calculate conveyance (round total to 1 decimal for display)
-      const rate = (window.appStore && window.appStore.settings) ? (window.appStore.settings.ratePerKm || 5) : 5;
+      const rate = (window.appStore && typeof window.appStore._getRate === 'function')
+        ? window.appStore._getRate()
+        : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm !== undefined) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
+      const dailyTarget = window.appSettings ? window.appSettings.dailyTarget(user) : 3;
       totalDistance = Math.round(totalDistance * 10) / 10; // Round total to 1 decimal
       if (isNaN(totalDistance)) totalDistance = 0;
       const totalConveyance = Math.round(totalDistance * rate);
@@ -1285,7 +1266,7 @@ class RoutePlanner {
               <div style="font-size: 0.64rem; color: var(--text-muted);">Conveyance (₹${rate}/km)</div>
             </div>
             <div class="route-results-kpi-card" style="text-align: center; padding: 0.55rem 0.35rem; background: var(--bg-card); border-radius: var(--radius-md);">
-              <div style="font-size: 1.25rem; font-weight: 800; color: #f59e0b;">${this.selectedCalls.length} / 3</div>
+              <div style="font-size: 1.25rem; font-weight: 800; color: #f59e0b;">${this.selectedCalls.length} / ${dailyTarget}</div>
               <div style="font-size: 0.64rem; color: var(--text-muted);">Target Calls</div>
             </div>
           </div>
@@ -1315,12 +1296,14 @@ class RoutePlanner {
         else legTitle = `Inter-School (School ${idx} → ${idx + 1})`;
 
         const schoolRef = seg.to.type === 'school' ? seg.to : (seg.from.type === 'school' ? seg.from : null);
+        const refNameEsc = schoolRef ? String(schoolRef.schoolName || '').replace(/'/g, "\\'") : '';
+        const refBlockEsc = schoolRef ? String(schoolRef.block || '').replace(/'/g, "\\'") : '';
         const mapsLinkDesktop = schoolRef ? `
           <div style="display: flex; gap: 0.25rem; justify-content: flex-end;">
-            <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #ea4335; border-color: #ea4335;" onclick="window.routePlanner.openSingleSchoolInGoogleMaps('${schoolRef.schoolName.replace(/'/g, "\\'")}', '${schoolRef.block.replace(/'/g, "\\'")}')" title="View location on Google Maps">
+            <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #ea4335; border-color: #ea4335;" onclick="window.routePlanner.openSingleSchoolInGoogleMaps('${refNameEsc}', '${refBlockEsc}')" title="View location on Google Maps">
               <i class="fab fa-google"></i> View Map
             </button>
-            <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #2563eb; border-color: #2563eb;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise}', '${schoolRef.schoolName.replace(/'/g, "\\'")}')" title="Open exact GPS pin on Google Maps">
+            <button type="button" class="btn btn-sm btn-outline" style="font-size: 0.68rem; padding: 0.15rem 0.4rem; color: #2563eb; border-color: #2563eb;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise || ''}', '${refNameEsc}')" title="Open exact GPS pin on Google Maps">
               <i class="fas fa-school"></i> GPS Pin
             </button>
           </div>` : '—';
@@ -1346,10 +1329,10 @@ class RoutePlanner {
         // Mobile Card HTML
         const mapsBtnMobile = schoolRef ? `
           <div style="display: flex; gap: 0.4rem; width: 100%; margin-top: 0.4rem;">
-            <button type="button" class="btn btn-sm btn-outline" style="flex: 1; font-size: 0.72rem; padding: 0.3rem 0.5rem; color: #ea4335; border-color: #ea4335; justify-content: center;" onclick="window.routePlanner.openSingleSchoolInGoogleMaps('${schoolRef.schoolName.replace(/'/g, "\\'")}', '${schoolRef.block.replace(/'/g, "\\'")}')">
+            <button type="button" class="btn btn-sm btn-outline" style="flex: 1; font-size: 0.72rem; padding: 0.3rem 0.5rem; color: #ea4335; border-color: #ea4335; justify-content: center;" onclick="window.routePlanner.openSingleSchoolInGoogleMaps('${refNameEsc}', '${refBlockEsc}')">
               <i class="fab fa-google"></i> View Map
             </button>
-            <button type="button" class="btn btn-sm btn-outline" style="flex: 1; font-size: 0.72rem; padding: 0.3rem 0.5rem; color: #2563eb; border-color: #2563eb; justify-content: center;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise}', '${schoolRef.schoolName.replace(/'/g, "\\'")}')">
+            <button type="button" class="btn btn-sm btn-outline" style="flex: 1; font-size: 0.72rem; padding: 0.3rem 0.5rem; color: #2563eb; border-color: #2563eb; justify-content: center;" onclick="window.routePlanner.openStackSchools('${schoolRef.udise || ''}', '${refNameEsc}')">
               <i class="fas fa-school"></i> GPS Pin
             </button>
           </div>` : '';
@@ -1417,7 +1400,9 @@ class RoutePlanner {
     const val = parseFloat(newValue) || 0;
     this.currentSegments[segmentIndex].distance = val;
 
-    const rate = window.appStore ? (window.appStore.settings.ratePerKm || 5) : 5;
+    const rate = (window.appStore && typeof window.appStore._getRate === 'function')
+      ? window.appStore._getRate()
+      : (window.appStore && window.appStore.settings.ratePerKm !== undefined ? window.appStore.settings.ratePerKm : 5);
     const cost = val * rate;
 
     // Update leg cost cell
@@ -1457,7 +1442,9 @@ class RoutePlanner {
 
     const ratio = newTotal / oldSum;
     let newSum = 0;
-    const rate = window.appStore ? (window.appStore.settings.ratePerKm || 5) : 5;
+    const rate = (window.appStore && typeof window.appStore._getRate === 'function')
+      ? window.appStore._getRate()
+      : (window.appStore && window.appStore.settings.ratePerKm !== undefined ? window.appStore.settings.ratePerKm : 5);
 
     this.currentSegments.forEach((s, idx) => {
       let adj = Math.round(s.distance * ratio * 10) / 10;
@@ -1497,7 +1484,9 @@ class RoutePlanner {
 
     const user = window.authStore ? window.authStore.currentUser : null;
     const userName = user ? user.name : 'Field Engineer';
-    const rate = window.appStore ? (window.appStore.settings.ratePerKm || 5) : 5;
+    const rate = (window.appStore && typeof window.appStore._getRate === 'function')
+      ? window.appStore._getRate()
+      : (window.appStore && window.appStore.settings.ratePerKm !== undefined ? window.appStore.settings.ratePerKm : 5);
 
     const totalInput = document.getElementById('cardTotalDistanceInput');
     const totalKm = parseFloat(totalInput ? totalInput.value : 0) || 80.1;

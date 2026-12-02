@@ -233,7 +233,7 @@ export function mergeCallsForEngineer(existing, submitted, district, extraDistri
   return existing.filter((c) => !mine(c)).concat(submitted.filter(mine));
 }
 let districtsCache = { at: 0, map: new Map() };
-async function extraDistrictsOf(env, uid) {
+export async function extraDistrictsOf(env, uid) {
   if (Date.now() - districtsCache.at > 15000) {
     const users = (await env.CALLS_KV.get(USERS_KEY, { type: "json" })) || [];
     districtsCache = { at: Date.now(), map: new Map(users.map((u) => [u.id, u.districts])), names: new Map(users.map((u) => [u.id, u.name])) };

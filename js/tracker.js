@@ -19,6 +19,15 @@ class FieldCallTracker {
     this.filterLabMode = 'ALL';
   }
 
+  esc(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   init() {
     this.tableBody = document.getElementById('tableBody');
 
@@ -102,10 +111,12 @@ class FieldCallTracker {
         this.filterZone = 'ALL';
 
         if (searchInput) searchInput.value = '';
-        if (blockFilter) blockFilter.value = 'ALL';
-        if (statusFilter) statusFilter.value = 'ALL';
-        if (categoryFilter) categoryFilter.value = 'ALL';
-        if (zoneFilter) zoneFilter.value = 'ALL';
+        const ownerFilterEl = document.getElementById('ownerFilter');
+        [districtFilter, blockFilter, ownerFilterEl, statusFilter, categoryFilter, zoneFilter].forEach(sel => {
+          if (!sel) return;
+          sel.value = 'ALL';
+          sel.dispatchEvent(new Event('lg-sync'));
+        });
 
         this.render();
       });
@@ -119,49 +130,31 @@ class FieldCallTracker {
     const cardConveyance = document.getElementById('kpiCardConveyance');
     const cardAvgAge = document.getElementById('kpiCardAvgAge');
 
+    const applyStatusFilter = (val) => {
+      if (!statusFilter) return;
+      statusFilter.value = val;
+      statusFilter.dispatchEvent(new Event('change'));
+      this.scrollToTable();
+    };
+
     if (cardTotal && statusFilter) {
-      cardTotal.addEventListener('click', () => {
-        statusFilter.value = 'ALL';
-        this.filterStatus = 'ALL';
-        this.render();
-        this.scrollToTable();
-      });
+      cardTotal.addEventListener('click', () => applyStatusFilter('ALL'));
     }
 
     if (cardCompleted && statusFilter) {
-      cardCompleted.addEventListener('click', () => {
-        statusFilter.value = 'Completed';
-        this.filterStatus = 'Completed';
-        this.render();
-        this.scrollToTable();
-      });
+      cardCompleted.addEventListener('click', () => applyStatusFilter('Completed'));
     }
 
     if (cardInProgress && statusFilter) {
-      cardInProgress.addEventListener('click', () => {
-        statusFilter.value = 'In Progress';
-        this.filterStatus = 'In Progress';
-        this.render();
-        this.scrollToTable();
-      });
+      cardInProgress.addEventListener('click', () => applyStatusFilter('In Progress'));
     }
 
     if (cardNotStarted && statusFilter) {
-      cardNotStarted.addEventListener('click', () => {
-        statusFilter.value = 'Not Started';
-        this.filterStatus = 'Not Started';
-        this.render();
-        this.scrollToTable();
-      });
+      cardNotStarted.addEventListener('click', () => applyStatusFilter('Not Started'));
     }
 
     if (cardConveyance && statusFilter) {   // the travel claim is for visits that were done
-      cardConveyance.addEventListener('click', () => {
-        statusFilter.value = 'Completed';
-        this.filterStatus = 'Completed';
-        this.render();
-        this.scrollToTable();
-      });
+      cardConveyance.addEventListener('click', () => applyStatusFilter('Completed'));
     }
 
     if (cardAvgAge) {   // oldest tickets first
@@ -355,6 +348,7 @@ class FieldCallTracker {
 
     // Handle Edit Form Submit
     if (editCallForm) {
+      this._editSubmitBound = true;
       editCallForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const form = editCallForm;
@@ -382,8 +376,9 @@ class FieldCallTracker {
           }
         }
 
-        const userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
-        const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
+        const rate = (window.appStore && typeof window.appStore._getRate === 'function')
+          ? window.appStore._getRate()
+          : 5;
 
         const updatedData = {
           status: getV('editStatus', 'Not Started'),
@@ -411,6 +406,30 @@ class FieldCallTracker {
         if (window.appStore && typeof window.appStore.updateCall === 'function') {
           window.appStore.updateCall(activeId, updatedData);
         }
+
+        // Chain-Reaction Defect Recording
+        const defectTypeSelect = document.getElementById('drawerDefectTypeSelect');
+        const defectType = defectTypeSelect ? defectTypeSelect.value : 'None';
+        if (defectType && defectType !== 'None') {
+          const callObj = (window.appStore && typeof window.appStore.getCallById === 'function') ? window.appStore.getCallById(activeId) : {};
+          const labNo = document.getElementById('drawerDefectLabSelect') ? document.getElementById('drawerDefectLabSelect').value : 'Lab 1';
+          const itemName = document.getElementById('drawerDefectItemSelect') ? document.getElementById('drawerDefectItemSelect').value : 'Hardware Item';
+          const defectQty = document.getElementById('drawerDefectQtyInput') ? (parseInt(document.getElementById('drawerDefectQtyInput').value, 10) || 1) : 1;
+          const defectRemarks = document.getElementById('drawerDefectRemarksInput') ? document.getElementById('drawerDefectRemarksInput').value : '';
+          if (window.adminStore && typeof window.adminStore.recordHardwareDefect === 'function') {
+            window.adminStore.recordHardwareDefect((callObj && callObj.udise) ? callObj.udise : 'N/A', {
+              schoolName: (callObj && callObj.schoolName) ? callObj.schoolName : 'School',
+              district: (callObj && callObj.district) ? callObj.district : 'NAGAPATTINAM',
+              labNo,
+              itemName,
+              defectType,
+              qty: defectQty,
+              remarks: defectRemarks,
+              reportedBy: reassignedEng || (window.authStore && window.authStore.currentUser && window.authStore.currentUser.name) || 'Field Engineer'
+            });
+          }
+        }
+
         closeDrawerFn();
         try { this.render(); } catch(e) {}
         try {
@@ -450,6 +469,7 @@ class FieldCallTracker {
         const newCallData = {
           udise: getV('addUdise'),
           schoolName: getV('addSchoolName'),
+          district: getV('addDistrict'),
           block: getV('addBlock'),
           issue: getV('addIssue'),
           category: getV('addCategory'),
@@ -579,31 +599,6 @@ class FieldCallTracker {
           }
           closeAuthFn();
           alert(`🎉 Account Registered Successfully!\n\nWelcome ${user.name} (Emp ID: ${user.empId})\nAssigned District: ${user.district}`);
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-    }
-
-    const resetPasswordForm = document.getElementById('resetPasswordForm');
-    if (resetPasswordForm) {
-      resetPasswordForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const email = document.getElementById('resetEmail').value;
-        const pass1 = document.getElementById('resetNewPassword').value;
-        const pass2 = document.getElementById('resetConfirmPassword').value;
-
-        if (pass1 !== pass2) {
-          alert('⚠️ Passwords do not match! Please check and re-enter.');
-          return;
-        }
-
-        try {
-          const user = window.authStore.resetPassword(email, pass1);
-          this.updateUserProfileUI();
-          if (typeof window.updateUserHeaderUI === 'function') window.updateUserHeaderUI();
-          closeAuthFn();
-          alert(`🔑 Password Updated Successfully!\n\nWelcome back, ${user.name} (${user.district || 'Nagapattinam'}).`);
         } catch (err) {
           alert(err.message);
         }
@@ -1141,10 +1136,12 @@ class FieldCallTracker {
     originalSelect.parentNode.insertBefore(container, originalSelect.nextSibling);
 
     // Sync label if select is updated programmatically
-    originalSelect.addEventListener('change', () => {
+    const syncUi = () => {
       trigger.querySelector('.trigger-label').textContent = getTriggerText();
       renderItems();
-    });
+    };
+    originalSelect.addEventListener('change', syncUi);
+    originalSelect.addEventListener('lg-sync', syncUi);
   }
 
   viewHmSheet(callId) {
@@ -1153,7 +1150,7 @@ class FieldCallTracker {
       const viewOverlay = document.getElementById('viewHmSheetOverlay');
       const fullImg = document.getElementById('viewHmSheetFullImage');
       const titleEl = document.getElementById('viewHmSheetTitle');
-      if (titleEl) titleEl.innerHTML = `<i class="fas fa-file-signature" style="color: var(--success);"></i> ${call.schoolName} - HM Signed Sheet`;
+      if (titleEl) titleEl.innerHTML = `<i class="fas fa-file-signature" style="color: var(--success);"></i> ${this.esc(call.schoolName)} - HM Signed Sheet`;
       if (fullImg) fullImg.src = call.hmSignedSheet;
       if (viewOverlay) viewOverlay.classList.add('active');
     }
@@ -1291,7 +1288,12 @@ class FieldCallTracker {
     }
 
     // Update Engineer Daily Operations Target Banner
-    const completedCount = window.appStore.calls.filter(c => c.status === 'Completed').length;
+    const ownCalls = isHead ? window.appStore.calls : window.appStore.calls.filter(c => !c.ownerId || c.ownerId === (user && user.id));
+    const completedCount = ownCalls.filter(c =>
+      typeof window.isCallCompletedToday === 'function' ? window.isCallCompletedToday(c) : c.status === 'Completed'
+    ).length;
+    const dailyTarget = (window.appSettings && typeof window.appSettings.dailyTarget === 'function')
+      ? window.appSettings.dailyTarget(user) : 3;
     const targetCountEl = document.getElementById('targetCountDisplay');
     const targetProgressEl = document.getElementById('targetProgressBar');
     const targetStatusEl = document.getElementById('targetStatusText');
@@ -1302,18 +1304,18 @@ class FieldCallTracker {
     }
 
     if (targetCountEl) {
-      targetCountEl.textContent = `${completedCount} / 3 Calls`;
+      targetCountEl.textContent = `${completedCount} / ${dailyTarget} Calls`;
     }
     if (targetProgressEl) {
-      const pct = Math.min(100, Math.round((completedCount / 3) * 100));
+      const pct = dailyTarget > 0 ? Math.min(100, Math.round((completedCount / dailyTarget) * 100)) : 100;
       targetProgressEl.style.width = `${pct}%`;
     }
     if (targetStatusEl) {
-      if (completedCount >= 3) {
-        targetStatusEl.innerHTML = `<strong style="color: var(--success);">🎉 Daily target achieved (${completedCount}/3 completed)!</strong>`;
+      if (completedCount >= dailyTarget) {
+        targetStatusEl.innerHTML = `<strong style="color: var(--success);">🎉 Daily target achieved (${completedCount}/${dailyTarget} completed)!</strong>`;
       } else {
-        const rem = 3 - completedCount;
-        targetStatusEl.textContent = `⚠️ ${rem} call(s) remaining to reach daily target of 3`;
+        const rem = dailyTarget - completedCount;
+        targetStatusEl.textContent = `⚠️ ${rem} call(s) remaining to reach daily target of ${dailyTarget}`;
       }
     }
 
@@ -1342,8 +1344,10 @@ class FieldCallTracker {
     const hiddenCount = filteredCalls.length - shownCalls.length;
 
     const buildRow = (c) => {
-      const distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? `${c.distanceKm} km` + (window.ticketDistance ? window.ticketDistance.badge(c) : '') : '-';
-      const costStr = c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined' ? `₹${c.conveyanceCost}` : '-';
+      const distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? `${this.esc(c.distanceKm)} km` + (window.ticketDistance ? window.ticketDistance.badge(c) : '') : '-';
+      const costStr = c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined' ? `₹${this.esc(c.conveyanceCost)}` : '-';
+      const idAttr = this.esc(c.id);
+      const idJs = this.esc(JSON.stringify(String(c.id)));
 
       const isTodayCall = c.ticketRaisedOn === todayStr && (parseInt(c.ageDays) === 0);
       const todayBadgeHTML = isTodayCall 
@@ -1351,12 +1355,12 @@ class FieldCallTracker {
         : '';
 
       const hmBadgeHTML = c.hmSignedSheet 
-        ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:#10b981; color:#fff; cursor:pointer;" onclick="window.tracker.viewHmSheet(${c.id})" title="Click to view HM Signed Report Sheet"><i class="fas fa-file-signature"></i> HM Signed</span></div>` 
+        ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:#10b981; color:#fff; cursor:pointer;" onclick="window.tracker.viewHmSheet(${idJs})" title="Click to view HM Signed Report Sheet"><i class="fas fa-file-signature"></i> HM Signed</span></div>` 
         : (c.status === 'Completed' ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:var(--bg-main); border:1px solid var(--border-color); color:var(--danger);" title="Missing HM Signed Report Sheet"><i class="fas fa-exclamation-triangle"></i> Missing HM Sign</span></div>` : '');
 
       const pCount = (Array.isArray(c.sitePhotos) && c.sitePhotos.length > 0) ? c.sitePhotos.length : (c.sitePhoto ? 1 : 0);
       const sitePhotoBadgeHTML = pCount > 0 
-        ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:#0284c7; color:#fff; cursor:pointer;" onclick="window.tracker.viewSitePhoto(${c.id})" title="Click to view ${pCount} On-Site Photo(s)"><i class="fas fa-camera"></i> ${pCount > 1 ? `${pCount} Photos` : 'Site Photo'}</span></div>` 
+        ? `<div style="margin-top:0.25rem;"><span class="badge" style="background:#0284c7; color:#fff; cursor:pointer;" onclick="window.tracker.viewSitePhoto(${idJs})" title="Click to view ${pCount} On-Site Photo(s)"><i class="fas fa-camera"></i> ${pCount > 1 ? `${pCount} Photos` : 'Site Photo'}</span></div>` 
         : '';
 
       let escalationBadgeHTML = '';
@@ -1375,16 +1379,16 @@ class FieldCallTracker {
       const ageBand = /complet/i.test(c.status || '') ? 'done' : ageN >= 30 ? 'month' : ageN >= 7 ? 'week' : 'fresh';
 
       return `
-        <tr data-id="${c.id}" data-age="${ageBand}"${c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? ' class="lg-teammate"' : ''} ${rowStyle}>
-          <td class="font-mono td-id" style="font-weight: 700;">#${c.id}</td>
+        <tr data-id="${idAttr}" data-age="${ageBand}"${c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? ' class="lg-teammate"' : ''} ${rowStyle}>
+          <td class="font-mono td-id" style="font-weight: 700;">#${idAttr}</td>
           <td class="td-school">
             <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-              <span style="cursor: pointer; color: var(--text-primary);" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
+              <span style="cursor: pointer; color: var(--text-primary);" onclick="window.openLogCallDrawer(${idJs})">${this.esc(c.schoolName)}</span>
               ${todayBadgeHTML}
-              ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
+              ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + this.esc(c.ownerName) + '</span>' : ''}
             </div>
             <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
-              UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a>
+              UDISE: <a href="${this.esc(window.getSchoolMapUrl(c.udise, c.schoolName))}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${this.esc(c.udise)} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a>
             </div>
             ${window.aiDirectory ? window.aiDirectory.chip(c) : ''}
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.2rem;">
@@ -1394,18 +1398,18 @@ class FieldCallTracker {
             </div>
           </td>
           <td class="td-place">
-            <span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.2); font-weight: 800;">${c.district || 'Nagapattinam'}</span>
-            <div style="margin-top: 0.2rem;"><span class="badge" style="background: var(--bg-main); border: 1px solid var(--border-color);">${c.block}</span></div>
+            <span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.2); font-weight: 800;">${this.esc(c.district || 'Nagapattinam')}</span>
+            <div style="margin-top: 0.2rem;"><span class="badge" style="background: var(--bg-main); border: 1px solid var(--border-color);">${this.esc(c.block)}</span></div>
           </td>
-          <td class="td-issue" style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">${c.issue || '-'}</td>
-          <td class="td-cat"><span style="font-size: 0.75rem; color: var(--text-muted);">${c.category}</span></td>
-          <td class="font-mono td-contact">${c.contactNo || '-'}</td>
-          <td class="font-mono td-age" style="font-weight: 600;">${c.ageDays} d</td>
+          <td class="td-issue" style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">${this.esc(c.issue || '-')}</td>
+          <td class="td-cat"><span style="font-size: 0.75rem; color: var(--text-muted);">${this.esc(c.category)}</span></td>
+          <td class="font-mono td-contact">${this.esc(c.contactNo || '-')}</td>
+          <td class="font-mono td-age" style="font-weight: 600;">${this.esc(c.ageDays)} d</td>
           <td class="td-status">${this.getStatusBadgeHTML(c.status)}</td>
           <td class="font-mono td-dist${distStr === '-' ? ' is-empty' : ''}" style="font-weight: 600;">${distStr}</td>
           <td class="font-mono td-cost${costStr === '-' ? ' is-empty' : ''}" style="font-weight: 700; color: var(--primary);">${costStr}</td>
           <td class="td-action">
-            <button type="button" class="btn btn-outline btn-sm edit-btn" data-id="${c.id}" onclick="window.openLogCallDrawer(${c.id})" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;" title="Edit Call Log">
+            <button type="button" class="btn btn-outline btn-sm edit-btn" data-id="${idAttr}" onclick="window.openLogCallDrawer(${idJs})" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;" title="Edit Call Log">
               <i class="fas fa-edit"></i> Log Call
             </button>
           </td>
@@ -1426,15 +1430,6 @@ class FieldCallTracker {
       Promise.all([window.aiDirectory.loadForCalls(filteredCalls), window.hmDirectory ? window.hmDirectory.loadForCalls(filteredCalls) : false])
         .then((r) => { this._aiLoading = false; if (r.some(Boolean)) this.render(); }).catch(() => { this._aiLoading = false; });
     }
-
-    // Attach Event Listeners to Edit Buttons
-    const editBtns = this.tableBody.querySelectorAll('.edit-btn');
-    editBtns.forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        const id = btn.getAttribute('data-id');
-        this.openEditDrawer(id);
-      });
-    });
   }
 }
 

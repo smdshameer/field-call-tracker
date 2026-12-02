@@ -300,10 +300,15 @@
       if (!window.authStore || !window.authStore.isReportingHead()) return null;
       const list = this.baseEngineers();
       if (this.headEngineerId) { const e = list.find(u => u.id === this.headEngineerId); if (e) return e; }
-      const k = (t) => String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, '');
-      const d = k(this.selectedDistrict);
-      if (!d || d === 'all') return null;
-      return list.find(u => { const x = k(u.district); return x && (x === d || x.includes(d) || d.includes(x)); }) || null;
+      const d = window.districtKey ? window.districtKey(this.selectedDistrict) : String(this.selectedDistrict || '').toLowerCase().replace(/[^a-z]/g, '');
+      if (!d || d === 'all' || d === 'ALL') return null;
+      return list.find(u => {
+        const covered = [u.district].concat(Array.isArray(u.districts) ? u.districts : []).filter(Boolean);
+        return covered.some(cd => {
+          const x = window.districtKey ? window.districtKey(cd) : String(cd).toLowerCase().replace(/[^a-z]/g, '');
+          return x && x === d;
+        });
+      }) || null;
     }
 
     /**
@@ -441,9 +446,11 @@
       const hasGps = (s) => s.lat !== null && s.lat !== undefined && !map.has(s.udise);
       // One district: every school. All of Tamil Nadu: the 600 nearest schools (straight line) get exact road km;
       // the rest keep the estimate (34,000+ road lookups would overload the free routing service).
+      const dk = (x) => (window.districtKey ? window.districtKey(x) : String(x || '').toUpperCase());
+      const distKey = dk(dist);
       const todo = dist === 'ALL'
         ? this.schools.filter(hasGps).map(s => [s, this.straightKm(s.lat, s.lng)]).sort((a, b) => a[1] - b[1]).slice(0, 600).map(x => x[0])
-        : this.schools.filter(s => s.district && s.district.toUpperCase() === dist.toUpperCase() && hasGps(s));
+        : this.schools.filter(s => s.district && dk(s.district) === distKey && hasGps(s));
       const total = todo.length;
       for (let i = 0; i < total; i += 99) {
         if (this._autoRun !== run) return;           // the district or base changed: stop
@@ -577,9 +584,12 @@
       const blk = this.selectedBlock || 'ALL';
       const cat = this.selectedCategory || 'ALL';
 
+      const dk = (x) => (window.districtKey ? window.districtKey(x) : String(x || '').toUpperCase());
+      const distKey = dist === 'ALL' ? 'ALL' : dk(dist);
+
       const list = this.schools.filter(s => {
         // District filter
-        if (dist !== 'ALL' && (!s.district || s.district.toUpperCase() !== dist.toUpperCase())) {
+        if (dist !== 'ALL' && (!s.district || dk(s.district) !== distKey)) {
           return false;
         }
         // Block filter
@@ -807,24 +817,30 @@
         const schoolNameInput = document.getElementById('addSchoolName') || document.getElementById('schoolNameInput') || document.getElementById('newCallSchoolName');
         const udiseInput = document.getElementById('addUdise') || document.getElementById('udiseInput') || document.getElementById('newCallUdise');
         const blockInput = document.getElementById('addBlock');
-        const districtInput = document.getElementById('districtInput') || document.getElementById('newCallDistrict');
+        const districtInput = document.getElementById('addDistrict') || document.getElementById('districtInput') || document.getElementById('newCallDistrict');
         const contactPersonInput = document.getElementById('contactPersonInput') || document.getElementById('newCallContactPerson');
         const contactNoInput = document.getElementById('addContactNo') || document.getElementById('contactNoInput') || document.getElementById('newCallContactNo');
 
-        if (schoolNameInput) schoolNameInput.value = s.schoolName;
-        if (udiseInput) udiseInput.value = s.udise;
+        if (schoolNameInput) schoolNameInput.value = s.schoolName || '';
+        if (districtInput && s.district) districtInput.value = s.district;
         if (blockInput && s.block) {
-          // If block exists in select options
-          for (let i = 0; i < blockInput.options.length; i++) {
-            if (blockInput.options[i].value.toLowerCase() === s.block.toLowerCase()) {
-              blockInput.selectedIndex = i;
-              break;
+          if (blockInput.tagName === 'SELECT') {
+            for (let i = 0; i < blockInput.options.length; i++) {
+              if (blockInput.options[i].value.toLowerCase() === s.block.toLowerCase()) {
+                blockInput.selectedIndex = i;
+                break;
+              }
             }
+          } else {
+            blockInput.value = s.block;
           }
         }
-        if (districtInput) districtInput.value = s.district;
         if (contactPersonInput && s.aiName) contactPersonInput.value = s.aiName;
         if (contactNoInput && s.aiPhone) contactNoInput.value = s.aiPhone;
+        if (udiseInput) {
+          udiseInput.value = s.udise;
+          udiseInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
       }, 200);
     }
 
@@ -1609,9 +1625,11 @@
       if (!hdoc) return null;
       const q = (this.searchQuery || '').trim().toLowerCase();
       const blk = (this.selectedBlock || 'ALL').toLowerCase();
+      const dk = (x) => (window.districtKey ? window.districtKey(x) : String(x || '').toUpperCase());
+      const distKey = dk(dist);
       const out = [];
       for (const s of this.schools) {
-        if (!s.district || s.district.toUpperCase() !== String(dist).toUpperCase()) continue;
+        if (!s.district || dk(s.district) !== distKey) continue;
         if (blk !== 'all' && (s.block || '').toLowerCase() !== blk) continue;
         const hm = hdoc.bySchool.get(String(s.udise)) || null;
         if (q) {

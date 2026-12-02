@@ -474,7 +474,8 @@ class WeeklyCallImporter {
       if (!c.district) { c.district = myDistrict; c.warnings.push('District is not in the file: set to ' + myDistrict); }
       if (window.canonicalDistrict) c.district = window.canonicalDistrict(c.district);   // one spelling per district (Nilgiris, Kanyakumari, ...)
       // the same ticket twice inside the file
-      const k = (c.udise || '') + '|' + String(c.issue || '').toLowerCase().slice(0, 60);
+      const tid = String(c.ticketId || ((String(c.issue || '').match(/Ticket #(\d+)/) || [])[1]) || '');
+      const k = tid ? ('t|' + tid) : ((c.udise || '') + '|' + String(c.issue || '').toLowerCase().slice(0, 60));
       if (seen.has(k)) c.isDuplicate = true;
       seen.add(k);
     });
@@ -617,6 +618,7 @@ class WeeklyCallImporter {
     const newCallsCount = this.parsedCalls.filter(c => !c.isDuplicate).length;
     const updateCallsCount = totalCount - newCallsCount;
 
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     let html = '';
     this.parsedCalls.forEach((c, idx) => {
       const statusBadge = c.isDuplicate ?
@@ -626,11 +628,11 @@ class WeeklyCallImporter {
       html += `
         <tr>
           <td>${idx + 1}</td>
-          <td style="font-weight: 700;">${c.schoolName}</td>
-          <td class="font-mono">${c.udise}</td>
-          <td>${c.block}</td>
-          <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.issue}</td>
-          <td>${statusBadge}${c.warnings && c.warnings.length ? '<div style="font-size: 0.68rem; color: #b45309; font-weight: 700; margin-top: 0.2rem;">⚠️ ' + c.warnings.join('; ') + '</div>' : ''}</td>
+          <td style="font-weight: 700;">${esc(c.schoolName)}</td>
+          <td class="font-mono">${esc(c.udise)}</td>
+          <td>${esc(c.block)}</td>
+          <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(c.issue)}</td>
+          <td>${statusBadge}${c.warnings && c.warnings.length ? '<div style="font-size: 0.68rem; color: #b45309; font-weight: 700; margin-top: 0.2rem;">⚠️ ' + esc(c.warnings.join('; ')) + '</div>' : ''}</td>
         </tr>
       `;
     });
@@ -656,13 +658,14 @@ class WeeklyCallImporter {
 
       let callsToImport = [...this.parsedCalls];
       const user = window.authStore && window.authStore.currentUser;
-      if (user && window.authStore && !window.authStore.isReportingHead() && user.district) {
-        const k = (t) => String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, '');
-        const mine = k(user.district);
-        const own = callsToImport.filter(c => { const d = k(c.district); return !d || d.includes(mine) || mine.includes(d); });
+      if (user && window.authStore && !window.authStore.isReportingHead() && (user.district || (Array.isArray(user.districts) && user.districts.length))) {
+        const k = (t) => (typeof window.districtKey === 'function' ? window.districtKey(t) : String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, ''));
+        const mineList = [user.district].concat(Array.isArray(user.districts) ? user.districts : []).map(k).filter(Boolean);
+        const mineSet = new Set(mineList);
+        const own = callsToImport.filter(c => { const d = k(c.district); return !d || mineSet.has(d) || mineList.some(m => d.includes(m) || m.includes(d)); });
         const other = callsToImport.length - own.length;
         if (other > 0) {
-          alert('⚠️ ' + other + ' ticket(s) belong to other districts. Engineers can only save tickets of their own district (' + user.district + '), so those ' + other + ' will NOT be imported. Ask the Reporting Head to import them.');
+          alert('⚠️ ' + other + ' ticket(s) belong to other districts. Engineers can only save tickets of their own district (' + [user.district].concat(user.districts || []).filter(Boolean).join(', ') + '), so those ' + other + ' will NOT be imported. Ask the Reporting Head to import them.');
           callsToImport = own;
           if (!callsToImport.length) { return; }
         }

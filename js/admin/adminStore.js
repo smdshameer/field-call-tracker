@@ -469,14 +469,16 @@
         try {
           const regDate = new Date(newCall.dateRegistered);
           const today = new Date();
-          newCall.ageDays = Math.floor((today - regDate) / (1000 * 60 * 60 * 24));
+          newCall.ageDays = !isNaN(regDate.getTime()) ? Math.max(0, Math.floor((today - regDate) / (1000 * 60 * 60 * 24))) : 0;
         } catch (e) { newCall.ageDays = 0; }
 
         window.appStore.calls.push(newCall);
         imported++;
       });
 
-      if (imported > 0 && window.appStore.save) {
+      if (imported > 0 && typeof window.appStore.saveCalls === 'function') {
+        window.appStore.saveCalls();
+      } else if (imported > 0 && window.appStore.save) {
         window.appStore.save();
       }
 
@@ -509,26 +511,29 @@
 
       // Average resolution time (for completed calls that have dates)
       let avgResolutionDays = 0;
-      const completedWithDates = assignedCalls.filter(c => c.status === 'Completed' && c.dateRegistered && c.dateClosed);
-      if (completedWithDates.length > 0) {
-        const totalDays = completedWithDates.reduce((sum, c) => {
-          try {
-            const reg = new Date(c.dateRegistered);
-            const closed = new Date(c.dateClosed);
-            return sum + Math.max(0, Math.floor((closed - reg) / (1000 * 60 * 60 * 24)));
-          } catch (e) { return sum; }
-        }, 0);
-        avgResolutionDays = Math.round(totalDays / completedWithDates.length);
+      const parseD = (raw) => {
+        if (!raw) return null;
+        const d = typeof window.parseCallDate === 'function' ? window.parseCallDate(raw) : new Date(raw);
+        return (d instanceof Date && !isNaN(d.getTime())) ? d : null;
+      };
+      const resDays = [];
+      assignedCalls.forEach(c => {
+        if (c.status !== 'Completed' || !c.dateClosed) return;
+        const reg = parseD(c.ticketRaisedOn || c.dateRegistered || c.date);
+        const closed = parseD(c.dateClosed);
+        if (reg && closed) {
+          resDays.push(Math.max(0, Math.floor((closed - reg) / (1000 * 60 * 60 * 24))));
+        }
+      });
+      if (resDays.length > 0) {
+        avgResolutionDays = Math.round(resDays.reduce((a, b) => a + b, 0) / resDays.length);
       }
 
       // Critical aging count
       const criticalAging = assignedCalls.filter(c => c.status !== 'Completed' && parseInt(c.ageDays) >= 100).length;
 
       // Defect reports by this engineer
-      const defectCount = (this.state.defectLogs || []).filter(d => {
-        const dd = (d.district || '').toUpperCase();
-        return districts.includes(dd);
-      }).length;
+      const defectCount = (this.state.defectLogs || []).filter(d => districts.includes(dKey(d.district))).length;
 
       return {
         empId: eng.empId,

@@ -1084,3 +1084,15 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   #adminMainView table.lg-cards td[data-label="Actions"] > div { display: flex !important; justify-content: flex-start !important; flex-wrap: wrap !important; gap: 0.4rem !important; }
   #adminMainView table.lg-cards td[data-label="Engineer"] { overflow-wrap: anywhere; }
 }
+
+/* ---- Dashboard summary cards: all three the same size; long tables scroll inside their card ---- */
+html body .dashboard-overview-grid { grid-template-columns: minmax(0, 1fr) !important; align-items: stretch !important; }
+html body .dashboard-overview-grid > .panel { grid-column: auto !important; height: 320px !important; min-width: 0; display: flex !important; flex-direction: column; overflow: hidden !important; }
+html body .dashboard-overview-grid > .panel > .panel-header { flex: 0 0 auto; }
+html body .dashboard-overview-grid > .panel > .panel-header + div { flex: 1 1 auto; min-height: 0; overflow-x: hidden !important; overflow-y: auto !important; }
+html body .dashboard-overview-grid > .panel > .chart-container { height: auto !important; position: relative; overflow: hidden !important; }
+html body .dashboard-overview-grid .summary-table { width: 100%; }
+html body .dashboard-overview-grid .summary-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-card) !important; }
+html body .dashboard-overview-grid .summary-table th, html body .dashboard-overview-grid .summary-table td { padding: 0.35rem 0.2rem !important; }
+html body .dashboard-overview-grid .progress-bar-container { width: 34px !important; }
+@media (min-width: 1024px) { html body .dashboard-overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }

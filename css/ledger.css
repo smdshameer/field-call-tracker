@@ -1119,3 +1119,7 @@ html.lg-pinned #appSidebarMenuList .sidebar-menu-btn[data-nav] .sidebar-btn-icon
 #appSidebarMenuList .sidebar-menu-btn[data-nav="assets"] { --nav-c: #b03a12; }
 #appSidebarMenuList .sidebar-menu-btn[data-nav="account"] { --nav-c: #0f6b78; }
 #appSidebarMenuList .sidebar-menu-btn[data-nav="signout"] { --nav-c: #b42318; }
+html.lg-pinned #appSidebarMenuList .nav-card { margin-left: 0.35rem; margin-right: 0.35rem; }
+html.lg-pinned #appSidebarMenuList .nav-card .sidebar-menu-btn { gap: 0.5rem !important; padding-left: 0.5rem !important; padding-right: 0.4rem !important; }
+#appSidebarMenuList .nav-card .sidebar-btn-title { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; text-align: left; }
+html body #appSidebarOverlay #appSidebarMenuList .nav-card .sidebar-menu-btn .sidebar-btn-text .sidebar-btn-title { white-space: normal !important; overflow-wrap: anywhere; }

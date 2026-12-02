@@ -329,7 +329,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=7.25">
+  <link rel="stylesheet" href="css/ledger.css?v=7.26">
 </head>
 <body class="auth-active">
 
@@ -2904,6 +2904,13 @@
             item('account', 'fa-gear', 'Settings', 'My profile, base location and password', "window.openModalFromSidebar(function(){ window._openEngineerSettingsModal(); })") +
             item('signout', 'fa-right-from-bracket', 'Sign out', 'Leave this device', "window.closeAppSidebar(); window.authStore.logout();");
         }
+        // group the entries under each heading into one card
+        var card = null;
+        Array.prototype.slice.call(sidebarList.children).forEach(function(el) {
+          if (el.classList.contains('sidebar-menu-heading')) { card = null; return; }
+          if (!card) { card = document.createElement('div'); card.className = 'nav-card'; sidebarList.insertBefore(card, el); }
+          card.appendChild(el);
+        });
         if (window.lgMarkNav) window.lgMarkNav();
       };
 

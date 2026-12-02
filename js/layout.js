@@ -63,7 +63,8 @@
     head.id = 'lgMenuHead';
     head.setAttribute('aria-label', 'Menu');
     head.innerHTML = '<button type="button" id="lgMenuClose" aria-label="Close menu" title="Close menu"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
-    drawer.insertBefore(head, drawer.firstChild);
+    const card = drawer.querySelector('.sidebar-user-card');   // the close button sits inside the name panel so it stays with it
+    (card || drawer).insertBefore(head, (card || drawer).firstChild);
     head.querySelector('button').addEventListener('click', (e) => {
       e.stopPropagation();
       if (pinned()) setHidden(true);

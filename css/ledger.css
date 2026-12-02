@@ -1160,3 +1160,16 @@ html body #appSidebarOverlay .sidebar-drawer { position: relative; }
 html body #appSidebarOverlay #lgMenuHead { position: absolute !important; top: 0.75rem; right: 0.35rem; padding: 0 !important; background: transparent !important; border: 0 !important; z-index: 3; }
 html body #appSidebarOverlay #lgMenuHead #lgMenuClose { width: 40px; height: 40px; }
 html:not(.lg-pinned) body #appSidebarOverlay .sidebar-user-card { margin-top: 0.75rem !important; margin-right: 2.9rem !important; }
+/* name panel: navy, full width, stays at the top while the menu scrolls; the close button sits inside its top-right corner */
+html:not(.lg-pinned) body #appSidebarOverlay .sidebar-drawer .sidebar-user-card { position: sticky !important; top: 0 !important; z-index: 5 !important; margin: 0 0 0.6rem !important; border-radius: 0 0 16px 16px !important; background: #042C53 !important; border: 0 !important; box-shadow: 0 4px 12px rgba(4, 44, 83, 0.18) !important; padding: 0.85rem 0.85rem 0.8rem !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-info { padding-right: 2.6rem !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-name { color: #fff !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-role { color: #B5D4F4 !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-avatar { background: #185FA5 !important; color: #fff !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-theme-btn { background: rgba(255, 255, 255, 0.12) !important; color: #fff !important; border: 0 !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn { background: transparent !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, 0.45) !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn i { color: #fff !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn:hover { background: rgba(255, 255, 255, 0.12) !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuHead { position: absolute !important; top: 0.55rem !important; right: 0.45rem !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose { color: #fff !important; width: 36px !important; height: 36px !important; }
+html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose:hover { background: rgba(255, 255, 255, 0.14) !important; color: #fff !important; }

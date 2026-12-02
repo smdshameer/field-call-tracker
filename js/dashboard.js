@@ -29,28 +29,6 @@ class FieldCallDashboard {
     }
   }
 
-  /** Keeps the summary cards short: the busiest 5 rows, with a button to see the rest. */
-  capRows(tbody, what) {
-    const LIMIT = 5;
-    const table = tbody.closest('table');
-    if (!table) return;
-    this.expanded = this.expanded || {};
-    const rows = Array.from(tbody.rows);
-    rows.forEach((r, i) => { r.style.display = (this.expanded[what] || i < LIMIT) ? '' : 'none'; });
-    let btn = table.parentNode.querySelector('.cap-more[data-what="' + what + '"]');
-    if (rows.length <= LIMIT) { if (btn) btn.remove(); return; }
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn btn-sm btn-outline cap-more';
-      btn.dataset.what = what;
-      btn.style.cssText = 'display:block;margin:0.5rem auto;font-weight:700;';
-      table.insertAdjacentElement('afterend', btn);
-    }
-    btn.textContent = this.expanded[what] ? 'Show fewer' : 'Show all ' + rows.length + ' ' + what;
-    btn.onclick = () => { this.expanded[what] = !this.expanded[what]; this.capRows(tbody, what); };
-  }
-
   updateDashboard(calls, settings) {
     if (!calls || !Array.isArray(calls)) return;
     
@@ -141,19 +119,12 @@ class FieldCallDashboard {
     // 1. Populate Block Progress Table (Compact)
     const tableBody = document.getElementById('blockSummaryTableBody');
     if (tableBody) {
-      // tickets from several districts (the Reporting Head): one row per district, not hundreds of blocks
-      const field = new Set(calls.map(c => String(c.district || '').trim().toLowerCase()).filter(Boolean)).size > 1 ? 'district' : 'block';
-      const panel = tableBody.closest('.panel');
-      const title = panel && panel.querySelector('.panel-title span');
-      if (title) title.textContent = 'Progress by ' + field;
-      const th = tableBody.closest('table') && tableBody.closest('table').querySelector('thead th');
-      if (th) th.textContent = field === 'district' ? 'District' : 'Block Name';
       const blockCount = {};
-      calls.forEach(c => { const b = String(c[field] || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
+      calls.forEach(c => { const b = String(c.block || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
       const blocks = Object.keys(blockCount).sort((x, y) => blockCount[y] - blockCount[x] || x.localeCompare(y));
       let tableHTML = '';
       blocks.forEach(b => {
-        const bCalls = calls.filter(c => (c[field] || '').trim().toLowerCase() === b.toLowerCase());
+        const bCalls = calls.filter(c => (c.block || '').trim().toLowerCase() === b.toLowerCase());
         const bComp = bCalls.filter(c => norm(c.status) === 'completed').length;
         const percent = bCalls.length > 0 ? Math.round((bComp / bCalls.length) * 100) : 0;
         
@@ -174,9 +145,6 @@ class FieldCallDashboard {
         `;
       });
       tableBody.innerHTML = tableHTML;
-      const old = tableBody.closest('table').parentNode.querySelector('.cap-more');
-      if (old && old.dataset.what !== field + 's') old.remove();
-      this.capRows(tableBody, field + 's');
     }
 
     // 2. Populate Ticket Category Summary Table
@@ -230,7 +198,6 @@ class FieldCallDashboard {
       });
 
       categoryTableBody.innerHTML = catHTML;
-      this.capRows(categoryTableBody, 'categories');
     }
 
     // 2. Render/Update Chart.js Doughnut Status Chart

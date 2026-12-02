@@ -1085,44 +1085,36 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   #adminMainView table.lg-cards td[data-label="Engineer"] { overflow-wrap: anywhere; }
 }
 
-/* ---- Side menu (design A, chosen by the user): blue profile header, entries grouped in cards, solid colour icon tiles with white icons. ---- */
-#appSidebarOverlay .sidebar-user-card { background: #1565d8 !important; border-radius: 14px !important; color: #fff !important; }
-#appSidebarOverlay .sidebar-user-card .sidebar-user-name, #appSidebarOverlay .sidebar-user-card .sidebar-user-role { color: #fff !important; }
-#appSidebarOverlay .sidebar-user-card .sidebar-user-avatar { background: #fff !important; color: #1565d8 !important; }
-#appSidebarMenuList .nav-card { margin: 0 0.6rem 0.35rem; border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; background: var(--bg-card, #fff); flex: 0 0 auto; }
-#appSidebarMenuList .nav-card .sidebar-menu-btn { width: 100% !important; margin: 0 !important; border-radius: 0 !important; background: transparent !important; border: 0 !important; }
-#appSidebarMenuList .nav-card .sidebar-menu-btn + .sidebar-menu-btn { border-top: 1px solid var(--border-color, #eef2f6) !important; }
-#appSidebarMenuList .nav-card .sidebar-menu-btn:hover { background: var(--bg-main, #f5f7f6) !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav] { --nav-c: #1565d8; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav] .sidebar-btn-icon { width: 32px !important; height: 32px !important; flex: 0 0 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px !important; background: var(--nav-c) !important; color: #fff !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"] { background: var(--lg-green-tint) !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: #fff !important; box-shadow: 0 0 0 2px var(--bg-card, #fff), 0 0 0 4px var(--nav-c); }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"]::before { content: none; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title { color: var(--text-primary) !important; font-weight: 700 !important; }
-html.lg-pinned #appSidebarMenuList .sidebar-menu-btn[data-nav] .sidebar-btn-icon { width: 26px !important; height: 26px !important; flex-basis: 26px; border-radius: 7px !important; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="dashboard"] { --nav-c: #1565d8; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="add"] { --nav-c: #3b6d11; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="hm"] { --nav-c: #534ab7; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="geo"] { --nav-c: #0f6e56; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="route"] { --nav-c: #993c1d; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="share"] { --nav-c: #854f0b; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="import"] { --nav-c: #7a5c00; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="export"] { --nav-c: #166534; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="guide"] { --nav-c: #993556; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="settings"] { --nav-c: #475569; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="teamplan"] { --nav-c: #7c2d92; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="engineers"] { --nav-c: #0c5a8a; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="performance"] { --nav-c: #4d6b0a; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="reports"] { --nav-c: #a32d53; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="search"] { --nav-c: #6b5b2a; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="schools"] { --nav-c: #3f3aa8; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="assets"] { --nav-c: #b03a12; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="account"] { --nav-c: #0f6b78; }
-#appSidebarMenuList .sidebar-menu-btn[data-nav="signout"] { --nav-c: #b42318; }
-html.lg-pinned #appSidebarMenuList .nav-card { margin-left: 0.35rem; margin-right: 0.35rem; }
-html.lg-pinned #appSidebarMenuList .nav-card .sidebar-menu-btn { gap: 0.5rem !important; padding-left: 0.5rem !important; padding-right: 0.4rem !important; }
-#appSidebarMenuList .nav-card .sidebar-btn-title { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; text-align: left; }
-html body #appSidebarOverlay #appSidebarMenuList .nav-card .sidebar-menu-btn .sidebar-btn-text .sidebar-btn-title { white-space: normal !important; overflow-wrap: anywhere; }
-/* summary cards: each only as tall as its content */
-.dashboard-overview-grid { align-items: start !important; }
-.dashboard-overview-grid .summary-table td, .dashboard-overview-grid .summary-table th { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }
+/* ---- Side menu: every entry has its own light shade (asked for by the user). One hue per entry; text stays ink for contrast. ---- */
+.sidebar-menu-btn[data-nav] { --nav-h: 215; background: hsl(var(--nav-h) 80% 95%) !important; border-radius: 10px !important; margin-bottom: 3px; }
+.sidebar-menu-btn[data-nav] .sidebar-btn-icon { color: hsl(var(--nav-h) 65% 32%) !important; }
+.sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 80% 91%) !important; }
+.sidebar-menu-btn[data-nav]:active { background: hsl(var(--nav-h) 75% 87%) !important; }
+.sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 80% 88%) !important; }
+.sidebar-menu-btn[data-nav][aria-current="page"]::before { background: hsl(var(--nav-h) 65% 36%); }
+.sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title, .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: hsl(var(--nav-h) 70% 25%) !important; }
+.sidebar-menu-btn[data-nav="dashboard"] { --nav-h: 215; }
+.sidebar-menu-btn[data-nav="add"] { --nav-h: 142; }
+.sidebar-menu-btn[data-nav="hm"] { --nav-h: 265; }
+.sidebar-menu-btn[data-nav="geo"] { --nav-h: 190; }
+.sidebar-menu-btn[data-nav="route"] { --nav-h: 28; }
+.sidebar-menu-btn[data-nav="share"] { --nav-h: 168; }
+.sidebar-menu-btn[data-nav="import"] { --nav-h: 48; }
+.sidebar-menu-btn[data-nav="export"] { --nav-h: 100; }
+.sidebar-menu-btn[data-nav="guide"] { --nav-h: 320; }
+.sidebar-menu-btn[data-nav="settings"] { --nav-h: 235; }
+.sidebar-menu-btn[data-nav="teamplan"] { --nav-h: 290; }
+.sidebar-menu-btn[data-nav="engineers"] { --nav-h: 205; }
+.sidebar-menu-btn[data-nav="performance"] { --nav-h: 80; }
+.sidebar-menu-btn[data-nav="reports"] { --nav-h: 340; }
+.sidebar-menu-btn[data-nav="search"] { --nav-h: 62; }
+.sidebar-menu-btn[data-nav="schools"] { --nav-h: 250; }
+.sidebar-menu-btn[data-nav="assets"] { --nav-h: 14; }
+.sidebar-menu-btn[data-nav="account"] { --nav-h: 178; }
+.sidebar-menu-btn[data-nav="signout"] { --nav-h: 0; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav] { background: hsl(var(--nav-h) 40% 17%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 42% 22%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 45% 27%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav] .sidebar-btn-icon { color: hsl(var(--nav-h) 80% 76%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"]::before { background: hsl(var(--nav-h) 80% 70%); }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title, [data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: hsl(var(--nav-h) 85% 85%) !important; }

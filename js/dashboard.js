@@ -119,10 +119,18 @@ class FieldCallDashboard {
     // 1. Populate Block Progress Table (Compact)
     const tableBody = document.getElementById('blockSummaryTableBody');
     if (tableBody) {
-      const blocks = ['Keezhaiyur', 'Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Thalainayar', 'Vedaranyam'];
+      // six rows (keeps the three cards small): the busiest districts when the tickets cover several districts (Reporting Head), else the busiest blocks
+      const field = new Set(calls.map(c => String(c.district || '').trim().toLowerCase()).filter(Boolean)).size > 1 ? 'district' : 'block';
+      const titleEl = tableBody.closest('.panel') && tableBody.closest('.panel').querySelector('.panel-title span');
+      if (titleEl) titleEl.textContent = 'Progress by ' + field;
+      const headEl = tableBody.closest('table') && tableBody.closest('table').querySelector('thead th');
+      if (headEl) headEl.textContent = field === 'district' ? 'District' : 'Block Name';
+      const counts = {};
+      calls.forEach(c => { const k = String(c[field] || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
+      const blocks = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || x.localeCompare(y)).slice(0, 6);
       let tableHTML = '';
       blocks.forEach(b => {
-        const bCalls = calls.filter(c => (c.block || '').trim().toLowerCase() === b.toLowerCase());
+        const bCalls = calls.filter(c => (c[field] || '').trim().toLowerCase() === b.toLowerCase());
         const bComp = bCalls.filter(c => norm(c.status) === 'completed').length;
         const percent = bCalls.length > 0 ? Math.round((bComp / bCalls.length) * 100) : 0;
         

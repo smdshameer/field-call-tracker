@@ -121,7 +121,7 @@ class FieldCallDashboard {
     if (tableBody) {
       const blockCount = {};
       calls.forEach(c => { const b = String(c.block || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
-      const blocks = Object.keys(blockCount).sort((x, y) => blockCount[y] - blockCount[x] || x.localeCompare(y)).slice(0, 6);   // six rows, as before: keeps the three cards short and equal
+      const blocks = Object.keys(blockCount).sort((x, y) => blockCount[y] - blockCount[x] || x.localeCompare(y));
       let tableHTML = '';
       blocks.forEach(b => {
         const bCalls = calls.filter(c => (c.block || '').trim().toLowerCase() === b.toLowerCase());

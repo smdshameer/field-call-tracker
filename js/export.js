@@ -187,7 +187,7 @@ class FieldCallExporter {
     const totalOwnCash = todayCompleted.reduce((sum, c) => sum + N(c.ownCashSpent), 0);
 
     // Block Breakdown
-    const blocks = ['Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Vedaranyam', 'Thalainayar', 'Keezhaiyur'];
+    const blocks = [...new Set(calls.map(c => S(c.block)).filter(Boolean))].sort();
     let blockSummary = '';
     blocks.forEach(b => {
       const bCalls = calls.filter(c => S(c.block) === b);
@@ -575,10 +575,17 @@ ${routeSequenceText}
         wsDash.getCell('D8').value = new Date();
 
         // Update Block Breakdown table (rows 24 to 29)
-        const blocks = ['Keezhaiyur', 'Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Thalainayar', 'Vedaranyam'];
+        // six rows: the busiest districts when the tickets cover several districts (Reporting Head), else the busiest blocks
+        const field = new Set(calls.map(c => String(c.district || '').trim().toLowerCase()).filter(Boolean)).size > 1 ? 'district' : 'block';
+        const counts = {};
+        calls.forEach(c => { const k = String(c[field] || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
+        const blocks = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || x.localeCompare(y)).slice(0, 6);
+        const hdr = wsDash.getCell('B23');
+        if (field === 'district' && /block/i.test(String(hdr.value || ''))) hdr.value = 'District';
+        for (let r = 24 + blocks.length; r < 30; r++) ['B', 'C', 'D', 'E'].forEach(col => { wsDash.getCell(col + r).value = null; });
         blocks.forEach((b, idx) => {
           const rowNum = 24 + idx;
-          const bCalls = calls.filter(c => c.block === b);
+          const bCalls = calls.filter(c => String(c[field] || '').trim() === b);
           const bComp = bCalls.filter(c => c.status === 'Completed').length;
           
           wsDash.getCell(`B${rowNum}`).value = b;

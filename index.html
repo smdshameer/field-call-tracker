@@ -2212,7 +2212,7 @@
   <script src="js/app.js?v=112.3.r1"></script>
   <script src="js/tracker.js?v=113.3.r1h"></script>
   <script src="js/dashboard.js?v=112.1.r1h"></script>
-  <script src="js/export.js?v=112.3.r1xz"></script>
+  <script src="js/export.js?v=112.3.r1xzb6"></script>
   <script src="js/import.js?v=111.1"></script>
   <script src="js/routePlanner.js?v=112.0.r1"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
@@ -2701,10 +2701,11 @@
         var blockBody = document.getElementById('blockSummaryTableBody');
         if (blockBody && blockBody.children.length === 0) {
           console.log('[FALLBACK] Block summary empty — rendering');
-          var blocks = ['Keezhaiyur', 'Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Thalainayar', 'Vedaranyam'];
+          var cnt = {}; calls.forEach(function(c) { var k = String(c.block || '').trim(); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+          var blocks = Object.keys(cnt).sort(function(x, y) { return cnt[y] - cnt[x]; }).slice(0, 6);
           var bhtml = '';
           blocks.forEach(function(b) {
-            var bCalls = calls.filter(function(c) { return c.block === b; });
+            var bCalls = calls.filter(function(c) { return String(c.block || '').trim() === b; });
             var bComp = bCalls.filter(function(c) { return c.status === 'Completed'; }).length;
             var pct = bCalls.length > 0 ? Math.round((bComp / bCalls.length) * 100) : 0;
             bhtml += '<tr><td style="font-weight:700;">' + b + '</td>' +

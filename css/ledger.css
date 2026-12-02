@@ -1084,3 +1084,37 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   #adminMainView table.lg-cards td[data-label="Actions"] > div { display: flex !important; justify-content: flex-start !important; flex-wrap: wrap !important; gap: 0.4rem !important; }
   #adminMainView table.lg-cards td[data-label="Engineer"] { overflow-wrap: anywhere; }
 }
+
+/* ---- Side menu: every entry has its own light shade (asked for by the user). One hue per entry; text stays ink for contrast. ---- */
+.sidebar-menu-btn[data-nav] { --nav-h: 215; background: hsl(var(--nav-h) 80% 95%) !important; border-radius: 10px !important; margin-bottom: 3px; }
+.sidebar-menu-btn[data-nav] .sidebar-btn-icon { color: hsl(var(--nav-h) 65% 32%) !important; }
+.sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 80% 91%) !important; }
+.sidebar-menu-btn[data-nav]:active { background: hsl(var(--nav-h) 75% 87%) !important; }
+.sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 80% 88%) !important; }
+.sidebar-menu-btn[data-nav][aria-current="page"]::before { background: hsl(var(--nav-h) 65% 36%); }
+.sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title, .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: hsl(var(--nav-h) 70% 25%) !important; }
+.sidebar-menu-btn[data-nav="dashboard"] { --nav-h: 215; }
+.sidebar-menu-btn[data-nav="add"] { --nav-h: 142; }
+.sidebar-menu-btn[data-nav="hm"] { --nav-h: 265; }
+.sidebar-menu-btn[data-nav="geo"] { --nav-h: 190; }
+.sidebar-menu-btn[data-nav="route"] { --nav-h: 28; }
+.sidebar-menu-btn[data-nav="share"] { --nav-h: 168; }
+.sidebar-menu-btn[data-nav="import"] { --nav-h: 48; }
+.sidebar-menu-btn[data-nav="export"] { --nav-h: 100; }
+.sidebar-menu-btn[data-nav="guide"] { --nav-h: 320; }
+.sidebar-menu-btn[data-nav="settings"] { --nav-h: 235; }
+.sidebar-menu-btn[data-nav="teamplan"] { --nav-h: 290; }
+.sidebar-menu-btn[data-nav="engineers"] { --nav-h: 205; }
+.sidebar-menu-btn[data-nav="performance"] { --nav-h: 80; }
+.sidebar-menu-btn[data-nav="reports"] { --nav-h: 340; }
+.sidebar-menu-btn[data-nav="search"] { --nav-h: 62; }
+.sidebar-menu-btn[data-nav="schools"] { --nav-h: 250; }
+.sidebar-menu-btn[data-nav="assets"] { --nav-h: 14; }
+.sidebar-menu-btn[data-nav="account"] { --nav-h: 178; }
+.sidebar-menu-btn[data-nav="signout"] { --nav-h: 0; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav] { background: hsl(var(--nav-h) 40% 17%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 42% 22%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 45% 27%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav] .sidebar-btn-icon { color: hsl(var(--nav-h) 80% 76%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"]::before { background: hsl(var(--nav-h) 80% 70%); }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title, [data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: hsl(var(--nav-h) 85% 85%) !important; }

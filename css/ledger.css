@@ -1148,8 +1148,8 @@ html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sideb
 html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .sidebar-menu-heading { margin-top: 0.8rem !important; margin-bottom: 0.35rem !important; }
 @media (max-height: 720px) { html.lg-pinned body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { min-height: 36px !important; padding-top: 0.3rem !important; padding-bottom: 0.3rem !important; } }
 html body:not(.x) #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { min-height: 46px; }
-/* side menu: pointing at an entry highlights it in navy blue (mouse/trackpad only, not on touch screens) */
+/* side menu: pointing at an entry highlights it in light blue (mouse/trackpad only, not on touch screens) */
 @media (hover: hover) {
-  html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover { background: #042C53 !important; filter: none !important; }
-  html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover .sidebar-btn-title { color: #fff !important; }
+  html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover { background: #DCEBFA !important; filter: none !important; }
+  html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover .sidebar-btn-title { color: #0C447C !important; }
 }

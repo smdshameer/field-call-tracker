@@ -1153,3 +1153,5 @@ html body:not(.x) #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar
   html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover { background: #C9DFF7 !important; filter: none !important; }
   html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn:hover .sidebar-btn-title { color: #0A3D70 !important; }
 }
+/* menu header without the word "Menu": just the close button on the right */
+#lgMenuHead { justify-content: flex-end !important; border-bottom: 0 !important; }

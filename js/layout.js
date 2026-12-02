@@ -61,7 +61,8 @@
     if (!drawer || document.getElementById('lgMenuHead')) return;
     const head = document.createElement('div');
     head.id = 'lgMenuHead';
-    head.innerHTML = '<span>Menu</span><button type="button" id="lgMenuClose" aria-label="Close menu" title="Close menu"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
+    head.setAttribute('aria-label', 'Menu');
+    head.innerHTML = '<button type="button" id="lgMenuClose" aria-label="Close menu" title="Close menu"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
     drawer.insertBefore(head, drawer.firstChild);
     head.querySelector('button').addEventListener('click', (e) => {
       e.stopPropagation();

@@ -120,7 +120,7 @@ class FieldCallDashboard {
     const tableBody = document.getElementById('blockSummaryTableBody');
     if (tableBody) {
       // six rows (keeps the three cards small): the busiest districts when the tickets cover several districts (Reporting Head), else the busiest blocks
-      const field = new Set(calls.map(c => String(c.district || '').trim().toLowerCase()).filter(Boolean)).size > 1 ? 'district' : 'block';
+      const field = (window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()) ? 'district' : 'block';   // Reporting Head: districts; engineers: always blocks
       const titleEl = tableBody.closest('.panel') && tableBody.closest('.panel').querySelector('.panel-title span');
       if (titleEl) titleEl.textContent = 'Progress by ' + field;
       const headEl = tableBody.closest('table') && tableBody.closest('table').querySelector('thead th');

@@ -576,7 +576,7 @@ ${routeSequenceText}
 
         // Update Block Breakdown table (rows 24 to 29)
         // six rows: the busiest districts when the tickets cover several districts (Reporting Head), else the busiest blocks
-        const field = new Set(calls.map(c => String(c.district || '').trim().toLowerCase()).filter(Boolean)).size > 1 ? 'district' : 'block';
+        const field = (window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()) ? 'district' : 'block';   // Reporting Head: districts; engineers: always blocks
         const counts = {};
         calls.forEach(c => { const k = String(c[field] || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
         const blocks = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || x.localeCompare(y)).slice(0, 6);

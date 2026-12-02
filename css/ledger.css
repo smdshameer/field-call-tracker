@@ -1085,12 +1085,12 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
   #adminMainView table.lg-cards td[data-label="Engineer"] { overflow-wrap: anywhere; }
 }
 
-/* ---- Side menu: every entry has its own light shade (asked for by the user). One hue per entry; text stays ink for contrast. ---- */
-.sidebar-menu-btn[data-nav] { --nav-h: 215; background: hsl(var(--nav-h) 80% 95%) !important; border-radius: 10px !important; margin-bottom: 3px; }
-.sidebar-menu-btn[data-nav] .sidebar-btn-icon { color: hsl(var(--nav-h) 65% 32%) !important; }
-.sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 80% 91%) !important; }
-.sidebar-menu-btn[data-nav]:active { background: hsl(var(--nav-h) 75% 87%) !important; }
-.sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 80% 88%) !important; }
+/* ---- Side menu: calm, very pale row per entry; the entry's own hue mainly in a small icon tile (asked for by the user). ---- */
+.sidebar-menu-btn[data-nav] { --nav-h: 215; background: hsl(var(--nav-h) 55% 98%) !important; border-radius: 10px !important; margin-bottom: 3px; }
+.sidebar-menu-btn[data-nav] .sidebar-btn-icon { width: 32px !important; height: 32px !important; flex: 0 0 32px; display: flex; align-items: center; justify-content: center; border-radius: 9px !important; background: hsl(var(--nav-h) 70% 92%) !important; color: hsl(var(--nav-h) 55% 34%) !important; }
+.sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 60% 95%) !important; }
+.sidebar-menu-btn[data-nav]:active { background: hsl(var(--nav-h) 60% 92%) !important; }
+.sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 65% 93%) !important; }
 .sidebar-menu-btn[data-nav][aria-current="page"]::before { background: hsl(var(--nav-h) 65% 36%); }
 .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title, .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: hsl(var(--nav-h) 70% 25%) !important; }
 .sidebar-menu-btn[data-nav="dashboard"] { --nav-h: 215; }
@@ -1112,9 +1112,9 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .sidebar-menu-btn[data-nav="assets"] { --nav-h: 14; }
 .sidebar-menu-btn[data-nav="account"] { --nav-h: 178; }
 .sidebar-menu-btn[data-nav="signout"] { --nav-h: 0; }
-[data-theme="dark"] .sidebar-menu-btn[data-nav] { background: hsl(var(--nav-h) 40% 17%) !important; }
-[data-theme="dark"] .sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 42% 22%) !important; }
-[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 45% 27%) !important; }
-[data-theme="dark"] .sidebar-menu-btn[data-nav] .sidebar-btn-icon { color: hsl(var(--nav-h) 80% 76%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav] { background: hsl(var(--nav-h) 18% 14%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav]:hover { background: hsl(var(--nav-h) 22% 18%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] { background: hsl(var(--nav-h) 30% 22%) !important; }
+[data-theme="dark"] .sidebar-menu-btn[data-nav] .sidebar-btn-icon { background: hsl(var(--nav-h) 35% 24%) !important; color: hsl(var(--nav-h) 70% 80%) !important; }
 [data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"]::before { background: hsl(var(--nav-h) 80% 70%); }
 [data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-title, [data-theme="dark"] .sidebar-menu-btn[data-nav][aria-current="page"] .sidebar-btn-icon { color: hsl(var(--nav-h) 85% 85%) !important; }

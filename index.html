@@ -27,7 +27,7 @@
     };
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KS Smart Solutions - Field Call Tracker</title>
+  <title>KS Smart Solutions - Chennai Field Call Tracker</title>
   <!-- KS Smart Solutions Favicon -->
   <link rel="icon" type="image/png" sizes="32x32" href="https://kssmart.co/wp-content/uploads/2023/01/cropped-KS-Smart-Logo-Mark-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="https://kssmart.co/wp-content/uploads/2023/01/cropped-KS-Smart-Logo-Mark-180x180.png">
@@ -94,7 +94,7 @@
   <!-- Core Stylesheet -->
   <link rel="stylesheet" href="css/styles.css?v=6.3">
   <!-- Core Auth Module (Pre-loaded) -->
-  <script src="js/districts.js?v=1.2zd"></script>
+  <script src="js/districts.js?v=1.2z"></script>
   <script src="js/auth.js?v=109.0"></script>
   <script>
     // Force immediate unregistration of any old service worker & purge CacheStorage
@@ -1531,19 +1531,24 @@
                 <i class="fas fa-map-location-dot"></i> Browse 38 Districts
               </button>
             </div>
-            <input type="text" id="addSchoolName" class="form-control" required placeholder="School name">
+            <input type="text" id="addSchoolName" class="form-control" required placeholder="e.g. PUPS NAGAPATTINAM WEST">
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="addUdise">UDISE code (11 digits)</label>
-            <input type="text" id="addUdise" class="form-control" required inputmode="numeric" maxlength="11" placeholder="e.g. 33190100101">
-            <div id="addSchoolHint" class="form-hint" style="font-size: .78rem; color: var(--text-muted); margin-top: 2px;">Type the code and the school and block fill in by themselves.</div>
+            <label class="form-label" for="addUdise">UDISE Code</label>
+            <input type="text" id="addUdise" class="form-control" required placeholder="e.g. 33190100101">
           </div>
 
           <div class="form-group">
             <label class="form-label" for="addBlock">Block</label>
-            <input type="text" id="addBlock" class="form-control" required list="addBlockList" autocomplete="off" placeholder="Filled in when you type the UDISE code">
-            <datalist id="addBlockList"></datalist>
+            <select id="addBlock" class="form-control" required>
+              <option value="Nagapattinam">Nagapattinam</option>
+              <option value="Kelvelur">Kelvelur</option>
+              <option value="Thirumarugal">Thirumarugal</option>
+              <option value="Vedaranyam">Vedaranyam</option>
+              <option value="Thalainayar">Thalainayar</option>
+              <option value="Keezhaiyur">Keezhaiyur</option>
+            </select>
           </div>
 
           <div class="form-group">
@@ -1976,6 +1981,53 @@
   </div>
 
   <!-- ═══ CCC PORTAL TOKEN SETUP MODAL ═══ -->
+  <div id="cccTokenModalOverlay" class="drawer-overlay">
+    <div class="drawer" style="max-width: 480px; width: 92vw; border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
+
+      <!-- Header -->
+      <div class="drawer-header" style="background: linear-gradient(135deg, #7c3aed, #4f46e5); color: #fff; padding: 1.1rem 1.35rem;">
+        <div>
+          <h3 style="font-size: 1.05rem; font-weight: 800; margin: 0;">🔗 CCC Portal Integration</h3>
+          <p style="font-size: 0.76rem; margin: 0.2rem 0 0; opacity: 0.85;">ccc.tnschools.gov.in Connection Status</p>
+        </div>
+        <button id="cccTokenCloseBtn" style="background: rgba(255,255,255,0.15); border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;">✕</button>
+      </div>
+
+      <!-- Body -->
+      <div style="padding: 1.35rem;">
+
+        <!-- Connection Status -->
+        <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1.25rem;">
+          <div style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; margin-bottom: 0.35rem;">CONNECTION STATUS</div>
+          <div id="cccTokenModalStatus" style="font-size: 0.95rem;">
+            <span style="color:#94a3b8; font-weight:700;">⚪ Not Connected</span>
+          </div>
+        </div>
+
+        <!-- Token Input -->
+        <div style="margin-bottom: 1.25rem;">
+          <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">🔑 JWT Access Token</label>
+          <textarea id="cccTokenInput" rows="3" placeholder="Paste your CCC token here..." style="width: 100%; padding: 0.65rem 0.8rem; border: 2px solid var(--border-color); border-radius: 8px; font-family: var(--font-mono); font-size: 0.75rem; background: var(--bg-main); color: var(--text-primary); resize: vertical; transition: border-color 0.2s;" onfocus="this.style.borderColor='#7c3aed'" onblur="this.style.borderColor='var(--border-color)'"></textarea>
+        </div>
+
+        <!-- Action Buttons -->
+        <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center;">
+          <button id="openCCCPortalBtn" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.78rem;">
+            <i class="fas fa-external-link-alt"></i> Open Portal
+          </button>
+          <div style="display: flex; gap: 0.5rem;">
+            <button id="cccTokenDisconnectBtn" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.78rem; color: #ef4444; border-color: #ef4444; display: none;">
+              ⛔ Disconnect
+            </button>
+            <button id="cccTokenConnectBtn" class="btn btn-primary" style="background: linear-gradient(135deg, #10b981, #059669); padding: 0.45rem 1.2rem; font-size: 0.82rem; font-weight: 700; border-radius: 8px;">
+              🔗 Save Token
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
 
   <!-- Daily Route Planner Modal Overlay -->
   <div id="routePlannerOverlay" class="drawer-overlay" onclick="if(event.target===this) window.closeAllModals()">
@@ -2154,17 +2206,18 @@
   <script src="js/mapPicker.js?v=1.13"></script>
   <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrstau"></script>
+  <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrsta"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
-  <script src="js/admin/adminViews.js?v=2.19xvewzay"></script>
-  <script src="js/app.js?v=112.3.r1bcd"></script>
-  <script src="js/tracker.js?v=113.3.r1hbd"></script>
-  <script src="js/dashboard.js?v=112.1.r1b"></script>
-  <script src="js/export.js?v=112.3.r1xzbd"></script>
-  <script src="js/import.js?v=111.1mn"></script>
-  <script src="js/routePlanner.js?v=112.0.r1b"></script>
+  <script src="js/admin/adminViews.js?v=2.19xvewza"></script>
+  <script src="js/app.js?v=112.3.r1"></script>
+  <script src="js/tracker.js?v=113.3.r1h"></script>
+  <script src="js/dashboard.js?v=112.1.r1"></script>
+  <script src="js/export.js?v=112.3.r1xz"></script>
+  <script src="js/import.js?v=111.1"></script>
+  <script src="js/routePlanner.js?v=112.0.r1"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
+  <script src="js/portalSync.js?v=112.0"></script>
 
   <!-- DIAGNOSTIC + FALLBACK RENDERER: ensures data shows even if modules error -->
   <script>
@@ -2203,7 +2256,7 @@
         var distVal = (call.distanceKm !== undefined && call.distanceKm !== null && !isNaN(parseFloat(call.distanceKm))) ? parseFloat(call.distanceKm) : null;
         if (distEl) distEl.value = distVal !== null ? distVal : '';
         if (costEl) costEl.value = distVal !== null ? ('₹' + Math.round(distVal * rate)) : '';
-        if (dateEl) dateEl.value = (call.status === 'Completed' && !call.dateClosed) ? window.localISODate() : (call.dateClosed || '');
+        if (dateEl) dateEl.value = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
         if (overlay) overlay.classList.add('active');
       }
     };
@@ -4469,7 +4522,7 @@
         var user = (window.authStore && window.authStore.currentUser) || {};
         var engineerName = user.name || 'Mohamed Shameer';
         var rate = user.conveyanceRate || 5;
-        var todayStr = window.localISODate();
+        var todayStr = new Date().toISOString().split('T')[0];
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
@@ -4571,7 +4624,7 @@
 
         var user = (window.authStore && window.authStore.currentUser) || {};
         var engineerName = user.name || 'Mohamed Shameer';
-        var todayStr = window.localISODate();
+        var todayStr = new Date().toISOString().split('T')[0];
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
@@ -4710,7 +4763,7 @@
           if (t.value === 'Completed') {
             var dateEl = document.getElementById('editDateClosed');
             if (dateEl && !dateEl.value) {
-              dateEl.value = window.localISODate();
+              dateEl.value = new Date().toISOString().split('T')[0];
             }
           }
         }

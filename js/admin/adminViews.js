@@ -614,7 +614,6 @@
     renderSettingsTab() {
       setTimeout(() => this.loadAccountsTable(), 80);
       setTimeout(() => this.loadAllocationTable(), 120);
-      setTimeout(() => this.loadBackups(), 160);
       const S = window.appSettings;
       if (!S) return '<div style="padding: 1.5rem;">Settings are not available.</div>';
       if (!S.loaded) { S.load().then(() => { if (this.currentTab === 'settings') this.render(); }); return '<div style="padding: 1.5rem; color: var(--text-muted, #64748b);">Loading settings...</div>'; }
@@ -655,8 +654,6 @@
           '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">Engineer accounts</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">Switch a login off or on, or give someone a new password. A switched-off engineer is signed out within seconds. These buttons act at once and do not need Save.</div>' +
             '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem;"><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadEngineerSheet()"><i class="fas fa-file-excel"></i> Download engineers &amp; schools (Excel)</button><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadAccountsBackup()"><i class="fas fa-floppy-disk"></i> Back up accounts (JSON)</button></div></div>' +
           '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><thead><tr style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);"><th style="padding: 0.6rem 1rem;">Name</th><th style="padding: 0.6rem 1rem;">Employee ID</th><th style="padding: 0.6rem 1rem;">District</th><th style="padding: 0.6rem 1rem;">Base location (GPS)</th><th style="padding: 0.6rem 1rem;">Login</th><th style="padding: 0.6rem 1rem; text-align: right;">Actions</th></tr></thead><tbody id="adminAccountsBody"><tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">Loading...</td></tr></tbody></table></div></div>' +
-        card('Backups', 'The live data (tickets, owners, accounts, corrections, settings, defects) is copied automatically every night at 2 am and the last 14 copies are kept.',
-          '<div id="adminBackupBox" style="font-size: 0.85rem; color: var(--text-muted, #64748b);">Loading...</div>') +
         card('Report heading', 'The first line of every engineer\'s daily WhatsApp report. Engineers no longer type this themselves.',
           row('Company name', 'For example KS Smart Solutions.', '<input type="text" id="setCompanyName" value="' + String(v.company.companyName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">') +
           row('Project name', 'For example Tamil Nadu School Project.', '<input type="text" id="setProjectName" value="' + String(v.company.projectName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">')) +
@@ -731,50 +728,6 @@
       a.download = 'Engineer_accounts_backup_' + new Date().toISOString().slice(0, 10) + '.json';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    }
-
-    async loadBackups() {
-      const box = document.getElementById('adminBackupBox');
-      if (!box || !window.authStore) return;
-      try {
-        const res = await window.authStore.authFetch('/api/backups', { cache: 'no-store' });
-        const d = await res.json();
-        if (!res.ok) throw new Error(d.error || 'Could not load');
-        const rows = d.backups.map(b => {
-          const when = new Date(b.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-          const label = /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : 'Safety copy before a restore';
-          return '<tr style="border-top: 1px solid var(--border-color, #f1f5f9);"><td style="padding: 0.45rem 0.5rem; font-weight: 700;">' + label + '</td><td style="padding: 0.45rem 0.5rem;">' + when + '</td><td style="padding: 0.45rem 0.5rem;">' + (b.bytes / 1048576).toFixed(1) + ' MB</td>' +
-            '<td style="padding: 0.45rem 0.5rem; text-align: right;"><button type="button" class="btn btn-xs btn-outline" onclick="window.adminViews.restoreBackup(\'' + b.date + '\')">Restore tickets</button></td></tr>';
-        }).join('');
-        box.innerHTML = '<div style="margin-bottom: 0.6rem;"><button type="button" class="btn btn-primary btn-sm" onclick="window.adminViews.backupNow()"><i class="fas fa-database"></i> Back up now</button> <span id="adminBackupMsg" style="margin-left: 0.5rem; font-weight: 700;"></span></div>' +
-          (rows ? '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.82rem;"><thead><tr style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted, #64748b);"><th style="padding: 0.4rem 0.5rem;">Copy</th><th style="padding: 0.4rem 0.5rem;">Taken</th><th style="padding: 0.4rem 0.5rem;">Size</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : 'No copy yet. Press Back up now, or wait for tonight.');
-      } catch (e) { box.textContent = 'Could not load the backups: ' + e.message; }
-    }
-
-    async backupNow() {
-      const msg = document.getElementById('adminBackupMsg');
-      if (msg) msg.textContent = 'Copying...';
-      try {
-        const res = await window.authStore.authFetch('/api/backups/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-        const d = await res.json();
-        if (!res.ok || d.success === false) throw new Error(d.error || 'Failed');
-        await this.loadBackups();
-        const m2 = document.getElementById('adminBackupMsg'); if (m2) { m2.style.color = '#047857'; m2.textContent = 'Done: ' + d.keys + ' items copied.'; }
-      } catch (e) { if (msg) { msg.style.color = '#b91c1c'; msg.textContent = e.message; } }
-    }
-
-    async restoreBackup(date) {
-      if (!confirm('Put ALL tickets back to how they were in the copy "' + date + '"?\n\nTickets added or changed since then will be lost on every phone. A safety copy of the current tickets is taken first, so you can undo this.')) return;
-      const msg = document.getElementById('adminBackupMsg');
-      if (msg) { msg.style.color = ''; msg.textContent = 'Restoring...'; }
-      try {
-        const res = await window.authStore.authFetch('/api/backups/restore-calls', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date }) });
-        const d = await res.json();
-        if (!res.ok || d.success === false) throw new Error(d.error || 'Failed');
-        if (window.appStore && window.appStore.fetchCloudCalls) await window.appStore.fetchCloudCalls(true);
-        await this.loadBackups();
-        const m2 = document.getElementById('adminBackupMsg'); if (m2) { m2.style.color = '#047857'; m2.textContent = d.restored + ' tickets restored.'; }
-      } catch (e) { if (msg) { msg.style.color = '#b91c1c'; msg.textContent = e.message; } }
     }
 
     async loadAccountsTable() {

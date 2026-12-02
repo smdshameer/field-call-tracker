@@ -211,16 +211,6 @@ class AppStore {
       }
       if (c.ipAddress) delete c.ipAddress;   // an old build invented lab IP addresses from the UDISE code; they were never real
 
-      // Age in days is worked out from the dates each time (it used to be stored once and never grew): open tickets age up to today, closed ones stop at the closing date
-      if (window.parseCallDate) {
-        const raised = window.parseCallDate(c.ticketRaisedOn);
-        if (raised) {
-          const closed = String(c.status || '').trim() === 'Completed' ? window.parseCallDate(c.dateClosed) : null;
-          const end = closed || new Date();
-          c.ageDays = Math.max(0, Math.round((end.getTime() - raised.getTime()) / 86400000));
-        }
-      }
-
       // Auto-migrate conveyance cost on existing saved calls
       if (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '') {
         const cleanDist = parseFloat(String(c.distanceKm).replace(/[^0-9.]/g, ''));
@@ -346,7 +336,7 @@ class AppStore {
       if (updatedFields.status !== undefined && updatedFields.status !== null) {
         if (norm(updatedFields.status) === 'completed') {
           if (!updatedFields.dateClosed) {
-            updatedFields.dateClosed = currentCall.dateClosed || window.localISODate();
+            updatedFields.dateClosed = currentCall.dateClosed || new Date().toISOString().split('T')[0];
           }
         } else if (norm(currentCall.status) === 'completed' && norm(updatedFields.status) !== 'completed') {
           updatedFields.dateClosed = '';
@@ -391,22 +381,21 @@ class AppStore {
     const fullCall = {
       id: nextId,
       udise: newCallData.udise || '',
-      block: newCallData.block || '',
-      district: newCallData.district || '',   // blank = the signed-in engineer's district (enrichCalls)
+      block: newCallData.block || 'Nagapattinam',
       schoolName: newCallData.schoolName || '',
       issue: newCallData.issue || '',
       category: newCallData.category || 'TICKETING TOOL TICKET',
       aiName: newCallData.aiName || '',
       contactNo: newCallData.contactNo || '',
       zone611001: newCallData.zone611001 || 'NO',
-      ticketRaisedOn: newCallData.ticketRaisedOn || window.localISODate(),
+      ticketRaisedOn: newCallData.ticketRaisedOn || new Date().toISOString().split('T')[0],
       ageDays: ageDays,
       status: newCallData.status || 'Not Started',
       distanceKm: dist,
       conveyanceCost: conveyanceCost,
       isManualInput: isManual,
       distanceSource: isManual && newCallData.distanceSource ? newCallData.distanceSource : null,
-      dateClosed: newCallData.status === 'Completed' ? window.localISODate() : '',
+      dateClosed: newCallData.status === 'Completed' ? new Date().toISOString().split('T')[0] : '',
       reasonIncomplete: newCallData.reasonIncomplete || '',
       actionTaken: newCallData.actionTaken || '',
       materialsUsed: newCallData.materialsUsed || '',

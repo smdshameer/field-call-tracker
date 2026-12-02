@@ -1776,62 +1776,6 @@
       if (badge) badge.innerHTML = this.summaryHtml(filtered);
     }
 
-    /** Reporting Head: every district's schools with HM and AI numbers in one Excel file. */
-    async exportAllContactsExcel() {
-      if (this._exportingAll) return;
-      if (!(window.authStore && window.authStore.isReportingHead())) return;
-      this._exportingAll = true;
-      const btn = document.getElementById('scAllBtn');
-      const say = (t) => { if (btn) btn.innerHTML = t; };
-      const idle = '<i class="fas fa-download"></i> All districts (Excel)';
-      try {
-        if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
-        if (typeof XLSX === 'undefined') { alert('The Excel library could not load. Check the connection and try again.'); return; }
-        const dists = [...new Set(this.schools.map(x => x.district).filter(Boolean))].sort();
-        let done = 0;
-        const queue = dists.slice();
-        const worker = async () => {
-          while (queue.length) {
-            const d = queue.shift();
-            await Promise.all([window.hmDirectory.ensure(d), window.aiDirectory.ensure(d)]);
-            done++; say('Loading ' + done + ' / ' + dists.length + '...');
-          }
-        };
-        await Promise.all([worker(), worker(), worker(), worker()]);
-        say('Building the file...');
-        await new Promise(r => setTimeout(r, 30));
-        const rows = [];
-        const sum = {};
-        for (const sc of this.schools) {
-          if (!sc.district) continue;
-          const hm = window.hmDirectory.hmFor(sc.udise);
-          const m = window.aiDirectory.mainAiFor(sc.udise);
-          const ai = m ? m.ai : null;
-          if (!hm && !ai) continue;
-          rows.push({ 'District': sc.district, 'Block': sc.block || '', 'UDISE': String(sc.udise), 'School': sc.schoolName,
-            'HM name': hm ? hm.name || '' : '', 'HM phone': hm ? String(hm.phone) : '', 'AI name': ai ? ai.name : '', 'AI phone': ai && ai.phone ? String(ai.phone) : '' });
-          const t = sum[sc.district] || (sum[sc.district] = { District: sc.district, 'Schools listed': 0, 'With HM number': 0, 'With AI number': 0 });
-          t['Schools listed']++; if (hm) t['With HM number']++; if (ai && ai.phone) t['With AI number']++;
-        }
-        rows.sort((a, b) => a.District.localeCompare(b.District) || a.Block.localeCompare(b.Block) || a.School.localeCompare(b.School));
-        rows.forEach((r, i) => { r['S.No'] = i + 1; });
-        const ordered = rows.map(r => ({ 'S.No': r['S.No'], 'District': r.District, 'Block': r.Block, 'UDISE': r.UDISE, 'School': r.School, 'HM name': r['HM name'], 'HM phone': r['HM phone'], 'AI name': r['AI name'], 'AI phone': r['AI phone'] }));
-        const ws = XLSX.utils.json_to_sheet(ordered);
-        ws['!cols'] = [7, 18, 18, 13, 44, 24, 13, 24, 13].map(w => ({ wch: w }));
-        const ws2 = XLSX.utils.json_to_sheet(Object.values(sum).sort((a, b) => a.District.localeCompare(b.District)));
-        ws2['!cols'] = [20, 14, 16, 16].map(w => ({ wch: w }));
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws2, 'Summary');
-        XLSX.utils.book_append_sheet(wb, ws, 'All districts');
-        XLSX.writeFile(wb, 'School_contacts_all_districts_' + new Date().toISOString().slice(0, 10) + '.xlsx');
-      } catch (e) {
-        alert('Could not build the file: ' + e.message);
-      } finally {
-        this._exportingAll = false;
-        say(idle);
-      }
-    }
-
     /** Reporting Head: the schools currently listed in School contacts as an Excel file. */
     async exportContactsExcel() {
       const list = this.getFilteredHms();
@@ -1979,7 +1923,7 @@
             </select>
             <input type="text" id="geoSearchInput" value="${this.searchQuery || ''}" oninput="window.tnGeoDirectory.handleSearch(this.value)" placeholder="${aiView ? 'Search AI name, phone, school or UDISE' : hmView ? 'Search UDISE, school, HM or AI name or phone' : 'Search school name or UDISE (optional)'}">
           </div>
-          ${hmView ? `<div class="gd-line"><button type="button" class="gd-btn gd-primary" style="margin-left:auto" onclick="window.tnGeoDirectory.exportContactsExcel()" title="Download the schools shown here with HM and AI numbers"><i class="fas fa-download"></i> Download Excel</button>${isHeadUser ? '<button type="button" id="scAllBtn" class="gd-btn" onclick="window.tnGeoDirectory.exportAllContactsExcel()" title="Every district in one Excel file"><i class="fas fa-download"></i> All districts (Excel)</button>' : ''}</div>` : ''}
+          ${hmView ? `<div class="gd-line"><button type="button" class="gd-btn gd-primary" style="margin-left:auto" onclick="window.tnGeoDirectory.exportContactsExcel()" title="Download the schools shown here with HM and AI numbers"><i class="fas fa-download"></i> Download Excel</button></div>` : ''}
           ${aiView ? `<div class="gd-line"><span class="gd-lbl">Show</span><span class="gd-segs"><button type="button" class="gd-seg ${this.aiFilter === 'all' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('all')">All AIs</button><button type="button" class="gd-seg ${this.aiFilter === 'nophone' ? 'on' : ''}" onclick="window.tnGeoDirectory.setAiFilter('nophone')">No phone number</button></span><button type="button" class="gd-btn" style="margin-left:auto" onclick="window.aiDirectory.exportGapsCsv(window.tnGeoDirectory.selectedDistrict)" title="Download what is missing in this district"><i class="fas fa-download"></i> Gaps list</button></div>` : ''}
           ${expanded ? '' : `<div class="gd-line gd-only-schools"><span style="flex:1 1 170px;font-size:.8rem;color:var(--text-muted,#64748b)">From <strong style="color:#1e40af">${origin.label}</strong> &middot; ${sortLabel} &middot; ${typeLabel}</span><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=true;window.tnGeoDirectory.handleOriginChange('gps')"><i class="fas fa-location-crosshairs"></i> Use my current location</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick on map</button><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.toggleOptions()"><i class="fas fa-sliders"></i> Change</button></div>`}
           <div class="gd-stack gd-only-schools ${expanded ? '' : 'gd-collapsed'}">

@@ -119,9 +119,7 @@ class FieldCallDashboard {
     // 1. Populate Block Progress Table (Compact)
     const tableBody = document.getElementById('blockSummaryTableBody');
     if (tableBody) {
-      const blockCount = {};
-      calls.forEach(c => { const b = String(c.block || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
-      const blocks = Object.keys(blockCount).sort((x, y) => blockCount[y] - blockCount[x] || x.localeCompare(y));
+      const blocks = ['Keezhaiyur', 'Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Thalainayar', 'Vedaranyam'];
       let tableHTML = '';
       blocks.forEach(b => {
         const bCalls = calls.filter(c => (c.block || '').trim().toLowerCase() === b.toLowerCase());

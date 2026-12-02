@@ -100,7 +100,7 @@ class FieldCallExporter {
       copyEmailBtn._hasExporterListener = true;
       copyEmailBtn.addEventListener('click', () => {
         const text = document.getElementById('dailyReportText').value;
-        const subject = encodeURIComponent(`${(window.authStore && window.authStore.currentUser && window.authStore.currentUser.district) || ''} Field Calls Daily Report -${new Date().toLocaleDateString('en-IN')}`);
+        const subject = encodeURIComponent(`Nagapattinam Field Calls Daily Report - ${new Date().toLocaleDateString('en-IN')}`);
         const body = encodeURIComponent(text);
         window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
       });
@@ -575,9 +575,7 @@ ${routeSequenceText}
         wsDash.getCell('D8').value = new Date();
 
         // Update Block Breakdown table (rows 24 to 29)
-        const blockCount = {};
-        calls.forEach(c => { const b = String(c.block || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
-        const blocks = Object.keys(blockCount).sort((x, y) => blockCount[y] - blockCount[x] || x.localeCompare(y)).slice(0, 6);
+        const blocks = ['Keezhaiyur', 'Nagapattinam', 'Kelvelur', 'Thirumarugal', 'Thalainayar', 'Vedaranyam'];
         blocks.forEach((b, idx) => {
           const rowNum = 24 + idx;
           const bCalls = calls.filter(c => c.block === b);

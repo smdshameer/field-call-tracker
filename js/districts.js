@@ -40,8 +40,6 @@
     const p = new Date(t);
     return isNaN(p.getTime()) ? null : p;
   };
-  // today's date in the phone's own time zone as YYYY-MM-DD (toISOString gives the UTC day: wrong between midnight and 5:30 am in India)
-  root.localISODate = function (dt) { const x = dt || new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
   root.districtKey = districtKey;
   root.canonicalDistrict = canonicalDistrict;
 })(typeof window !== 'undefined' ? window : globalThis);

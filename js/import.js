@@ -706,19 +706,16 @@ class WeeklyCallImporter {
 
           if (existingIdx !== -1) {
             const existing = window.appStore.calls[existingIdx];
-            // Keep everything the engineer entered (remark, photos, HM sheet, spares, cash, distance...): the file only refreshes what it knows.
-            const has = (v) => v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
-            const MINE = new Set(['distanceKm', 'conveyanceCost', 'distanceSource', 'dateClosed', 'actionTaken', 'visitedBy', 'remark', 'hmName', 'hmSignedSheet', 'sitePhoto', 'sitePhotos',
-              'materialsUsed', 'ownCashSpent', 'ownCashReason', 'reasonIncomplete', 'additionalIssues', 'missingMaterials', 'escalationFlag', 'contactNo', 'zone611001', 'ownerId', 'ownerName']);
-            const merged = { ...existing };
-            Object.keys(cleanData).forEach(k => {
-              if (k === 'id') return;
-              if (MINE.has(k) && has(existing[k])) return;
-              if (has(cleanData[k]) || !(k in existing)) merged[k] = cleanData[k];
-            });
-            merged.id = existing.id;
-            merged.status = (existing.status && existing.status !== 'Not Started') ? existing.status : cleanData.status;
-            window.appStore.calls[existingIdx] = merged;
+            window.appStore.calls[existingIdx] = {
+              ...cleanData,
+              id: existing.id,
+              distanceKm: (existing.distanceKm !== null && existing.distanceKm !== undefined) ? existing.distanceKm : cleanData.distanceKm,
+              conveyanceCost: (existing.conveyanceCost !== null && existing.conveyanceCost !== undefined) ? existing.conveyanceCost : cleanData.conveyanceCost,
+              status: (existing.status && existing.status !== 'Not Started') ? existing.status : cleanData.status,
+              dateClosed: existing.dateClosed || cleanData.dateClosed,
+              actionTaken: existing.actionTaken || cleanData.actionTaken,
+              visitedBy: existing.visitedBy || cleanData.visitedBy
+            };
             updatedCount++;
           } else {
             const maxId = window.appStore.calls.length ? Math.max(...window.appStore.calls.map(c => Number(c.id) || 0)) : 0;

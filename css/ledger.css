@@ -1123,3 +1123,6 @@ html.lg-pinned #appSidebarMenuList .nav-card { margin-left: 0.35rem; margin-righ
 html.lg-pinned #appSidebarMenuList .nav-card .sidebar-menu-btn { gap: 0.5rem !important; padding-left: 0.5rem !important; padding-right: 0.4rem !important; }
 #appSidebarMenuList .nav-card .sidebar-btn-title { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; text-align: left; }
 html body #appSidebarOverlay #appSidebarMenuList .nav-card .sidebar-menu-btn .sidebar-btn-text .sidebar-btn-title { white-space: normal !important; overflow-wrap: anywhere; }
+/* summary cards: each only as tall as its content */
+.dashboard-overview-grid { align-items: start !important; }
+.dashboard-overview-grid .summary-table td, .dashboard-overview-grid .summary-table th { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }

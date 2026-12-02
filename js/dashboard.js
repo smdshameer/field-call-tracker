@@ -29,6 +29,28 @@ class FieldCallDashboard {
     }
   }
 
+  /** Keeps the summary cards short: the busiest 5 rows, with a button to see the rest. */
+  capRows(tbody, what) {
+    const LIMIT = 5;
+    const table = tbody.closest('table');
+    if (!table) return;
+    this.expanded = this.expanded || {};
+    const rows = Array.from(tbody.rows);
+    rows.forEach((r, i) => { r.style.display = (this.expanded[what] || i < LIMIT) ? '' : 'none'; });
+    let btn = table.parentNode.querySelector('.cap-more[data-what="' + what + '"]');
+    if (rows.length <= LIMIT) { if (btn) btn.remove(); return; }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-sm btn-outline cap-more';
+      btn.dataset.what = what;
+      btn.style.cssText = 'display:block;margin:0.5rem auto;font-weight:700;';
+      table.insertAdjacentElement('afterend', btn);
+    }
+    btn.textContent = this.expanded[what] ? 'Show fewer' : 'Show all ' + rows.length + ' ' + what;
+    btn.onclick = () => { this.expanded[what] = !this.expanded[what]; this.capRows(tbody, what); };
+  }
+
   updateDashboard(calls, settings) {
     if (!calls || !Array.isArray(calls)) return;
     
@@ -145,6 +167,7 @@ class FieldCallDashboard {
         `;
       });
       tableBody.innerHTML = tableHTML;
+      this.capRows(tableBody, 'blocks');
     }
 
     // 2. Populate Ticket Category Summary Table
@@ -198,6 +221,7 @@ class FieldCallDashboard {
       });
 
       categoryTableBody.innerHTML = catHTML;
+      this.capRows(categoryTableBody, 'categories');
     }
 
     // 2. Render/Update Chart.js Doughnut Status Chart

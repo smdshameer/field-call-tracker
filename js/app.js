@@ -250,8 +250,11 @@ class AppStore {
     localStorage.setItem(this.getUserSettingsKey(), json);
     localStorage.setItem(SETTINGS_KEY, json);
     root.setAttribute('data-theme', this.settings.theme);
-    try { if (window.dashboard && typeof window.dashboard.updateDashboard === 'function') window.dashboard.updateDashboard(this.calls, this.settings); } catch (e) {}   // charts use theme colours
-    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+    // the new colours paint first; the chart picks up its theme colours just after
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      root.classList.remove('theme-switching');
+      setTimeout(() => { try { if (window.dashboard && typeof window.dashboard.updateDashboard === 'function') window.dashboard.updateDashboard(this.calls, this.settings); } catch (e) {} }, 0);
+    }));
   }
 
   subscribe(listener) {

@@ -1173,3 +1173,11 @@ html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-bt
 html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuHead { position: absolute !important; top: 0.55rem !important; right: 0.45rem !important; }
 html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose { color: #fff !important; width: 36px !important; height: 36px !important; }
 html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose:hover { background: rgba(255, 255, 255, 0.14) !important; color: #fff !important; }
+/* closed pop-ups and drawers are skipped by the browser: the route planner alone holds ~9,000 hidden elements, which every theme switch restyled */
+.drawer-overlay:not(.active) { content-visibility: hidden; }
+/* name panel buttons smaller on phones */
+@media (max-width: 767px) {
+  html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns { gap: 0.4rem !important; margin-top: 0.55rem !important; }
+  html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn { min-height: 32px !important; height: 32px !important; padding: 0 0.6rem !important; font-size: 0.78rem !important; border-radius: 8px !important; }
+  html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn i { font-size: 0.75rem !important; }
+}

@@ -141,12 +141,19 @@ class FieldCallDashboard {
     // 1. Populate Block Progress Table (Compact)
     const tableBody = document.getElementById('blockSummaryTableBody');
     if (tableBody) {
+      // tickets from several districts (the Reporting Head): one row per district, not hundreds of blocks
+      const field = new Set(calls.map(c => String(c.district || '').trim().toLowerCase()).filter(Boolean)).size > 1 ? 'district' : 'block';
+      const panel = tableBody.closest('.panel');
+      const title = panel && panel.querySelector('.panel-title span');
+      if (title) title.textContent = 'Progress by ' + field;
+      const th = tableBody.closest('table') && tableBody.closest('table').querySelector('thead th');
+      if (th) th.textContent = field === 'district' ? 'District' : 'Block Name';
       const blockCount = {};
-      calls.forEach(c => { const b = String(c.block || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
+      calls.forEach(c => { const b = String(c[field] || '').trim(); if (b) blockCount[b] = (blockCount[b] || 0) + 1; });
       const blocks = Object.keys(blockCount).sort((x, y) => blockCount[y] - blockCount[x] || x.localeCompare(y));
       let tableHTML = '';
       blocks.forEach(b => {
-        const bCalls = calls.filter(c => (c.block || '').trim().toLowerCase() === b.toLowerCase());
+        const bCalls = calls.filter(c => (c[field] || '').trim().toLowerCase() === b.toLowerCase());
         const bComp = bCalls.filter(c => norm(c.status) === 'completed').length;
         const percent = bCalls.length > 0 ? Math.round((bComp / bCalls.length) * 100) : 0;
         
@@ -167,7 +174,9 @@ class FieldCallDashboard {
         `;
       });
       tableBody.innerHTML = tableHTML;
-      this.capRows(tableBody, 'blocks');
+      const old = tableBody.closest('table').parentNode.querySelector('.cap-more');
+      if (old && old.dataset.what !== field + 's') old.remove();
+      this.capRows(tableBody, field + 's');
     }
 
     // 2. Populate Ticket Category Summary Table

@@ -47,6 +47,15 @@ test("backup: copies data, keeps 14 days, head only, restore brings the calls ba
   assert.ok(env.CALLS_KV.m.has("backup:" + res.data.safetyCopy + ":central_db_v2"));  // the damaged state was kept before restoring
   assert.equal((await call("POST", "/api/backups/restore-calls", { date: "2001-01-01" }, head)).status, 404);
 
+  // safety copy before a bulk delete: head only, tickets only, and it restores
+  assert.equal((await call("POST", "/api/backups/before-delete", {}, eng)).status, 403);
+  const safe = (await call("POST", "/api/backups/before-delete", {}, head)).data;
+  assert.ok(!env.CALLS_KV.m.has("backup:" + safe.safetyCopy + ":ai_fix:NAGAPATTINAM"));
+  await env.CALLS_KV.put("central_db_v2", JSON.stringify({ version: 11, calls: [{ id: 2 }], updatedAt: 3 }));
+  const undone = await call("POST", "/api/backups/restore-calls", { date: safe.safetyCopy }, head);
+  assert.equal(undone.data.restored, 2);
+  assert.equal(JSON.parse(env.CALLS_KV.m.get("central_db_v2")).calls.length, 2);
+
   // retention: 16 daily copies -> only the newest 14 stay
   for (let d = 1; d <= 16; d++) await runBackup(env, "2026-01-" + String(d).padStart(2, "0"));
   const list = (await call("GET", "/api/backups", null, head)).data.backups.filter((b) => /^\d{4}-\d{2}-\d{2}$/.test(b.date));

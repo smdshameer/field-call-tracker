@@ -1,5 +1,5 @@
 // Daily backup of the live data inside the same KV (a scheduled run copies it; the Reporting Head can also back up now or restore the calls).
-// Copies: backup:<YYYY-MM-DD>:<key>; the list of backups is kept in backup_index. The last KEEP daily copies stay; copies taken before a restore are kept apart.
+// Copies: backup:<YYYY-MM-DD>:<key>; the list of backups is kept in backup_index. The last KEEP daily copies stay; copies taken before a restore or a bulk delete are kept apart.
 import { authenticate, json } from "./auth.js";
 import { extractPhotos } from "./photos.js";
 
@@ -23,10 +23,10 @@ async function allKeys(env) {
 }
 
 /** Copies the data under backup:<label>:<key>. label = a date (daily copy) or "before-restore-<date-time>". */
-export async function runBackup(env, label) {
+export async function runBackup(env, label, only) {
   const day = label || new Date().toISOString().slice(0, 10);
   let n = 0, bytes = 0;
-  for (const k of await allKeys(env)) {
+  for (const k of only || (await allKeys(env))) {
     const v = await env.CALLS_KV.get(k);
     if (v == null) continue;
     await env.CALLS_KV.put("backup:" + day + ":" + k, v);
@@ -65,6 +65,11 @@ export async function handleBackupRoutes(request, env, url) {
   }
   if (p === "/api/backups/run" && request.method === "POST") {
     return J({ success: true, ...(await runBackup(env)) });
+  }
+  // a safety copy under its own name, so the nightly copy of the same day is never overwritten by data with tickets missing
+  if (p === "/api/backups/before-delete" && request.method === "POST") {
+    const stamp = "before-delete-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    return J({ success: true, safetyCopy: stamp, ...(await runBackup(env, stamp, ["central_db_v2", "ticket_owners_v1"])) });   // only what a restore reads: spares free-plan writes
   }
   // Put the calls (and who owns them) back to how they were on a backed-up day. A copy of today's data is taken first.
   if (p === "/api/backups/restore-calls" && request.method === "POST") {

@@ -792,7 +792,7 @@
         if (!res.ok) throw new Error(d.error || 'Could not load');
         const rows = d.backups.map(b => {
           const when = new Date(b.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-          const label = /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : 'Safety copy before a restore';
+          const label = /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : (b.date.startsWith('before-delete') ? 'Safety copy before a delete' : 'Safety copy before a restore');
           return '<tr style="border-top: 1px solid var(--border-color, #f1f5f9);"><td style="padding: 0.45rem 0.5rem; font-weight: 700;">' + label + '</td><td style="padding: 0.45rem 0.5rem;">' + when + '</td><td style="padding: 0.45rem 0.5rem;">' + (b.bytes / 1048576).toFixed(1) + ' MB</td>' +
             '<td style="padding: 0.45rem 0.5rem; text-align: right;"><button type="button" class="btn btn-xs btn-outline" onclick="window.adminViews.restoreBackup(\'' + b.date + '\')">Restore tickets</button></td></tr>';
         }).join('');
@@ -1304,17 +1304,25 @@
       // Show filtered results if available
       let filteredResultsHtml = '';
       if (this.filteredCalls !== null) {
-        const fc = this.filteredCalls;
+        const esc = (v) => String(v == null ? '' : v).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+        const fc = this.narrowed();
+        const pick = (id, label, value, options) => '<label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">' + label + ' <select id="' + id + '" class="form-input" style="padding: 0.3rem 0.5rem; font-size: 0.8rem;" onchange="window.adminViews.narrowReport()"><option value="">All</option>' +
+          options.map((o) => '<option value="' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>';
+        const unique = (key, extra) => [...new Set(this.filteredCalls.map((c) => c[key] || extra).filter(Boolean))].sort();
+        const canDelete = !!(window.authStore && window.authStore.isReportingHead());
+        const rows = fc.slice(0, 500);
+        this.shownCalls = rows;
         const fd = this.filteredDefects || [];
         const fcCompleted = fc.filter(c => c.status === 'Completed').length;
         const fcInProgress = fc.filter(c => c.status === 'In Progress').length;
         const fcNotStarted = fc.filter(c => c.status === 'Not Started' || !c.status).length;
 
         let callRows = '';
-        fc.slice(0, 50).forEach(c => {
+        rows.forEach((c, i) => {
           const statusColor = { 'Completed': '#10b981', 'In Progress': '#3b82f6', 'Not Started': '#f59e0b', 'Incomplete': '#b42318' }[c.status] || '#64748b';
           callRows += `
             <tr style="border-bottom: 1px solid var(--border-color, #e2e8f0);">
+              ${canDelete ? '<td style="padding: 0.6rem 0.8rem;"><input type="checkbox" class="admin-pick" data-i="' + i + '" onchange="window.adminViews.countPicked()" aria-label="Select ticket"></td>' : ''}
               <td style="padding: 0.6rem 0.8rem; font-size: 0.76rem; color: var(--text-muted);">${c.ticketRaisedOn || c.dateRegistered || c.date || 'N/A'}</td>
               <td style="padding: 0.6rem 0.8rem; font-weight: 700; font-size: 0.8rem;">${c.schoolName || 'N/A'}</td>
               <td style="padding: 0.6rem 0.8rem; font-size: 0.76rem;">${c.district || 'N/A'}</td>
@@ -1338,13 +1346,20 @@
 
           <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px; overflow: hidden;">
             <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-color, #e2e8f0); font-weight: 800; font-size: 0.85rem; color: var(--text-primary);">
-              <span>Filtered Results — ${fc.length} calls ${fc.length > 50 ? '(showing first 50; the Excel file has all)' : ''}</span>
+              <span>Filtered Results — ${fc.length} calls ${fc.length > 500 ? '(showing first 500; the Excel file has all)' : ''}</span>
               <button type="button" class="btn btn-primary btn-sm" style="float: right;" onclick="window.adminViews.downloadFilteredCalls()"><i class="fas fa-file-excel"></i> Download Excel</button>
+            </div>
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border-color, #e2e8f0);">
+              ${pick('adminReportDistrict', 'District', this.bulkDistrict, unique('district'))}
+              ${pick('adminReportStatus', 'Status', this.bulkStatus, unique('status', 'Not Started'))}
+              ${canDelete ? '<button type="button" id="adminBulkDeleteBtn" class="btn btn-sm" style="margin-left: auto; background: #b42318; color: #fff; font-weight: 700;" onclick="window.adminViews.deletePicked()" disabled><i class="fas fa-trash"></i> Delete selected</button>' : ''}
+              <span id="adminBulkMsg" style="font-size: 0.8rem; font-weight: 700;">${esc(this.bulkMessage || '')}</span>
             </div>
             <div style="overflow-x: auto; max-height: 400px; overflow-y: auto;">
               <table style="width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
                   <tr style="background: var(--bg-main, #f8fafc); font-size: 0.7rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); position: sticky; top: 0;">
+                    ${canDelete ? '<th style="padding: 0.6rem 0.8rem;"><input type="checkbox" id="adminPickAll" onchange="window.adminViews.pickAll(this.checked)" aria-label="Select all shown"></th>' : ''}
                     <th style="padding: 0.6rem 0.8rem;">Date</th>
                     <th style="padding: 0.6rem 0.8rem;">School</th>
                     <th style="padding: 0.6rem 0.8rem;">District</th>
@@ -1353,7 +1368,7 @@
                     <th style="padding: 0.6rem 0.8rem; text-align: center;">Age</th>
                   </tr>
                 </thead>
-                <tbody>${callRows || '<tr><td colspan="6" style="text-align:center; padding: 1.5rem; color:var(--text-muted);">No calls in selected period.</td></tr>'}</tbody>
+                <tbody>${callRows || '<tr><td colspan="7" style="text-align:center; padding: 1.5rem; color:var(--text-muted);">No calls in selected period.</td></tr>'}</tbody>
               </table>
             </div>
           </div>
@@ -1366,7 +1381,7 @@
           <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.7rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
               <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Quick range</span>
-              ${qb('Today', 'today')}${qb('Last 7 days', '7')}${qb('Last 30 days', '30')}${qb('This month', 'month')}
+              ${qb('Today', 'today')}${qb('Last 7 days', '7')}${qb('Last 30 days', '30')}${qb('This month', 'month')}${qb('All calls', 'all')}
             </div>
             <div style="display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap;">
               <div style="display: flex; flex-direction: column; gap: 0.3rem;">
@@ -1392,6 +1407,14 @@
     }
 
     quickRange(kind) {
+      if (kind === 'all') {   // every ticket, including ones without a readable date
+        this.dateRange = { start: '2020-01-01', end: window.appStore._today() };
+        this.bulkMessage = '';
+        this.filteredCalls = ((window.appStore && window.appStore.calls) || []).slice();
+        this.filteredDefects = window.adminStore ? window.adminStore.getFilteredDefects('', '') : [];
+        this.render();
+        return;
+      }
       const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
       const end = new Date(); let start = new Date();
       if (kind === '7') start.setDate(end.getDate() - 6);
@@ -1414,6 +1437,7 @@
       }
 
       this.dateRange = { start: start || '2020-01-01', end: end || window.appStore._today() };
+      this.bulkMessage = '';
       
       const store = window.adminStore;
       this.filteredCalls = store ? store.getFilteredCalls(this.dateRange.start, this.dateRange.end) : [];
@@ -1423,7 +1447,7 @@
     }
 
     async downloadFilteredCalls() {
-      const fc = this.filteredCalls || [];
+      const fc = this.narrowed();
       if (!fc.length) { alert('No records in the selected period.'); return; }
       if (!window.XLSX && window.loadLib) await window.loadLib('xlsx');
       if (!window.XLSX) { alert('The Excel library could not be loaded. Check your connection and try again.'); return; }
@@ -1436,7 +1460,57 @@
       XLSX.writeFile(wb, 'Calls_' + this.dateRange.start + '_to_' + this.dateRange.end + '.xlsx');
     }
 
+    /** The date-filtered calls, narrowed by the district and status drop-downs. */
+    narrowed() {
+      return (this.filteredCalls || []).filter((c) => (!this.bulkDistrict || c.district === this.bulkDistrict) && (!this.bulkStatus || (c.status || 'Not Started') === this.bulkStatus));
+    }
+
+    narrowReport() {
+      this.bulkDistrict = (document.getElementById('adminReportDistrict') || {}).value || '';
+      this.bulkStatus = (document.getElementById('adminReportStatus') || {}).value || '';
+      this.bulkMessage = '';
+      this.render();
+    }
+
+    pickAll(on) {
+      document.querySelectorAll('.admin-pick').forEach((b) => { b.checked = on; });
+      this.countPicked();
+    }
+
+    countPicked() {
+      const n = document.querySelectorAll('.admin-pick:checked').length;
+      const btn = document.getElementById('adminBulkDeleteBtn');
+      if (btn) { btn.disabled = !n; btn.innerHTML = '<i class="fas fa-trash"></i> Delete selected' + (n ? ' (' + n + ')' : ''); }
+    }
+
+    /** Reporting Head: delete the ticked tickets, only after a safety copy has been saved on the server. */
+    async deletePicked() {
+      const picked = [...document.querySelectorAll('.admin-pick:checked')].map((b) => this.shownCalls[Number(b.dataset.i)]).filter(Boolean);
+      if (!picked.length || !window.authStore.isReportingHead()) return;
+      const answer = prompt('Delete ' + picked.length + ' ticket(s) for everyone?\n\nA safety copy is saved first (App settings > Backups). Type DELETE to go ahead.');
+      if (String(answer || '').trim().toUpperCase() !== 'DELETE') return;
+      const say = (t) => { this.bulkMessage = t; const m = document.getElementById('adminBulkMsg'); if (m) m.textContent = t; };
+      const btn = document.getElementById('adminBulkDeleteBtn');
+      if (btn) btn.disabled = true;
+      say('Saving a safety copy...');
+      try {
+        const res = await window.authStore.authFetch('/api/backups/before-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || d.success === false) throw new Error(d.error || 'Failed');
+      } catch (e) {
+        say('Nothing was deleted: the safety copy could not be saved. Check your connection and try again.');
+        this.countPicked();
+        return;
+      }
+      const n = window.appStore.deleteCalls(picked);
+      const gone = new Set(picked);
+      this.filteredCalls = (this.filteredCalls || []).filter((c) => !gone.has(c));
+      this.bulkMessage = n + ' ticket(s) deleted.';
+      this.render();
+    }
+
     clearDateFilter() {
+      this.bulkDistrict = this.bulkStatus = this.bulkMessage = '';
       this.filteredCalls = null;
       this.filteredDefects = null;
       this.dateRange = { start: '', end: '' };

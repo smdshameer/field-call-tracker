@@ -780,6 +780,17 @@ class AppStore {
     this.calls = cleanList;
   }
 
+  /** Reporting Head bulk delete: exactly the tickets named (matched on key, else number + district). Returns how many went. */
+  deleteCalls(refs) {
+    const same = (c, r) => (r.clientKey ? c.clientKey === r.clientKey : String(c.id) === String(r.id) && this._districtKeyOf(c.district) === this._districtKeyOf(r.district));
+    const gone = new Set(refs.map((r) => this.calls.find((c) => same(c, r))).filter(Boolean));
+    if (!gone.size) return 0;
+    this._queueDeletes([...gone]);
+    this.calls = this.calls.filter((c) => !gone.has(c));
+    this.saveCalls();
+    return gone.size;
+  }
+
   deleteCall(id) {
     const gone = this.getCallById(id);   // one ticket, even if two still share a number
     if (!gone) return;

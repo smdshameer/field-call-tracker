@@ -224,7 +224,7 @@ class FieldCallExporter {
    • *Issue Reported:* ${S(c.issue, 'N/A')}
    • *Action Taken to Rectify:* ${action}
    • *Spares Replaced:* ${spares}
-   • *Own Cash Spent for Spares:* ${cashSpent}
+   • *Amount Spent:* ${cashSpent}
    • *Remark:* ${remarkStr}
    • *School HM Signed Sheet:* ${hmSignedStr}${hmNameStr}
    • *Inter-School Distance:* ${distVal}
@@ -285,7 +285,8 @@ class FieldCallExporter {
 *💰 TODAY'S BIKE CONVEYANCE & EXPENSES:*
 • *Total Inter-School Distance Today:* *${totalDistance} km*
 • *Total Conveyance Claim Today:* *₹${totalConveyance.toLocaleString('en-IN')}* (at ₹${conveyanceRate}/km)
-• *Total Own Cash Spent on Spares:* *₹${totalOwnCash.toLocaleString('en-IN')}*
+• *Total Amount Spent on Purchased Items:* *₹${totalOwnCash.toLocaleString('en-IN')}*
+• *Total Fuel and Expense:* *₹${(totalConveyance + totalOwnCash).toLocaleString('en-IN')}*
 
 *📍 BLOCK-WISE TODAY'S PROGRESS:*
 ${blockSummary.trimEnd()}
@@ -336,7 +337,11 @@ ${completedLogText}
     if (todayCompleted.length > 0) {
       routeSequenceText = todayCompleted.map((c, idx) => {
         const kmStr = c.distanceKm ? ` (${c.distanceKm} km)` : '';
-        return `  ${idx + 1}. *${c.schoolName}* [${c.block} Block]${kmStr}`;
+        const fuel = parseFloat(c.conveyanceCost) || ((parseFloat(c.distanceKm) || 0) * conveyanceRate) || 0;
+        const spent = parseFloat(c.ownCashSpent) || 0;
+        const items = c.ownCashReason ? ` (Purchased items: ${c.ownCashReason})` : '';
+        return `  ${idx + 1}. *${c.schoolName}* [${c.block} Block]${kmStr}
+     Fuel: ₹${fuel.toLocaleString('en-IN')} | Amount spent: ₹${spent.toLocaleString('en-IN')}${items}`;
       }).join('\n');
     } else {
       routeSequenceText = '  - No completed calls recorded for today yet.';
@@ -344,7 +349,7 @@ ${completedLogText}
 
     const hmSignedCount = todayCompleted.filter(c => c.hmSignedSheet).length;
 
-    return `*🏢 ${companyName.toUpperCase()} - PETROL CONVEYANCE REIMBURSEMENT CLAIM*
+    return `*🏢 ${companyName.toUpperCase()} - FUEL AND EXPENSE REPORT*
 *📅 Date:* ${todayFormatted}
 *👷 Field Engineer:* ${engineerName} (*Emp ID:* ${engineerEmpId} | ${engineerDistrict} District)
 *🏍️ Transport:* ${transportMode}${vehicleNoStr} | *Rate:* ₹${conveyanceRate}/km
@@ -356,8 +361,8 @@ ${routeSequenceText}
 ============================================
 *💰 REIMBURSEMENT CLAIM BREAKDOWN:*
 • *Total Distance Traveled Today:* *${totalDistance} km*
-• *Petrol Conveyance Expense:* *₹${totalConveyance.toLocaleString('en-IN')}* (${totalDistance} km × ₹${conveyanceRate}/km)
-• *Own Cash Spent for Spares:* *₹${totalOwnCash.toLocaleString('en-IN')}*
+• *Fuel Expense:* *₹${totalConveyance.toLocaleString('en-IN')}* (${totalDistance} km × ₹${conveyanceRate}/km)
+• *Amount Spent on Purchased Items:* *₹${totalOwnCash.toLocaleString('en-IN')}*
 --------------------------------------------
 *💵 TOTAL AMOUNT CLAIMED:* *₹${grandTotalClaim.toLocaleString('en-IN')}*
 ============================================
@@ -370,7 +375,7 @@ ${routeSequenceText}
     const text = this.generateConveyanceClaimText();
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(() => {
-        alert('✅ Petrol Conveyance Claim Message copied to clipboard!\n\nYou can now paste it directly into WhatsApp for your Reporting Head.');
+        alert('✅ Fuel and Expense Report copied to clipboard!\n\nYou can now paste it directly into WhatsApp for your Reporting Head.');
       });
     } else {
       this.fallbackCopyText(text);

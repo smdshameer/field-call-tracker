@@ -1399,11 +1399,11 @@
               <input type="text" id="editMissingMaterials" class="form-control" placeholder="Example: UPS battery pending">
             </div>
             <div class="form-group">
-              <label class="form-label" for="editOwnCashSpent">Amount (₹)</label>
+              <label class="form-label" for="editOwnCashSpent">Amount Spent (₹)</label>
               <input type="number" step="1" id="editOwnCashSpent" class="form-control" placeholder="Example: 150">
             </div>
             <div class="form-group">
-              <label class="form-label" for="editOwnCashReason">What did you buy?</label>
+              <label class="form-label" for="editOwnCashReason">Purchased Items</label>
               <input type="text" id="editOwnCashReason" class="form-control" placeholder="Example: Pipe, electrical cable">
             </div>
             </div>
@@ -1527,11 +1527,11 @@
               <input type="text" id="addMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack">
             </div>
             <div class="form-group">
-              <label class="form-label" for="addOwnCashSpent">Own money spent (₹)</label>
+              <label class="form-label" for="addOwnCashSpent">Amount Spent (₹)</label>
               <input type="number" step="1" id="addOwnCashSpent" class="form-control" placeholder="Example: 150">
             </div>
             <div class="form-group">
-              <label class="form-label" for="addOwnCashReason">What did you buy?</label>
+              <label class="form-label" for="addOwnCashReason">Purchased Items</label>
               <input type="text" id="addOwnCashReason" class="form-control" placeholder="Example: Pipe, cable">
             </div>
             </div>
@@ -1589,7 +1589,7 @@
               <i class="fab fa-whatsapp"></i> Copy WhatsApp Text
             </button>
             <button id="copyConveyanceClaimBtn" type="button" onclick="window.copyConveyanceClaimText()" class="btn btn-primary btn-sm" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: none;">
-              <i class="fas fa-gas-pump"></i> Copy Petrol Claim Msg
+              <i class="fas fa-gas-pump"></i> Copy Fuel &amp; Expense Report
             </button>
             <button id="downloadExcelReportBtn" type="button" onclick="window.exportDailyCallsExcel()" class="btn btn-primary btn-sm" style="background: linear-gradient(135deg, #1d4ed8, #1e40af);">
               <i class="fas fa-file-excel"></i> Daily Calls Excel
@@ -2072,9 +2072,9 @@
   <script src="js/admin/adminViews.js?v=120.0b"></script>
   <script src="js/app.js?v=121.0h"></script>
   <script src="js/tracker.js?v=2.7.issue"></script>
-  <script src="js/headReview.js?v=2"></script>
+  <script src="js/headReview.js?v=3"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
-  <script src="js/export.js?v=120.0p"></script>
+  <script src="js/export.js?v=2.7.fuel"></script>
   <script src="js/import.js?v=111.1n"></script>
   <script src="js/routePlanner.js?v=120.0p"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
@@ -3987,7 +3987,7 @@
               '   • *Issue Reported:* ' + (c.issue || 'N/A') + '\n' +
               '   • *Action Taken to Rectify:* ' + action + '\n' +
               '   • *Spares Replaced:* ' + spares + '\n' +
-              '   • *Own Cash Spent for Spares:* ' + cashSpent + '\n' +
+              '   • *Amount Spent:* ' + cashSpent + '\n' +
               '   • *Remark:* ' + remarkStr + '\n' +
               '   • *School HM Signed Sheet:* ' + hmSignedStr + hmNameStr + '\n' +
               '   • *Inter-School Distance:* ' + distVal + '\n' +
@@ -4020,7 +4020,8 @@
           '*💰 TODAY\'S BIKE CONVEYANCE & EXPENSES:*\n' +
           '• *Total Inter-School Distance Today:* *' + totalDistance + ' km*\n' +
           '• *Total Conveyance Claim Today:* *₹' + totalConveyance.toLocaleString('en-IN') + '* (at ₹' + conveyanceRate + '/km)\n' +
-          '• *Total Own Cash Spent on Spares:* *₹' + totalOwnCash.toLocaleString('en-IN') + '*\n\n' +
+          '• *Total Amount Spent on Purchased Items:* *₹' + totalOwnCash.toLocaleString('en-IN') + '*\n' +
+          '• *Total Fuel and Expense:* *₹' + (totalConveyance + totalOwnCash).toLocaleString('en-IN') + '*\n\n' +
           '*📍 BLOCK-WISE TODAY\'S PROGRESS:*\n' +
           blockSummary.trim() + '\n\n' +
           '============================================\n' +
@@ -4322,15 +4323,15 @@
           var dist = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.distanceKm) || 0); }, 0);
           var cost = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.conveyanceCost) || ((parseFloat(c.distanceKm) || 0) * rate)); }, 0);
           var cash = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.ownCashSpent) || 0); }, 0);
-          text = '*🏢 KS SMART SOLUTIONS - PETROL CONVEYANCE REIMBURSEMENT CLAIM*\n' +
+          text = '*🏢 KS SMART SOLUTIONS - FUEL AND EXPENSE REPORT*\n' +
             '*📅 Date:* ' + new Date().toLocaleDateString('en-IN') + '\n' +
             '*👷 Field Engineer:* ' + engName + '\n' +
             '• *Total Distance Traveled Today:* *' + dist + ' km*\n' +
-            '• *Petrol Conveyance Expense:* *₹' + cost.toLocaleString('en-IN') + '*\n' +
-            '• *Own Cash Spent for Spares:* *₹' + cash.toLocaleString('en-IN') + '*\n' +
+            '• *Fuel Expense:* *₹' + cost.toLocaleString('en-IN') + '*\n' +
+            '• *Amount Spent on Purchased Items:* *₹' + cash.toLocaleString('en-IN') + '*\n' +
             '• *Total Amount Claimed:* *₹' + (cost + cash).toLocaleString('en-IN') + '*';
         }
-        window.copyTextToClipboard(text, null, '✅ Petrol Conveyance Claim Message copied to clipboard!\n\nYou can now paste it directly into WhatsApp for your Reporting Head.');
+        window.copyTextToClipboard(text, null, '✅ Fuel and Expense Report copied to clipboard!\n\nYou can now paste it directly into WhatsApp for your Reporting Head.');
       } catch(err) {
         console.error('[COPY CONVEYANCE CLAIM ERROR]', err);
       }

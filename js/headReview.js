@@ -66,7 +66,7 @@
         + fact('Distance one way', km) + fact('Travel amount', money(call.conveyanceCost))
         + (call.materialsUsed ? fact('Parts replaced', call.materialsUsed) : '')
         + (call.missingMaterials ? fact('Parts still missing', call.missingMaterials) : '')
-        + (Number(call.ownCashSpent) > 0 ? fact('Own money spent', money(call.ownCashSpent) + (call.ownCashReason ? ' for ' + call.ownCashReason : '')) : '')
+        + (Number(call.ownCashSpent) > 0 ? fact('Amount spent', money(call.ownCashSpent)) + fact('Purchased items', call.ownCashReason) : '')
         + '</dl>');
 
       const proof = sec(2, 'Proof', '<p class="lg-sec-help">' + photos.length + ' site photo(s). HM signed report ' + (call.hmSignedSheet ? 'attached.' : 'missing.') + ' Tap a photo to see it large.</p>'

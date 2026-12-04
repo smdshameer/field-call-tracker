@@ -18,8 +18,6 @@
 
   const BLUE = 'FF1565D8', GREEN = 'FF166534', GOLD = 'FFE8A317', BRICK = 'FFB42318', INK = 'FF1C2430', GREY = 'FF5B6573', PAPER = 'FFF5F7F6', WHITE = 'FFFFFFFF';
   const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
-  const line = { style: 'thin', color: { argb: 'FFD5DBE3' } };
-  const BORDER = { top: line, bottom: line, left: line, right: line };
   // status -> [background, text]
   const STATUS_STYLE = {
     'Completed': ['FFE3F1E7', GREEN], 'In Progress': ['FFE4EEFB', 'FF0F4C9E'], 'Not Started': ['FFFCF0D5', 'FF7A5200'],
@@ -71,92 +69,120 @@
     Object.assign(cell, style);
   }
 
+  // soft table style: light heading with a coloured underline, hairlines between rows, no boxed grid
+  const hair = { style: 'thin', color: { argb: 'FFE3E7ED' } };
+  const ROW = { bottom: hair };
+  const ZERO = '#,##0;-#,##0;"–"';
+
   function header(row, color) {
-    row.height = 30;
+    row.height = 32;
     row.eachCell((cell) => {
       cell.font = { bold: true, color: { argb: WHITE } };
-      cell.fill = fill(color || BLUE);
-      cell.border = BORDER;
-      cell.alignment = { vertical: 'middle', wrapText: true };
+      cell.fill = fill(INK);
+      cell.border = { bottom: { style: 'thick', color: { argb: color || BLUE } }, right: { style: 'thin', color: { argb: 'FF3A4553' } } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     });
   }
 
   function pageSetup(ws, extra) {
-    ws.pageSetup = Object.assign({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 } }, extra);
+    ws.pageSetup = Object.assign({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.6, header: 0.2, footer: 0.3 } }, extra);
     ws.headerFooter = { oddFooter: '&L&8KS Smart Solutions - Field call report&R&8Page &P of &N' };
   }
 
-  // a heading band across A:H
+  // The dashboard is a grey page (columns A and J are margins) with white panels in B:I
+  function merged(ws, r, from, to, value, style) {
+    ws.mergeCells(r, from, r, to);
+    paint(ws.getCell(r, from), value, style);
+  }
+
   function section(ws, r, text) {
-    ws.mergeCells(r, 1, r, 8);
-    paint(ws.getCell(r, 1), text, { font: { bold: true, size: 12, color: { argb: INK } }, border: { bottom: { style: 'medium', color: { argb: BLUE } } }, alignment: { vertical: 'bottom' } });
-    ws.getRow(r).height = 24;
+    merged(ws, r, 2, 9, text, { fill: fill(PAPER), font: { bold: true, size: 13, color: { argb: INK } }, alignment: { vertical: 'middle' } });
+    ws.getRow(r).height = 30;
   }
 
   // four KPI cards per row: label, big number, short note
-  const CARD_SPANS = [[1, 1], [2, 3], [4, 5], [6, 8]];
+  const CARD_SPANS = [[2, 2], [3, 4], [5, 6], [7, 9]];
   function cards(ws, r, list) {
-    [18, 36, 18].forEach((h, i) => { ws.getRow(r + i).height = h; });
+    [24, 40, 22].forEach((h, i) => { ws.getRow(r + i).height = h; });
+    const gap = { style: 'thick', color: { argb: PAPER } };
     list.forEach(([label, value, fmt, note, color], i) => {
       const [from, to] = CARD_SPANS[i];
-      const side = { style: 'medium', color: { argb: WHITE } };
+      const accent = { style: 'thick', color: { argb: color } };
       [
-        [label, { size: 10, bold: true, color: { argb: GREY } }, { top: { style: 'thick', color: { argb: color } } }],
-        [value, { size: 22, bold: true, color: { argb: color === GOLD ? 'FF7A5200' : color } }, {}],
-        [note, { size: 9, color: { argb: GREY } }, {}]
-      ].forEach(([v, font, border], k) => {
-        ws.mergeCells(r + k, from, r + k, to);
-        paint(ws.getCell(r + k, from), v, { font, fill: fill(PAPER), border: Object.assign({ left: side, right: side }, border), alignment: { horizontal: 'center', vertical: 'middle' } });
+        [label, { size: 9, bold: true, color: { argb: GREY } }, 'bottom', { top: accent }],
+        [value, { size: 24, bold: true, color: { argb: INK } }, 'middle', {}],
+        [note, { size: 9, color: { argb: GREY } }, 'top', {}]
+      ].forEach(([v, font, vertical, border], k) => {
+        merged(ws, r + k, from, to, v, { font, fill: fill(WHITE), border: Object.assign({ left: gap, right: gap }, border), alignment: { horizontal: 'center', vertical } });
         if (k === 1) ws.getCell(r + k, from).numFmt = fmt;
       });
     });
   }
 
+  // heading row of a dashboard table
+  function panelHead(ws, r) {
+    ws.getRow(r).height = 24;
+    for (let i = 2; i <= 9; i++) {
+      Object.assign(ws.getCell(r, i), {
+        fill: fill('FFE9EEF6'), font: { bold: true, size: 10, color: { argb: INK } },
+        border: { bottom: { style: 'medium', color: { argb: BLUE } } },
+        alignment: { vertical: 'middle', horizontal: i === 2 ? 'left' : 'center', indent: i === 2 ? 1 : 0 }
+      });
+    }
+  }
+
+  const panelCell = (i, extra) => Object.assign({ fill: fill(WHITE), border: ROW, alignment: { vertical: 'middle', horizontal: i === 2 ? 'left' : 'center', indent: i === 2 ? 1 : 0 } }, extra);
+
   // Name | Calls | Share | bar
   function shareTable(ws, r, title, rows, total) {
-    [title, 'Calls', 'Share'].forEach((v, i) => { ws.getCell(r, i + 1).value = v; });
-    ws.mergeCells(r, 4, r, 8);
-    ws.getCell(r, 4).value = 'Chart';
-    header(ws.getRow(r));
-    rows.forEach(([name, n, color, bg]) => {
+    [title, 'Calls', 'Share'].forEach((v, i) => { ws.getCell(r, i + 2).value = v; });
+    merged(ws, r, 5, 9, '', {});
+    panelHead(ws, r);
+    rows.forEach(([name, n, color]) => {
       r++;
+      ws.getRow(r).height = 20;
       const share = total ? n / total : 0;
-      ws.mergeCells(r, 4, r, 8);
-      paint(ws.getCell(r, 1), name, { border: BORDER, fill: fill(bg || WHITE), font: { bold: true, color: { argb: color } } });
-      paint(ws.getCell(r, 2), n, { border: BORDER, numFmt: FMT.int });
-      paint(ws.getCell(r, 3), share, { border: BORDER, numFmt: FMT.pct });
-      paint(ws.getCell(r, 4), '█'.repeat(n ? Math.max(1, Math.round(share * 40)) : 0), { border: BORDER, font: { color: { argb: color } } });
+      paint(ws.getCell(r, 2), name, panelCell(2));
+      paint(ws.getCell(r, 3), n, panelCell(3, { numFmt: ZERO, font: { bold: true } }));
+      paint(ws.getCell(r, 4), share, panelCell(4, { numFmt: FMT.pct, font: { color: { argb: GREY } } }));
+      merged(ws, r, 5, 9, '▇'.repeat(n ? Math.max(1, Math.round(share * 40)) : 0), { fill: fill(WHITE), border: ROW, font: { size: 10, color: { argb: color } }, alignment: { vertical: 'middle', indent: 1 } });
     });
     return r + 2;
   }
 
   // Name | Total | one column per status | Done %, with a totals row
   function groupTable(ws, r, title, calls, key) {
-    [title, 'Total', ...STATUSES, 'Done %'].forEach((v, i) => { ws.getCell(r, i + 1).value = v; });
-    header(ws.getRow(r));
-    const put = (name, list, style) => {
+    [title, 'Total', ...STATUSES, 'Done %'].forEach((v, i) => { ws.getCell(r, i + 2).value = v; });
+    panelHead(ws, r);
+    const put = (name, list, total) => {
       r++;
+      ws.getRow(r).height = 20;
       const done = list.filter((c) => status(c) === 'Completed').length;
-      [name, list.length, ...STATUSES.map((s) => list.filter((c) => status(c) === s).length), list.length ? done / list.length : 0]
-        .forEach((v, i) => paint(ws.getCell(r, i + 1), v, Object.assign({ border: BORDER, numFmt: i === 7 ? FMT.pct : i ? FMT.int : '@' }, style)));
+      const rate = list.length ? done / list.length : 0;
+      [name, list.length, ...STATUSES.map((s) => list.filter((c) => status(c) === s).length), rate].forEach((v, i) => {
+        const style = panelCell(i + 2, { numFmt: i === 7 ? FMT.pct : i ? ZERO : '@', font: { bold: total || i === 1, color: { argb: INK } } });
+        if (i === 7) style.font = { bold: true, color: { argb: rate >= 0.75 ? GREEN : rate >= 0.4 ? 'FF7A5200' : BRICK } };
+        if (total) Object.assign(style, { fill: fill('FFF0F3F8'), border: { top: { style: 'thin', color: { argb: INK } }, bottom: { style: 'thin', color: { argb: INK } } } });
+        paint(ws.getCell(r, i + 2), v, style);
+      });
     };
-    count(calls, key).forEach(([name, list], i) => put(name, list, i % 2 ? { fill: fill(PAPER) } : {}));
-    put('Total', calls, { fill: fill('FFE4EEFB'), font: { bold: true } });
+    count(calls, key).forEach(([name, list]) => put(name, list));
+    put('Total', calls, true);
     return r + 2;
   }
 
   function dashboard(wb, calls, opts) {
     const ws = wb.addWorksheet('Dashboard', { views: [{ showGridLines: false }], properties: { tabColor: { argb: BLUE } } });
-    [30, 15, 15, 15, 15, 12, 12, 12].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+    [3, 30, 14, 14, 14, 14, 13, 13, 13, 3].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
     pageSetup(ws);
 
-    const band = (r, text, size, height) => {
-      ws.mergeCells(r, 1, r, 8);
-      paint(ws.getCell(r, 1), text, { fill: fill(BLUE), font: { bold: size > 12, size, color: { argb: WHITE } }, alignment: { vertical: 'middle', indent: 1 } });
+    ws.getRow(1).height = 10;
+    const band = (r, text, font, height, vertical, border) => {
+      merged(ws, r, 2, 9, text, { fill: fill(INK), font, alignment: { vertical, indent: 2 }, border });
       ws.getRow(r).height = height;
     };
-    band(1, 'KS Smart Solutions - Field call report', 18, 36);
-    band(2, 'Generated ' + new Date().toLocaleString('en-IN') + (opts.who ? ' for ' + opts.who : ''), 10, 20);
+    band(2, 'Field call report', { bold: true, size: 22, color: { argb: WHITE } }, 40, 'bottom');
+    band(3, 'KS Smart Solutions  |  Generated ' + new Date().toLocaleString('en-IN') + (opts.who ? ' for ' + opts.who : ''), { size: 10, color: { argb: 'FFC9D1DD' } }, 24, 'middle', { bottom: { style: 'thick', color: { argb: GOLD } } });
 
     const total = calls.length;
     const done = calls.filter((c) => status(c) === 'Completed').length;
@@ -166,25 +192,28 @@
     const km = sum('distanceKm'), fuel = sum('conveyanceCost'), spent = sum('ownCashSpent');
     const avgAge = open.length ? open.reduce((a, c) => a + num(c.ageDays), 0) / open.length : 0;
 
-    cards(ws, 4, [
+    ws.getRow(4).height = 14;
+    cards(ws, 5, [
       ['Total calls', total, FMT.int, new Set(calls.map((c) => c.udise || c.schoolName)).size + ' schools', BLUE],
       ['Completed', done, FMT.int, 'Closed tickets', GREEN],
       ['Open calls', open.length, FMT.int, 'Not yet completed or cancelled', GOLD],
       ['Completion rate', total ? done / total : 0, FMT.pct, done + ' of ' + total + ' calls', GREEN]
     ]);
-    cards(ws, 8, [
+    ws.getRow(8).height = 12;
+    cards(ws, 9, [
       ['Open over 7 days', old, FMT.int, 'Average open age ' + Math.round(avgAge) + ' days', BRICK],
-      ['Distance', km, FMT.km, 'Kilometres from base', BLUE],
+      ['Distance (km)', km, FMT.km, 'From base', BLUE],
       ['Conveyance', fuel, FMT.rupees, 'Fuel cost', BLUE],
       ['Fuel and expenses', money(fuel + spent), FMT.rupees, 'Includes ₹' + spent.toLocaleString('en-IN') + ' amount spent', INK]
     ]);
 
     let r = 12;
     section(ws, r, 'Calls by status');
-    r = shareTable(ws, r + 1, 'Status', STATUSES.map((s) => [s, calls.filter((c) => status(c) === s).length, STATUS_STYLE[s][1], STATUS_STYLE[s][0]]), total);
+    r = shareTable(ws, r + 1, 'Status', STATUSES.map((s) => [s, calls.filter((c) => status(c) === s).length, STATUS_STYLE[s][1]]), total);
 
+    ws.getRow(r - 1).addPageBreak(); // keeps the age table whole when printed
     section(ws, r, 'Age of open calls');
-    const ages = [['0 to 2 days', 0, 2, GREEN], ['3 to 7 days', 3, 7, BLUE], ['8 to 30 days', 8, 30, 'FF7A5200'], ['Over 30 days', 31, Infinity, BRICK]];
+    const ages = [['0 to 2 days', 0, 2, GREEN], ['3 to 7 days', 3, 7, BLUE], ['8 to 30 days', 8, 30, GOLD], ['Over 30 days', 31, Infinity, BRICK]];
     r = shareTable(ws, r + 1, 'Age', ages.map(([name, lo, hi, color]) => [name, open.filter((c) => { const a = Math.floor(num(c.ageDays)); return a >= lo && a <= hi; }).length, color]), open.length);
 
     const groups = [['District', 'district'], ['Block', 'block'], ['Category', 'category']];
@@ -192,46 +221,67 @@
       section(ws, r, 'Calls by ' + title.toLowerCase());
       r = groupTable(ws, r + 1, title, calls, key);
     });
+
+    // grey page behind everything that is not already a panel
+    for (let row = 1; row <= r; row++) {
+      for (let col = 1; col <= 10; col++) {
+        const cell = ws.getCell(row, col);
+        if (!cell.fill || !cell.fill.fgColor) cell.style = Object.assign({}, cell.style, { fill: fill(PAPER) });
+      }
+    }
+  }
+
+  const CENTRED = new Set(['#', 'UDISE', '611001 Zone', 'Ticket Raised On', 'Age (Days)', 'Status', 'Date Closed', 'Ticket Number', 'Contact No.']);
+
+  // data rows of a list sheet, with the status shown as a coloured tag and old open calls in red
+  function listRow(ws, cols, c, n, color) {
+    const row = ws.addRow(cols.map(([, , value]) => value(c)));
+    row.height = 22;
+    row.eachCell({ includeEmpty: true }, (cell, i) => {
+      const [name, , , numFmt] = cols[i - 1];
+      cell.border = { bottom: hair, right: hair };
+      cell.alignment = { vertical: 'middle', horizontal: CENTRED.has(name) ? 'center' : undefined, wrapText: true };
+      if (n % 2) cell.fill = fill(PAPER);
+      if (numFmt) cell.numFmt = numFmt;
+      if (name === 'Status') {
+        const [bg, fg] = STATUS_STYLE[status(c)] || STATUS_STYLE['Not Started'];
+        cell.fill = fill(bg);
+        cell.font = { bold: true, color: { argb: fg } };
+      }
+      if (name === 'Age (Days)' && isOpen(c) && num(c.ageDays) > 7) cell.font = { bold: true, color: { argb: BRICK } };
+    });
+    // long text needs a taller row: Excel does not grow rows by itself in a generated file
+    const lines = Math.max(...cols.map(([, width, value]) => Math.ceil(String(value(c) instanceof Date ? '' : value(c)).length / (width * 1.1)) || 1));
+    row.height = Math.max(22, Math.min(lines, 8) * 15 + 4);
+    return row;
+  }
+
+  function listSheet(wb, name, color, cols, calls, extra) {
+    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', xSplit: extra.xSplit || 0, ySplit: 1, showGridLines: false }], properties: { tabColor: { argb: color } } });
+    ws.columns = cols.map(([n, width]) => ({ header: n, width }));
+    pageSetup(ws, Object.assign({ printTitlesRow: '1:1' }, extra.page));
+    header(ws.getRow(1), color);
+    return ws;
   }
 
   function tracker(wb, calls, opts) {
-    const ws = wb.addWorksheet('Call Tracker', { views: [{ state: 'frozen', xSplit: 4, ySplit: 1 }] });
-    ws.columns = COLUMNS.map(([name, width]) => ({ header: name, width }));
-    pageSetup(ws, { printTitlesRow: '1:1', paperSize: 8 }); // A3: too many columns for A4
-    header(ws.getRow(1));
+    // A3: too many columns for A4
+    const ws = listSheet(wb, 'Call Tracker', BLUE, COLUMNS, calls, { xSplit: 4, page: { paperSize: 8 } });
     calls.forEach((c, n) => {
-      const row = ws.addRow(COLUMNS.map(([, , value]) => value(c)));
-      row.eachCell({ includeEmpty: true }, (cell, i) => {
-        cell.border = BORDER;
-        cell.alignment = { vertical: 'top', wrapText: true };
-        if (n % 2) cell.fill = fill(PAPER);
-        if (COLUMNS[i - 1][3]) cell.numFmt = COLUMNS[i - 1][3];
-      });
-      const [bg, color] = STATUS_STYLE[status(c)] || STATUS_STYLE['Not Started'];
-      Object.assign(row.getCell(colNo('Status')), { fill: fill(bg), font: { bold: true, color: { argb: color } } });
-      if (isOpen(c) && num(c.ageDays) > 7) row.getCell(colNo('Age (Days)')).font = { bold: true, color: { argb: BRICK } };
+      const row = listRow(ws, COLUMNS, c, n);
       // how the km was worked out (exact road / estimate / typed)
       if (c.distanceSource && opts.describeDistance) row.getCell(colNo('Distance from Base (km)')).note = opts.describeDistance(c.distanceSource);
     });
     ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, calls.length + 1), column: COLUMNS.length } };
   }
 
-  // a plain list sheet made of some of the Call Tracker columns, with optional totals
-  function listSheet(wb, name, color, names, calls, totals) {
-    const cols = names.map((n) => COLUMNS[colNo(n) - 1]);
-    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }], properties: { tabColor: { argb: color } } });
-    ws.columns = cols.map(([n, width]) => ({ header: n, width }));
-    pageSetup(ws, { printTitlesRow: '1:1' });
-    header(ws.getRow(1), color);
-    const style = (row, extra) => row.eachCell({ includeEmpty: true }, (cell, i) => {
-      Object.assign(cell, { border: BORDER, alignment: { vertical: 'top', wrapText: true } }, extra);
-      if (cols[i - 1][3]) cell.numFmt = cols[i - 1][3];
-    });
-    calls.forEach((c, n) => style(ws.addRow(cols.map(([, , value]) => value(c))), n % 2 ? { fill: fill(PAPER) } : {}));
-    if (!calls.length) { ws.addRow(['No calls']); return; }
-    if (!totals) return;
-    const row = ws.addRow(cols.map(([n, , value], i) => (totals.includes(n) ? money(calls.reduce((a, c) => a + num(value(c)), 0)) : i ? '' : 'Total')));
-    style(row, { fill: fill('FFE4EEFB'), font: { bold: true } });
+  // open calls, oldest first
+  function pending(wb, calls) {
+    const cols = ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Issue / Description', 'Status', 'Age (Days)', 'If Incomplete — Reason'].map((n) => COLUMNS[colNo(n) - 1]);
+    const open = calls.filter(isOpen).sort((a, b) => num(b.ageDays) - num(a.ageDays));
+    const ws = listSheet(wb, 'Pending summary', BRICK, cols, open, {});
+    open.forEach((c, n) => listRow(ws, cols, c, n));
+    if (!open.length) ws.addRow(['No calls']);
   }
 
   function build(ExcelJS, calls, opts) {
@@ -241,13 +291,7 @@
 
     dashboard(wb, calls, opts);
     tracker(wb, calls, opts);
-    listSheet(wb, 'Pending summary', BRICK,
-      ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Issue / Description', 'Status', 'Age (Days)', 'If Incomplete — Reason'],
-      calls.filter(isOpen).sort((a, b) => num(b.ageDays) - num(a.ageDays)));
-    listSheet(wb, 'Expense summary', GREEN,
-      ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Date Closed', 'Distance from Base (km)', 'Conveyance Cost (₹)', 'Amount Spent (₹)', 'Purchased Items'],
-      calls.filter((c) => num(c.distanceKm) || num(c.conveyanceCost) || num(c.ownCashSpent)),
-      ['Distance from Base (km)', 'Conveyance Cost (₹)', 'Amount Spent (₹)']);
+    pending(wb, calls);
     return wb;
   }
 

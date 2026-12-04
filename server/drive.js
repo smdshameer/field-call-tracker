@@ -1,6 +1,7 @@
 // Photos in the Reporting Head's Google Drive, filed by date, district and ticket.
-// Switched on only when the Worker secrets GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REFRESH_TOKEN exist
-// (tools/connect-drive.mjs). Without them, or whenever Drive fails, photos stay in KV exactly as before.
+// Needs the Worker secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET once (tools/connect-drive.mjs); after that the
+// Reporting Head connects or changes the Google account with a button. Tokens are stored encrypted in KV drive_accounts.
+// Earlier accounts are remembered so their photos still open. Without an account, or when Drive fails, photos stay in KV.
 // Free-plan rules: no KV write per photo (files are found again by a hash tag), and at most 50 outside requests a run.
 // The drive.file permission lets the app see only the files it made itself.
 import { Buffer } from "node:buffer";
@@ -13,7 +14,73 @@ const ROOT_NAME = "Field Call Photos";
 const MAX_UPLOAD = 5 * 1024 * 1024;   // Google's limit for a one-request upload
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export const driveConfigured = (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_REFRESH_TOKEN);
+export const driveAppReady = (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+
+// ---------- connected accounts ----------
+const ACCOUNTS = "drive_accounts";   // { current: email | "", list: [{ email, token (encrypted), at }] }
+const b64 = (bytes) => Buffer.from(bytes).toString("base64url");
+const secretKey = async (env) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", new TextEncoder().encode("drive:" + env.AUTH_SECRET)), "AES-GCM", false, ["encrypt", "decrypt"]);
+async function seal(env, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  return b64(iv) + "." + b64(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await secretKey(env), new TextEncoder().encode(text)));
+}
+async function unseal(env, sealed) {
+  const [iv, data] = sealed.split(".").map((p) => Buffer.from(p, "base64url"));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, await secretKey(env), data));
+}
+const readAccounts = async (env) => (await env.CALLS_KV.get(ACCOUNTS, { type: "json" })) || { current: "", list: [] };
+
+export async function driveInfo(env) {
+  const a = await readAccounts(env);
+  return { ready: driveAppReady(env), email: a.current, earlier: a.list.map((x) => x.email).filter((e) => e !== a.current) };
+}
+
+/** Where new photos go from now on ("" = nowhere: keep them in Cloudflare). Old accounts stay readable. */
+export async function setCurrentAccount(env, email, refreshToken) {
+  const a = await readAccounts(env);
+  if (refreshToken) {
+    a.list = [{ email, token: await seal(env, refreshToken), at: Date.now() }, ...a.list.filter((x) => x.email !== email)];
+  }
+  a.current = email;
+  await env.CALLS_KV.put(ACCOUNTS, JSON.stringify(a));
+  await env.CALLS_KV.delete("drive_status");
+}
+
+// ---------- Google's sign-in page ----------
+const sign = async (env, text) => {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AUTH_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode("drive-connect:" + text)));
+};
+
+export async function connectLink(env, origin, hint) {
+  const until = String(Date.now() + 10 * 60 * 1000);
+  return "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID, redirect_uri: origin + "/api/drive/callback", response_type: "code",
+    scope: "openid email https://www.googleapis.com/auth/drive.file", access_type: "offline", prompt: "consent select_account",
+    state: until + "." + (await sign(env, until)), ...(hint ? { login_hint: hint } : {})
+  });
+}
+
+/** Google sends the person back here. Returns the connected email, or throws with a readable reason. */
+export async function finishConnect(env, url) {
+  const [until, mac] = String(url.searchParams.get("state") || "").split(".");
+  if (!(Number(until) > Date.now()) || mac !== (await sign(env, until))) throw new Error("This sign-in link has expired. Press Connect again.");
+  const code = url.searchParams.get("code");
+  if (!code) throw new Error("Google did not give permission.");
+  const send = env.DRIVE_FETCH || ((u, init) => fetch(u, init));
+  const res = await send("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + "/api/drive/callback", grant_type: "authorization_code" }).toString()
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!data.refresh_token) throw new Error("Google did not complete the sign-in (" + (data.error || res.status) + ").");
+  if (!String(data.scope || "").includes("drive.file")) throw new Error("Permission for Google Drive was not ticked. Press Connect again and allow it.");
+  let email = "";
+  try { email = JSON.parse(Buffer.from(String(data.id_token).split(".")[1], "base64url").toString()).email || ""; } catch (e) {}
+  if (!email) throw new Error("Google did not say which account this is.");
+  await setCurrentAccount(env, email, data.refresh_token);
+  return email;
+}
 const md5 = (bytes) => createHash("md5").update(bytes).digest("hex");
 const tag = (text) => createHash("sha1").update(text).digest("hex");
 const clean = (v, n) => String(v || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
@@ -35,24 +102,38 @@ export function ticketPlace(call, now = Date.now()) {
 }
 
 const folderIds = new Map();   // memory of this Worker instance only
-let token = { for: "", value: "", until: 0 };
-export function forgetDriveMemory() { folderIds.clear(); token = { for: "", value: "", until: 0 }; }
+const tokens = new Map();
+export function forgetDriveMemory() { folderIds.clear(); tokens.clear(); }
 
-/** One run's connection to Drive. `budget` keeps within the free plan's outside requests. */
-export function openDrive(env, budget = 40) {
+/**
+ * One run's connection to Drive, or null when no account was ever connected. `budget` keeps within the free plan's
+ * outside requests. New photos go to the current account; reading looks in the earlier ones too.
+ */
+export async function openDrive(env, budget = 40) {
+  if (!driveAppReady(env)) return null;
+  const a = await readAccounts(env);
+  const list = [];
+  for (const x of [...a.list].sort((p, q) => (q.email === a.current) - (p.email === a.current))) {
+    try { list.push({ email: x.email, refresh: await unseal(env, x.token) }); } catch (e) { /* AUTH_SECRET changed: connect again */ }
+  }
+  if (env.GOOGLE_REFRESH_TOKEN) list.push({ email: "", refresh: env.GOOGLE_REFRESH_TOKEN });
+  if (!list.length) return null;
+  const writer = list.find((x) => x.email === a.current) || (env.GOOGLE_REFRESH_TOKEN && !a.list.length ? list[0] : null);
   const send = env.DRIVE_FETCH || ((url, init) => fetch(url, init));
   let used = 0;
-  async function call(url, init = {}) {
+  async function call(account, url, init = {}) {
     if (++used > budget) throw new Error("Too many photos in one save: the rest will be moved later");
-    if (token.for !== env.GOOGLE_REFRESH_TOKEN || Date.now() > token.until) {
+    let token = tokens.get(account.refresh);
+    if (!token || Date.now() > token.until) {
       used++;
       const res = await send("https://oauth2.googleapis.com/token", {
         method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: env.GOOGLE_REFRESH_TOKEN, grant_type: "refresh_token" }).toString()
+        body: new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: account.refresh, grant_type: "refresh_token" }).toString()
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.access_token) throw new Error("Google sign-in failed: " + (data.error || res.status) + ". Connect Drive again.");
-      token = { for: env.GOOGLE_REFRESH_TOKEN, value: data.access_token, until: Date.now() + ((data.expires_in || 3600) - 120) * 1000 };
+      token = { value: data.access_token, until: Date.now() + ((data.expires_in || 3600) - 120) * 1000 };
+      tokens.set(account.refresh, token);
     }
     const res = await send(url, { ...init, headers: { ...(init.headers || {}), Authorization: "Bearer " + token.value } });
     if (!res.ok) {
@@ -61,27 +142,27 @@ export function openDrive(env, budget = 40) {
     }
     return res;
   }
-  const search = async (q) => (await (await call(API + "?fields=files(id,size,md5Checksum,mimeType)&pageSize=1&q=" + encodeURIComponent(q + " and trashed=false"))).json()).files[0] || null;
-  const byTag = (key, value) => search("appProperties has { key='" + key + "' and value='" + value + "' }");
+  const search = async (account, q) => (await (await call(account, API + "?fields=files(id,size,md5Checksum,mimeType)&pageSize=1&q=" + encodeURIComponent(q + " and trashed=false"))).json()).files[0] || null;
+  const byTag = (account, key, value) => search(account, "appProperties has { key='" + key + "' and value='" + value + "' }");
 
   async function folder(path) {
-    const id = tag(path.join("/"));
-    if (folderIds.has(id)) return folderIds.get(id);
-    let found = await byTag("path", id);
+    const id = tag(path.join("/")), memo = writer.refresh + id;
+    if (folderIds.has(memo)) return folderIds.get(memo);
+    let found = await byTag(writer, "path", id);
     if (!found) {
       const parent = path.length > 1 ? await folder(path.slice(0, -1)) : null;
-      const res = await call(API + "?fields=id", {
+      const res = await call(writer, API + "?fields=id", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: path[path.length - 1], mimeType: FOLDER, appProperties: { path: id }, ...(parent ? { parents: [parent] } : {}) })
       });
       found = await res.json();
     }
-    folderIds.set(id, found.id);
+    folderIds.set(memo, found.id);
     return found.id;
   }
 
   return {
-    find: (hash) => byTag("sha256", hash),
+    canSave: !!writer,
     /** Stores one photo and checks that Drive holds exactly these bytes. `hash` is the one in the ticket's reference. */
     async put(hash, data, place, label) {
       const m = /^data:([^;,]*)[^,]*;base64,/.exec(data);
@@ -89,7 +170,8 @@ export function openDrive(env, budget = 40) {
       const mime = m[1] || "application/octet-stream";
       const bytes = Buffer.from(data.slice(m[0].length), "base64");
       if (bytes.length > MAX_UPLOAD) throw new Error("File too large for Drive upload");
-      let file = await byTag("sha256", hash);   // a save that is sent again must not upload twice
+      if (!writer) throw new Error("No Google Drive account is chosen");
+      let file = await byTag(writer, "sha256", hash);   // a save that is sent again must not upload twice
       if (!file) {
         const parent = await folder(place.folders);
         const ext = mime === "application/pdf" ? "pdf" : (mime.split("/")[1] || "bin").replace("jpeg", "jpg");
@@ -99,17 +181,24 @@ export function openDrive(env, budget = 40) {
           Buffer.from("--" + b + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(meta) + "\r\n--" + b + "\r\nContent-Type: " + mime + "\r\n\r\n"),
           bytes, Buffer.from("\r\n--" + b + "--")
         ]);
-        file = await (await call(UPLOAD, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body })).json();
+        file = await (await call(writer, UPLOAD, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body })).json();
       }
       if (Number(file.size) !== bytes.length || file.md5Checksum !== md5(bytes)) throw new Error("Google Drive copy does not match the photo");
       return file.id;
     },
     /** The stored file as a streaming response, or null. */
     async get(hash) {
-      const file = await byTag("sha256", hash);
-      if (!file) return null;
-      const res = await call(API + "/" + file.id + "?alt=media");
-      return { type: file.mimeType || "application/octet-stream", body: res.body };
+      let problem = null;
+      for (const account of list) {
+        try {
+          const file = await byTag(account, "sha256", hash);
+          if (!file) continue;
+          const res = await call(account, API + "/" + file.id + "?alt=media");
+          return { type: file.mimeType || "application/octet-stream", body: res.body };
+        } catch (e) { problem = e; }
+      }
+      if (problem) throw problem;
+      return null;
     }
   };
 }

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert";
 import { createHash } from "node:crypto";
-import { ticketPlace, indiaDate, forgetDriveMemory } from "../server/drive.js";
+import { ticketPlace, indiaDate, forgetDriveMemory, connectLink, finishConnect, driveInfo, setCurrentAccount } from "../server/drive.js";
 import { extractPhotos, readPhoto, moveToDrive } from "../server/photos.js";
 import { handleAuthRoutes } from "../server/auth.js";
 
@@ -109,4 +109,38 @@ test("the backup tool can fetch a Drive photo with the seed secret and rebuild i
   const res = await get({ "X-Seed-Secret": "seed" });
   const rebuilt = "data:" + res.headers.get("X-Photo-Type") + ";base64," + Buffer.from(await res.arrayBuffer()).toString("base64");
   assert.equal("photo:" + createHash("sha256").update(rebuilt).digest("hex"), ref);
+});
+
+test("the head connects with a button; changing account keeps older photos readable", async () => {
+  const drives = { one: world(), two: world() };
+  const w = drives.one;
+  delete w.env.GOOGLE_REFRESH_TOKEN;
+  w.env.AUTH_SECRET = "s".repeat(32);
+  const idToken = (email) => "x." + Buffer.from(JSON.stringify({ email })).toString("base64url") + ".y";
+  const first = w.env.DRIVE_FETCH;
+  w.env.DRIVE_FETCH = async (url, init = {}) => {
+    const body = String(init.body || "");
+    if (url.includes("oauth2") && body.includes("authorization_code")) {
+      const who = new URLSearchParams(body).get("code");
+      return new Response(JSON.stringify({ refresh_token: "r-" + who, scope: "https://www.googleapis.com/auth/drive.file", id_token: idToken(who + "@gmail.com") }));
+    }
+    if (url.includes("oauth2")) return new Response(JSON.stringify({ access_token: "a-" + new URLSearchParams(body).get("refresh_token").slice(2), expires_in: 3600 }));
+    const who = String(init.headers.Authorization).slice(9);   // each account has its own files
+    return (who === "two" ? drives.two.env.DRIVE_FETCH : first)(url, init);
+  };
+  const back = async (who, state) => finishConnect(w.env, new URL("https://x/api/drive/callback?code=" + who + "&state=" + state));
+  const state = async () => new URL(await connectLink(w.env, "https://x")).searchParams.get("state");
+  await assert.rejects(back("one", "1.bad"), /expired/);
+  assert.equal(await back("one", await state()), "one@gmail.com");
+  assert.ok(!w.kv.get("drive_accounts").includes("r-one"));   // token is not stored in the clear
+  const old = (await extractPhotos(w.env, [{ id: 1, district: "Salem", sitePhoto: PHOTO }])).calls[0].sitePhoto;
+  await back("two", await state());
+  await extractPhotos(w.env, [{ id: 2, district: "Salem", sitePhoto: SHEET }]);
+  assert.equal(drives.two.files.filter((f) => f.bytes).length, 1);
+  const read = await readPhoto(w.env, old);
+  assert.equal(Buffer.from(await new Response(read.body).arrayBuffer()).toString(), "hello photo");
+  assert.deepEqual((await driveInfo(w.env)).earlier, ["one@gmail.com"]);
+  await setCurrentAccount(w.env, "");
+  await extractPhotos(w.env, [{ id: 3, district: "Salem", sitePhoto: "data:image/jpeg;base64,eno=" }]);
+  assert.equal([...w.kv.keys()].filter((k) => k.startsWith("photo:")).length, 1);
 });

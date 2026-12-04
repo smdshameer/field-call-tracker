@@ -20,7 +20,7 @@ import { diffCalls, appendActivity, loadActivity } from "./activity.js";
 import { schoolCoords } from "./schoolgeo.js";
 import { cleanDefect, loadDefects, addDefects, removeDefect } from "./defects.js";
 import { extractPhotos, photoRefs, readPhoto, moveToDrive, photoStore } from "./photos.js";
-import { driveConfigured } from "./drive.js";
+import { driveInfo, connectLink, finishConnect, setCurrentAccount } from "./drive.js";
 import { applyChanges, repairDuplicateIds, maxCallId } from "./changes.js";
 import { OWNERS_KEY, coveringEngineers, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
@@ -311,6 +311,15 @@ export async function handleAuthRoutes(request, env, url) {
       return J({ success: true, count: out.length });
     }
 
+    // ----- Google sends the browser back here after the sign-in (protected by the signed, 10-minute state) -----
+    if (p === "/api/drive/callback" && m === "GET") {
+      let title = "Google Drive connected", text;
+      try { text = "New photos will be saved to " + (await finishConnect(env, url)) + "."; }
+      catch (e) { title = "Not connected"; text = e.message; }
+      const esc = (v) => String(v).replace(/[<>&"]/g, "");
+      return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title><body style="font:18px/1.5 system-ui;padding:2rem;max-width:30rem;margin:auto"><h2>' + title + '</h2><p>' + esc(text) + '</p><p><a href="/">Back to the app</a></p>', { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+    }
+
     // ----- the computer backup tool fetches photos that live in Drive (seed secret) -----
     if (p.startsWith("/api/admin/photo/") && m === "GET") {
       if (!env.SEED_SECRET || !timingSafeEqual(request.headers.get("X-Seed-Secret") || "", env.SEED_SECRET)) return J({ success: false, error: "Forbidden" }, 403);
@@ -596,7 +605,18 @@ export async function handleAuthRoutes(request, env, url) {
         const store = await photoStore(env);
         const copied = store.all.filter((r) => store.copied.has(r)).length;
         const last = await env.CALLS_KV.get("drive_status", { type: "json" });
-        return J({ success: true, connected: driveConfigured(env), waiting: store.all.length - copied, copied, keepingCopies: env.DRIVE_REMOVE_KV_COPIES !== "1", error: last ? last.error : "", errorAt: last ? last.at : 0 });
+        const info = await driveInfo(env);
+        return J({ success: true, connected: !!info.email, ...info, waiting: store.all.length - copied, copied, keepingCopies: env.DRIVE_REMOVE_KV_COPIES !== "1", error: last ? last.error : "", errorAt: last ? last.at : 0 });
+      }
+      if (p === "/api/drive/connect" && m === "POST") {
+        const info = await driveInfo(env);
+        if (!info.ready) return J({ success: false, error: "The one-time Google setup has not been done yet." }, 400);
+        const body = await request.json().catch(() => ({}));
+        return J({ success: true, url: await connectLink(env, url.origin, String(body.email || "").trim().slice(0, 120)) });
+      }
+      if (p === "/api/drive/disconnect" && m === "POST") {
+        await setCurrentAccount(env, "");
+        return J({ success: true });
       }
       if (p === "/api/drive/move" && m === "POST") {
         const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { calls: [] };

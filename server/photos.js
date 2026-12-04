@@ -3,7 +3,7 @@
 // (server/drive.js), otherwise, or when Drive fails, under the KV key of the same name.
 // Photos are never changed or deleted, so older backups keep pointing at real photos.
 import { Buffer } from "node:buffer";
-import { driveConfigured, openDrive, ticketPlace, noteDriveError } from "./drive.js";
+import { openDrive, ticketPlace, noteDriveError } from "./drive.js";
 
 const REF = /^photo:[0-9a-f]{64}$/;
 const isData = (v) => typeof v === "string" && v.startsWith("data:");
@@ -18,7 +18,8 @@ const hasData = (c) => !!c && (FIELDS.some((f) => isData(c[f])) || (Array.isArra
  */
 export async function extractPhotos(env, calls, done = new Map()) {
   let extracted = 0;
-  const drive = driveConfigured(env) ? openDrive(env) : null;
+  let drive = null, opened = false;
+  const connect = async () => { if (!opened) { opened = true; const d = await openDrive(env); drive = d && d.canSave ? d : null; } };
   const store = async (data, call, label) => {
     if (!isData(data)) return data;
     let ref = done.get(data);
@@ -27,6 +28,7 @@ export async function extractPhotos(env, calls, done = new Map()) {
       const hash = Buffer.from(digest).toString("hex");
       ref = "photo:" + hash;
       let inDrive = false;
+      await connect();
       if (drive) {
         try { await drive.put(hash, data, ticketPlace(call), label); inDrive = true; }
         catch (e) { await noteDriveError(env, e.message); }
@@ -67,9 +69,9 @@ export async function readPhoto(env, ref) {
     const m = /^data:([^;,]*)[^,]*;base64,/.exec(data);
     return m ? served(m[1], Buffer.from(data.slice(m[0].length), "base64")) : null;
   }
-  if (!driveConfigured(env)) return null;
   try {
-    const file = await openDrive(env).get(ref.slice(6));
+    const drive = await openDrive(env);
+    const file = drive && await drive.get(ref.slice(6));
     return file ? served(file.type, file.body) : null;
   } catch (e) {
     await noteDriveError(env, e.message);
@@ -92,12 +94,12 @@ export async function photoStore(env) {
  * The KV copy is deleted only when DRIVE_REMOVE_KV_COPIES is "1" and Drive's size and checksum have matched.
  */
 export async function moveToDrive(env, calls, limit = 6) {
-  if (!driveConfigured(env)) return { moved: 0, connected: false };
+  const drive = await openDrive(env);
+  if (!drive || !drive.canSave) return { moved: 0, connected: false };
   const { all, copied } = await photoStore(env);
   const remove = env.DRIVE_REMOVE_KV_COPIES === "1";
   const owner = new Map();
   for (const c of calls) for (const ref of photoRefs(c)) if (!owner.has(ref)) owner.set(ref, c);
-  const drive = openDrive(env);
   let moved = 0, added = 0, error = "";
   for (const ref of all) {
     if (moved >= limit) break;

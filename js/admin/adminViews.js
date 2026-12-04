@@ -617,12 +617,32 @@
       try {
         const d = await (await window.authStore.authFetch('/api/drive/status', { cache: 'no-store' })).json();
         if (!d.success) throw new Error(d.error);
-        el.textContent = (d.connected ? 'Google Drive is connected.' : 'Google Drive is NOT connected: photos are kept in Cloudflare, which has little free space.') +
+        el.textContent = (d.connected ? 'New photos are saved to the Google Drive of ' + d.email + '.' : 'Google Drive is NOT connected: photos are kept in Cloudflare, which has little free space.') +
+          (d.earlier && d.earlier.length ? ' Older photos are also read from: ' + d.earlier.join(', ') + '.' : '') +
+          (d.ready ? '' : ' One-time setup is still needed before the Connect button appears.') +
           ' Photos only in Cloudflare: ' + d.waiting + '.' + (d.copied ? ' Copied to Drive, Cloudflare copy still kept: ' + d.copied + '.' : '') +
           (d.error ? ' Last problem (' + new Date(d.errorAt).toLocaleString('en-IN') + '): ' + d.error : '');
+        const connect = document.getElementById('adminDriveConnect');
+        if (connect) { connect.style.display = d.ready ? '' : 'none'; connect.querySelector('span').textContent = d.connected ? 'Change Google account' : 'Connect Google Drive'; }
+        const off = document.getElementById('adminDriveOff');
+        if (off) off.style.display = d.connected ? '' : 'none';
         const btn = document.getElementById('adminDriveMove');
         if (btn) btn.style.display = d.connected && d.waiting ? '' : 'none';
       } catch (e) { el.textContent = 'Could not check photo storage.'; }
+    }
+
+    async connectDrive() {
+      try {
+        const d = await (await window.authStore.authFetch('/api/drive/connect', { method: 'POST' })).json();
+        if (!d.success) return alert(d.error);
+        window.location.href = d.url;   // Google's own page: choose the account and allow
+      } catch (e) { alert('Could not start. Check your connection.'); }
+    }
+
+    async disconnectDrive() {
+      if (!confirm('Stop saving new photos to Google Drive? Photos already there still open.')) return;
+      await window.authStore.authFetch('/api/drive/disconnect', { method: 'POST' });
+      this.loadDriveStatus();
     }
 
     async movePhotosToDrive() {
@@ -681,6 +701,8 @@
           '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><thead><tr style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);"><th style="padding: 0.6rem 1rem;">Name</th><th style="padding: 0.6rem 1rem;">Employee ID</th><th style="padding: 0.6rem 1rem;">District</th><th style="padding: 0.6rem 1rem;">Base location (GPS)</th><th style="padding: 0.6rem 1rem;">Login</th><th style="padding: 0.6rem 1rem; text-align: right;">Actions</th></tr></thead><tbody id="adminAccountsBody"><tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">Loading...</td></tr></tbody></table></div></div>' +
         card('Photo storage', 'Where site photos and HM report sheets are kept.',
           '<div style="padding: 0.8rem 0;"><div id="adminDriveStatus" style="font-size: 0.85rem; line-height: 1.5;">Checking...</div>' +
+          '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem;"><button type="button" class="btn btn-primary btn-sm" id="adminDriveConnect" style="display: none;" onclick="window.adminViews.connectDrive()"><i class="fab fa-google-drive"></i> <span>Connect Google Drive</span></button>' +
+          '<button type="button" class="btn btn-outline btn-sm" id="adminDriveOff" style="display: none;" onclick="window.adminViews.disconnectDrive()">Stop using Drive</button></div>' +
           '<button type="button" class="btn btn-outline btn-sm" id="adminDriveMove" style="display: none; margin-top: 0.6rem;" onclick="window.adminViews.movePhotosToDrive()">Copy waiting photos to Drive</button></div>') +
         card('Report heading', 'The first line of every engineer\'s daily WhatsApp report. Engineers no longer type this themselves.',
           row('Company name', 'For example KS Smart Solutions.', '<input type="text" id="setCompanyName" value="' + String(v.company.companyName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">') +

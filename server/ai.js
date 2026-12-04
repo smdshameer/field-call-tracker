@@ -5,7 +5,7 @@
  *  - loading data needs the SEED_SECRET (done by tools/upload-ai-directory.mjs)
  * KV keys: ai_dir:index  (list of {district, file, ais}),  ai_dir:<DISTRICT>  ({district, cols, data})
  */
-import { authenticate, json, timingSafeEqual } from "./auth.js";
+import { authenticate, json, timingSafeEqual, districtKey } from "./auth.js";
 import { getSettings } from "./settings.js";
 
 export const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z]/g, "").replace(/^THE/, "").replace(/KKUDI/g, "KUDI").replace(/KANCHEEPURAM/g, "KANCHIPURAM").replace(/VILLUPURAM|VILUPPURAM/g, "VILUPPURAM");
@@ -14,6 +14,7 @@ export function pickDistrict(index, wanted) {
   const w = norm(wanted);
   if (!w) return null;
   return index.find((d) => norm(d.district) === w) ||
+         index.find((d) => districtKey(d.district) === districtKey(wanted)) ||
          index.find((d) => norm(d.district).includes(w) || w.includes(norm(d.district))) || null;
 }
 

@@ -4,7 +4,7 @@
  * district, the Reporting Head any district. Nothing is stored on the device; it is cleared on logout.
  */
 (function () {
-  const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').replace(/^THE/, '')
+  const norm = (s) => window.districtKey ? window.districtKey(s) : String(s || '').toUpperCase().replace(/[^A-Z]/g, '').replace(/^THE/, '')
     .replace(/KKUDI/g, 'KUDI').replace(/KANCHEEPURAM/g, 'KANCHIPURAM').replace(/VILLUPURAM|VILUPPURAM/g, 'VILUPPURAM');
 
   class AiDirectory {

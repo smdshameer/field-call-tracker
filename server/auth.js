@@ -19,7 +19,8 @@ import { getSettings } from "./settingsStore.js";
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
 import { schoolCoords } from "./schoolgeo.js";
 import { cleanDefect, loadDefects, addDefects, removeDefect } from "./defects.js";
-import { OWNERS_KEY, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
+import { applyChanges, repairDuplicateIds, maxCallId } from "./changes.js";
+import { OWNERS_KEY, coveringEngineers, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
 const CALLS_KEY = "central_db_v2";
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -242,13 +243,31 @@ async function extraDistrictsOf(env, uid) {
 }
 async function nameOf(env, uid) { await extraDistrictsOf(env, uid); return (districtsCache.names && districtsCache.names.get(uid)) || ""; }
 
+/** Activity feed and automatic owners for new tickets, after the list has been saved. Never fails the save. */
+async function afterSave(env, request, session, before, calls) {
+  try {
+    const now = Date.now(), who = await nameOf(env, session.uid);
+    await appendActivity(env, diffCalls(before, calls, who, session.uid, now));
+    // new tickets in a district shared by several engineers get an owner straight away (fewest open tickets)
+    const known = new Set(before.map((c) => c.id));
+    const fresh = calls.filter((c) => !known.has(c.id));
+    if (fresh.length && (await getSettings(env)).values.allocation.auto) {
+      const users = await loadUsers(env);
+      const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+      const geo = await schoolCoords(env, request.url);
+      const given = autoOwnNew(fresh, calls, owners, users, districtKey, (u) => geo.get(String(u || "").trim()) || null);
+      if (given.length) { await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners)); await appendActivity(env, ownerEvents(given, "Auto", "", now)); }
+    }
+  } catch (e) {}
+}
+
 // ---------- router ----------
 /** Returns a Response if this module handles the request, otherwise null. */
 export async function handleAuthRoutes(request, env, url) {
   const enforce = env.AUTH_ENFORCE === "1";
   const p = url.pathname;
   const m = request.method;
-  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners", "/api/allocate", "/api/defects"];
+  const newRoutes = ["/api/login", "/api/signup", "/api/me", "/api/reset-password", "/api/admin/seed", "/api/admin/set-password", "/api/activity", "/api/team", "/api/owners", "/api/allocate", "/api/defects", "/api/calls/changes"];
   const guarded = ["/api/calls", "/api/users", "/api/send-otp"];
 
   if (m === "OPTIONS" && enforce && p.startsWith("/api/")) {
@@ -545,36 +564,41 @@ export async function handleAuthRoutes(request, env, url) {
       return J({ success: refused === 0, version: db.version, changed: 0, refused });
     }
 
+    if (p === "/api/calls/changes" && m === "POST") {
+      const body = await request.json();
+      if (!body || !Array.isArray(body.ops)) return J({ success: false, error: "No changes in the request" }, 400);
+      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
+      const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
+      const done = applyChanges(db.calls, body.ops, { allowed: (d) => !keys || keys.has(districtKey(d)), districtKey });
+      const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
+      const users = await loadUsers(env);
+      const fix = repairDuplicateIds(done.calls, owners, (uid, d) => coveringEngineers(users, d, districtKey).some((u) => u.id === uid));
+      if (fix.ownersChanged) await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners));
+      const next = { version: (db.version || 1) + 1, calls: fix.calls, updatedAt: Date.now() };
+      await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
+      await afterSave(env, request, session, db.calls, fix.calls);
+      return J({ success: true, version: next.version, maxId: maxCallId(next.calls), renumbered: done.renumbered, refused: done.refused, missing: done.missing, repaired: fix.repaired });
+    }
+
     if (p === "/api/calls") {
       const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
       if (m === "GET") {
         const v = parseInt(url.searchParams.get("v") || "-1", 10);
-        if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version });
+        if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version, maxId: maxCallId(db.calls) });
         const calls = callsForSession(db.calls, session, isHead, isHead ? [] : await extraDistrictsOf(env, session.uid));
         const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
         const withOwners = Object.keys(owners).length ? overlayOwners(calls, owners, await loadUsers(env), districtKey) : calls;
-        return J({ success: true, modified: true, version: db.version, calls: withOwners, updatedAt: db.updatedAt });
+        return J({ success: true, modified: true, version: db.version, calls: withOwners, updatedAt: db.updatedAt, maxId: maxCallId(db.calls) });
       }
       if (m === "POST") {
         const body = await request.json();
-        const submitted = stripOwners(Array.isArray(body) ? body : body.calls || []);
+        const list = Array.isArray(body) ? body : body && body.calls;
+        if (!Array.isArray(list)) return J({ success: false, error: "No ticket list in the request" }, 400);
+        const submitted = stripOwners(list);
         const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district, await extraDistrictsOf(env, session.uid));
         const next = { version: (db.version || 1) + 1, calls, updatedAt: Date.now() };
         await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
-        try {
-          const now = Date.now(), who = await nameOf(env, session.uid);
-          await appendActivity(env, diffCalls(db.calls, calls, who, session.uid, now));
-          // new tickets in a district shared by several engineers get an owner straight away (fewest open tickets)
-          const known = new Set(db.calls.map((c) => c.id));
-          const fresh = calls.filter((c) => !known.has(c.id));
-          if (fresh.length && (await getSettings(env)).values.allocation.auto) {
-            const users = await loadUsers(env);
-            const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
-            const geo = await schoolCoords(env, request.url);
-            const given = autoOwnNew(fresh, calls, owners, users, districtKey, (u) => geo.get(String(u || "").trim()) || null);
-            if (given.length) { await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners)); await appendActivity(env, ownerEvents(given, "Auto", "", now)); }
-          }
-        } catch (e) {}
+        await afterSave(env, request, session, db.calls, calls);
         return J({ success: true, version: next.version, count: calls.length, updatedAt: next.updatedAt });
       }
     }

@@ -675,10 +675,10 @@ class WeeklyCallImporter {
 
       // If tracker is empty, directly load all parsed calls
       if (window.appStore.calls.length === 0) {
-        callsToImport.forEach((callData, idx) => {
+        callsToImport.forEach((callData) => {
           const cleanData = { ...callData };
           delete cleanData.isDuplicate;
-          cleanData.id = idx + 1;
+          cleanData.id = window.appStore.nextId();
           window.appStore.calls.push(cleanData);
           addedCount++;
         });
@@ -706,8 +706,11 @@ class WeeklyCallImporter {
 
           if (existingIdx !== -1) {
             const existing = window.appStore.calls[existingIdx];
+            // blank cells in the file must not wipe what is already on the ticket
+            const filled = Object.fromEntries(Object.entries(cleanData).filter(([k, v]) => !((v === '' || v === null || v === undefined || v === 0 || v === false || (Array.isArray(v) && !v.length)) && existing[k])));
             window.appStore.calls[existingIdx] = {
-              ...cleanData,
+              ...existing,
+              ...filled,
               id: existing.id,
               distanceKm: (existing.distanceKm !== null && existing.distanceKm !== undefined) ? existing.distanceKm : cleanData.distanceKm,
               conveyanceCost: (existing.conveyanceCost !== null && existing.conveyanceCost !== undefined) ? existing.conveyanceCost : cleanData.conveyanceCost,
@@ -718,8 +721,7 @@ class WeeklyCallImporter {
             };
             updatedCount++;
           } else {
-            const maxId = window.appStore.calls.length ? Math.max(...window.appStore.calls.map(c => Number(c.id) || 0)) : 0;
-            cleanData.id = maxId + 1;
+            cleanData.id = window.appStore.nextId();
             window.appStore.calls.unshift(cleanData);
             addedCount++;
           }

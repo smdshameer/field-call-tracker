@@ -6,6 +6,19 @@ const STORAGE_KEY = 'NAGAPATTINAM_FIELD_CALLS_V1';
 const SETTINGS_KEY = 'NAGAPATTINAM_TRACKER_SETTINGS_V1';
 const DB_VERSION_KEY = 'KSSMART_CENTRAL_DB_VERSION';
 const CACHE_CALLS_KEY = 'KSSMART_CENTRAL_CACHED_CALLS';
+const PENDING_KEY = 'KSSMART_PENDING_CHANGES_';   // + user id: changes not yet accepted by the server. Kept through sign-out.
+const NOT_COMPARED = ['warnings', 'isDuplicate', 'ipAddress', 'ownerId', 'ownerName', 'clientKey'];
+
+// the removed CCC portal sync left an access token behind, and its bookmarklet put it in the address
+try {
+  ['KS_CCC_JWT_TOKEN', 'KS_CCC_TOKEN_SAVED_AT', 'KS_CCC_TOKEN_USER', 'KS_CCC_LAST_SYNC', 'KS_CCC_UNREAD_COUNT', 'KS_CCC_TICKET_COUNTER'].forEach((k) => localStorage.removeItem(k));
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('token') || url.searchParams.has('ccc_token')) {
+    url.searchParams.delete('token');
+    url.searchParams.delete('ccc_token');
+    window.history.replaceState({}, '', url.pathname + url.search);
+  }
+} catch (e) {}
 
 const defaultSettings = {
   ratePerKm: 5,
@@ -20,6 +33,11 @@ class AppStore {
     this.settings = { ...defaultSettings };
     this.listeners = [];
     this._isSyncing = false;
+    this.maxId = 0;            // highest ticket number on the server, all districts
+    this._base = [];           // the tickets as last saved or loaded, to work out what changed
+    this._pushes = 0;
+    this._retryAt = 0;
+    this._memPending = {};
     this.init();
   }
 
@@ -47,6 +65,8 @@ class AppStore {
         if (Array.isArray(parsed)) {
           this.calls = parsed;
           this.enrichCalls();
+          this._applyPending();
+          this._snapshot();
         }
       }
     } catch (e) {}
@@ -109,6 +129,8 @@ class AppStore {
     if (this._isSyncing) return;
     if (!window.authStore || !window.authStore.getToken()) return; // not signed in: no cloud access
     this._isSyncing = true;
+    const uid = this._userId();
+    const pushes = this._pushes;
 
     const controller = new AbortController();
     const full = force || !this.version;
@@ -129,7 +151,11 @@ class AppStore {
       if (!data || typeof data !== 'object') return;
 
       // If server returned modified: false, client is already in sync with Central DB
-      if (data.modified === false && !force) return;
+      // a save finished while this was on its way: the reply may be older than what was just sent
+      if (pushes !== this._pushes || uid !== this._userId()) return;
+      if (data.maxId) this.maxId = data.maxId;
+
+      if (data.modified === false && !force) { this._sendPending(); return; }
 
       // New data available from Central Database!
       const serverVersion = data.version || 1;
@@ -140,14 +166,15 @@ class AppStore {
       this.version = serverVersion;
       this.calls = serverCalls;
       this.enrichCalls();
+      this._applyPending();   // changes still waiting to be sent stay visible
+      this._snapshot();
 
       // Persist to local storage cache
-      localStorage.setItem(DB_VERSION_KEY, String(this.version));
-      localStorage.setItem(CACHE_CALLS_KEY, JSON.stringify(this.calls));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.calls));
+      this._cacheCalls();
 
       // Notify all UI views to update immediately
       this.notify();
+      this._sendPending();
     } catch (e) {
       clearTimeout(timeoutId);
     } finally {
@@ -155,43 +182,231 @@ class AppStore {
     }
   }
 
-  async saveCalls() {
-    this.enrichCalls();
-    this.notify();
-    return this._pushToCloudNow();
+  _userId() {
+    const u = window.authStore && window.authStore.currentUser;
+    return (u && u.id) || 'signed-in';
   }
 
-  async _pushToCloudNow() {
-    if (!window.authStore || !window.authStore.getToken()) return;
+  // the cache is only a convenience: a full browser storage (site photos) must not stop the screen updating or the upload
+  _cacheCalls() {
+    const json = JSON.stringify(this.calls);
     try {
-      const versionBefore = this.version;
-      const payload = {
-        calls: this.calls,
-        timestamp: Date.now()
-      };
-      const res = await window.authStore.authFetch('/api/calls', {
+      // calls first: a new version number must never sit on top of an old list
+      localStorage.setItem(CACHE_CALLS_KEY, json);
+      localStorage.setItem(DB_VERSION_KEY, String(this.version));
+      localStorage.setItem(STORAGE_KEY, json);   // old spare copy
+    } catch (e) {
+      try { if (localStorage.getItem(CACHE_CALLS_KEY) !== json) localStorage.removeItem(DB_VERSION_KEY); } catch (e2) {}
+      console.warn('[Cache] could not store the ticket list', e);
+    }
+  }
+
+  // ---- what changed, and sending it ----
+  // Only the changed fields of changed tickets are uploaded, never the whole list.
+
+  _districtKeyOf(name) {
+    return window.districtKey ? window.districtKey(name) : String(name || '').toLowerCase();
+  }
+
+  _snapshot() {
+    this._base = this.calls.map((c) => ({ id: String(c.id), key: c.clientKey || '', district: this._districtKeyOf(c.district), json: JSON.stringify(c) }));
+    this._baseByKey = new Map(this._base.filter((b) => b.key).map((b) => [b.key, b]));
+    this._baseById = new Map();
+    this._base.forEach((b) => { const l = this._baseById.get(b.id); if (l) l.push(b); else this._baseById.set(b.id, [b]); });
+  }
+
+  _baseOf(c) {
+    if (c.clientKey && this._baseByKey && this._baseByKey.has(c.clientKey)) return this._baseByKey.get(c.clientKey);
+    const same = (this._baseById && this._baseById.get(String(c.id))) || [];
+    return same.find((b) => b.district === this._districtKeyOf(c.district)) || same[0] || null;
+  }
+
+  _ref(c) {
+    const ref = { id: c.id, district: c.district || '' };
+    if (c.clientKey) ref.key = c.clientKey;
+    return ref;
+  }
+
+  /** Queue everything that differs from the last snapshot. Deletes are only ever queued by deleting. */
+  _queueChanges() {
+    const ops = [];
+    this.calls.forEach((c) => {
+      const base = this._baseOf(c);
+      if (!base) {
+        if (!c.clientKey) c.clientKey = this._userId() + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+        ops.push({ op: 'add', call: JSON.parse(JSON.stringify(c)) });
+        return;
+      }
+      if (base.key && !c.clientKey) c.clientKey = base.key;   // an import rebuilds the ticket object
+      const json = JSON.stringify(c);
+      if (json === base.json) return;
+      const before = JSON.parse(base.json), after = JSON.parse(json), set = {};
+      Object.keys(after).forEach((k) => { if (!NOT_COMPARED.includes(k) && JSON.stringify(after[k]) !== JSON.stringify(before[k])) set[k] = after[k]; });
+      if (Object.keys(set).length) ops.push({ op: 'set', ...this._ref(before), set });
+    });
+    this._queue(ops);
+    this._snapshot();
+  }
+
+  _queueDeletes(removed) {
+    this._queue(removed.filter((c) => this._baseOf(c)).map((c) => ({ op: 'del', ...this._ref(c) })));
+  }
+
+  _pending(uid = this._userId()) {
+    if (this._memPending[uid]) return this._memPending[uid];   // storage was full: memory is the only complete copy
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY + uid) || '[]'); } catch (e) { return []; }
+  }
+
+  _setPending(list, uid = this._userId()) {
+    const write = () => {
+      if (list.length) localStorage.setItem(PENDING_KEY + uid, JSON.stringify(list));
+      else localStorage.removeItem(PENDING_KEY + uid);
+      delete this._memPending[uid];
+    };
+    try { write(); return; } catch (e) {}
+    try {
+      // make room: the cached list can always be downloaded again
+      [CACHE_CALLS_KEY, STORAGE_KEY, DB_VERSION_KEY].forEach((k) => localStorage.removeItem(k));
+      write();
+    } catch (e) {
+      this._memPending[uid] = list;
+      console.warn('[Sync] browser storage is full: unsent changes are only kept while this page stays open', e);
+    }
+  }
+
+  _queue(ops) {
+    if (!ops.length) return;
+    ops.forEach((op) => { op.oid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); });
+    this._setPending(this._pending().concat(ops));
+  }
+
+  /** Put the unsent changes on top of a list from the server or the cache. */
+  _applyPending() {
+    const find = (op) => this.calls.findIndex((c) => op.key ? c.clientKey === op.key : String(c.id) === String(op.id) && this._districtKeyOf(c.district) === this._districtKeyOf(op.district));
+    const moved = {};
+    this._pending().forEach((op) => {
+      if (op.op === 'add') {
+        const i = this.calls.findIndex((c) => c.clientKey === op.call.clientKey);
+        if (i !== -1) { this.calls[i] = { ...this.calls[i], ...op.call, id: this.calls[i].id }; return; }
+        const call = { ...op.call };
+        if (this.calls.some((c) => String(c.id) === String(call.id))) {
+          const to = this.nextId();
+          moved[call.clientKey] = { from: call.id, to };
+          call.id = to;
+        }
+        this.calls.unshift(call);
+        return;
+      }
+      const i = find(op);
+      if (i === -1) return;
+      if (op.op === 'del') { this.calls.splice(i, 1); return; }
+      this.calls[i] = { ...this.calls[i], ...op.set };
+    });
+    this._keepNumbers(moved);
+  }
+
+  // a waiting ticket that had to take another number keeps it, in the queue and in an open drawer
+  _keepNumbers(moved) {
+    if (!Object.keys(moved).length) return;
+    this._setPending(this._pending().map((op) => {
+      const m = op.key ? moved[op.key] : op.call && moved[op.call.clientKey];
+      if (!m) return op;
+      return op.call ? { ...op, call: { ...op.call, id: m.to } } : { ...op, id: m.to };
+    }));
+    Object.values(moved).forEach((m) => {
+      if (window.tracker && String(window.tracker.activeEditId) === String(m.from)) window.tracker.activeEditId = m.to;
+    });
+  }
+
+  nextId() {
+    this.maxId = this.calls.reduce((m, c) => Math.max(m, Number(c.id) || 0), this.maxId) + 1;
+    return this.maxId;
+  }
+
+  // the server gave a new ticket another number because that one was taken
+  _renumber(map, uid) {
+    const keys = Object.keys(map || {});
+    if (!keys.length) return;
+    keys.forEach((key) => {
+      const call = this.calls.find((c) => c.clientKey === key);
+      if (!call || String(call.id) === String(map[key])) return;
+      if (window.tracker && String(window.tracker.activeEditId) === String(call.id)) window.tracker.activeEditId = map[key];
+      call.id = map[key];
+    });
+    this._setPending(this._pending(uid).map((op) => (op.key && map[op.key] ? { ...op, id: map[op.key] } : op)), uid);
+    this._snapshot();
+    this.notify();
+  }
+
+  /** Send the queue, one request at a time. Returns the running send. */
+  _sendPending(now = false) {
+    if (this._sending) return this._sending;
+    if (!window.authStore || !window.authStore.getToken() || (!now && Date.now() < this._retryAt) || !this._pending().length) return Promise.resolve();
+    this._sending = this._send().catch((e) => console.warn('[Sync] not sent yet', e)).then(() => {
+      this._sending = null;
+      const left = this._pending().length;
+      if (left) this._retryAt = Date.now() + 10000;
+      this._showPending(left);
+    });
+    return this._sending;
+  }
+
+  async _send() {
+    let reload = false;
+    while (window.authStore.getToken()) {
+      const uid = this._userId();
+      const batch = this._pending(uid).slice(0, 200);
+      if (!batch.length) break;
+      const res = await window.authStore.authFetch('/api/calls/changes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ops: batch })
       });
-      if (res.ok) {
-        const data = await res.json();
-        // another change (e.g. a teammate's ticket owner) landed between our last fetch and this save: fetch it now
-        const missedOthers = data && data.version && versionBefore && data.version > versionBefore + 1;
-        if (data && data.version) {
-          this.version = data.version;
-          localStorage.setItem(DB_VERSION_KEY, String(this.version));
-          localStorage.setItem(CACHE_CALLS_KEY, JSON.stringify(this.calls));
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(this.calls));
-        }
-        if (this.broadcastChannel) {
-          this.broadcastChannel.postMessage({ type: 'SYNC', version: this.version });
-        }
-        if (missedOthers) setTimeout(() => this.fetchCloudCalls(true), 300);
+      if (!res.ok) break;
+      const data = await res.json();
+      if (!data || !data.success) break;
+      const sent = new Set(batch.map((op) => op.oid));
+      this._setPending(this._pending(uid).filter((op) => !sent.has(op.oid)), uid);
+      this._pushes++;
+      if (uid !== this._userId()) return;
+      if (data.maxId) this.maxId = data.maxId;
+      this._renumber(data.renumbered, uid);
+      // exactly our own save and nothing else: the screen is already right. Otherwise fetch the server's list.
+      if (data.version === this.version + 1 && !data.repaired && !data.refused && !data.missing) { this.version = data.version; this._cacheCalls(); }
+      else reload = true;
+      if ((data.refused || data.missing) && typeof window.alert === 'function') {
+        window.alert((data.refused || 0) + (data.missing || 0) + ' change(s) could not be saved: the ticket was deleted or is outside your district.');
       }
-    } catch (e) {
-      console.warn('[Central DB Push error]', e);
     }
+    if (this.broadcastChannel) this.broadcastChannel.postMessage({ type: 'SYNC' });
+    if (reload) setTimeout(() => this.fetchCloudCalls(true), 300);
+  }
+
+  // a small notice while changes are waiting for a connection
+  _showPending(count) {
+    if (!document.body || !document.createElement) return;
+    let el = document.getElementById('unsentNotice');
+    if (!el) {
+      if (!count) return;
+      el = document.createElement('div');
+      el.id = 'unsentNotice';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:9999;background:#e8a317;color:#1c2430;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px;white-space:nowrap;pointer-events:none;';
+      document.body.appendChild(el);
+    }
+    el.hidden = !count;
+    const unsafe = !!this._memPending[this._userId()];
+    el.style.background = unsafe ? '#b42318' : '#e8a317';
+    el.style.color = unsafe ? '#fff' : '#1c2430';
+    el.textContent = count + (count === 1 ? ' change' : ' changes') + (unsafe ? ' not sent: keep the app open' : ' waiting to be sent');
+  }
+
+  async saveCalls() {
+    this.enrichCalls();
+    this._queueChanges();
+    this._cacheCalls();
+    this.notify();
+    return this._sendPending(true);
   }
 
   enrichCalls() {
@@ -361,32 +576,46 @@ class AppStore {
     return false;
   }
 
+  // The school's own district. An engineer's save only keeps tickets of districts they cover, so anything else stays in their own.
+  _districtForNewCall(data) {
+    const user = (window.authStore && window.authStore.currentUser) || {};
+    const school = window.schoolDb && window.schoolDb.get(data.udise);
+    const wanted = data.district || (school && school.district) || '';
+    const key = window.districtKey || ((n) => String(n || '').toLowerCase());
+    const name = window.canonicalDistrict || ((n) => n);
+    if (wanted && (user.role !== 'FIELD_ENGINEER' || [user.district].concat(user.districts || []).some((d) => key(d) === key(wanted)))) return name(wanted);
+    return user.district || 'Nagapattinam';
+  }
+
   addCall(newCallData) {
-    const nextId = this.calls.length > 0 ? Math.max(...this.calls.map(c => Number(c.id) || 0)) + 1 : 1;
+    const nextId = this.nextId();
     
     // Auto-calculate age from raised date or use explicitly provided ageDays
     let ageDays = (newCallData.ageDays !== undefined && newCallData.ageDays !== null) ? parseInt(newCallData.ageDays) : 0;
     if (isNaN(ageDays) || ageDays < 0) ageDays = 0;
 
-    if (newCallData.ticketRaisedOn) {
-      const raisedDate = new Date(newCallData.ticketRaisedOn);
-      if (!isNaN(raisedDate.getTime())) {
-        const today = new Date();
-        const diffTime = Math.abs(today - raisedDate);
-        const calculatedAge = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        if (calculatedAge > 0) ageDays = calculatedAge;
-      }
+    const raisedDate = window.parseCallDate ? window.parseCallDate(newCallData.ticketRaisedOn) : null;
+    if (raisedDate) {
+      const today = new Date();
+      today.setHours(12, 0, 0, 0);
+      const calculatedAge = Math.round((today - raisedDate) / (1000 * 60 * 60 * 24));   // whole calendar days: raised today = 0
+      if (calculatedAge > 0) ageDays = calculatedAge;
     }
 
     const isManual = newCallData.isManualInput === true;
     const dist = isManual ? parseFloat(newCallData.distanceKm) : null;
-    const conveyanceCost = (isManual && !isNaN(dist) && dist >= 0) ? dist * (this.settings.ratePerKm || 5) : null;
+    const user = (window.authStore && window.authStore.currentUser) || null;
+    const userRate = parseFloat(user && user.conveyanceRate);
+    const rate = userRate > 0 ? userRate : (parseFloat(this.settings.ratePerKm) || 5);   // same rate as when a ticket is edited
+    const conveyanceCost = (isManual && !isNaN(dist) && dist >= 0) ? Math.round(dist * rate) : null;
     const ownCash = parseFloat(newCallData.ownCashSpent);
 
     const fullCall = {
       id: nextId,
       udise: newCallData.udise || '',
-      block: newCallData.block || 'Nagapattinam',
+      district: this._districtForNewCall(newCallData),
+      ticketId: newCallData.ticketId || '',
+      block: newCallData.block || '',
       schoolName: newCallData.schoolName || '',
       issue: newCallData.issue || '',
       category: newCallData.category || 'TICKETING TOOL TICKET',
@@ -423,7 +652,8 @@ class AppStore {
     this.calls.forEach(c => {
       const udiseStr = String(c.udise || '').trim();
       const issueCore = String(c.issue || '').toLowerCase().replace(/#ccc-\d+/g, '').trim();
-      const key = `${udiseStr}_${String(c.schoolName || '')}_${issueCore}`;
+      const ticket = String(c.ticketId || (String(c.issue || '').match(/Ticket #(d+)/) || [])[1] || '');
+      const key = `${ticket}_${udiseStr}_${String(c.schoolName || '')}_${issueCore}`;
 
       if (udiseStr && udiseStr !== '33190000000') {
         if (!seenMap.has(key)) {
@@ -435,11 +665,16 @@ class AppStore {
       }
     });
 
+    const kept = new Set(cleanList);
+    this._queueDeletes(this.calls.filter((c) => !kept.has(c)));
     this.calls = cleanList;
   }
 
   deleteCall(id) {
-    this.calls = this.calls.filter(c => String(c.id) !== String(id) && (isNaN(Number(id)) || Number(c.id) !== Number(id)));
+    const gone = this.getCallById(id);   // one ticket, even if two still share a number
+    if (!gone) return;
+    this._queueDeletes([gone]);
+    this.calls = this.calls.filter(c => c !== gone);
     this.saveCalls();
   }
 }

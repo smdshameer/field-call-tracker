@@ -1,0 +1,236 @@
+// Saving sends only what changed. These run the real app store against the real server code.
+import test from "node:test";
+import assert from "node:assert";
+import fs from "node:fs";
+import vm from "node:vm";
+import { handleAuthRoutes } from "../server/auth.js";
+import { applyChanges, repairDuplicateIds } from "../server/changes.js";
+import { districtKey } from "../server/auth.js";
+import { pickDistrict } from "../server/ai.js";
+
+const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
+
+async function server(calls = []) {
+  const m = new Map();
+  const env = {
+    AUTH_SECRET: "s".repeat(32), SEED_SECRET: "seed", AUTH_ENFORCE: "1",
+    CALLS_KV: {
+      get: async (k, o) => { const v = m.get(k); return v === undefined ? null : o && o.type === "json" ? JSON.parse(v) : v; },
+      put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); }, list: async () => ({ keys: [], list_complete: true })
+    }
+  };
+  const send = (path, init) => { const url = new URL("https://x" + path); return handleAuthRoutes(new Request(url, init), env, url); };
+  const users = [
+    { id: "h", name: "Head", email: "h@x.in", role: "REPORTING_HEAD", district: "HQ", password: "Passw0rd!" },
+    { id: "a", name: "A", email: "a@x.in", role: "FIELD_ENGINEER", district: "Nagapattinam", password: "Passw0rd!" },
+    { id: "b", name: "B", email: "b@x.in", role: "FIELD_ENGINEER", district: "Salem", password: "Passw0rd!" }
+  ];
+  await send("/api/admin/seed", { method: "POST", headers: { "X-Seed-Secret": "seed" }, body: JSON.stringify({ users }) });
+  m.set("central_db_v2", JSON.stringify({ version: 1, calls }));
+  const login = async (id) => (await (await send("/api/login", { method: "POST", body: JSON.stringify({ identifier: id + "@x.in", password: "Passw0rd!" }) })).json());
+  return { send, login, calls: () => JSON.parse(m.get("central_db_v2")).calls };
+}
+
+/** One phone: its own storage (kept across "reloads") and a switch for the connection. */
+async function phone(srv, id, store = new Map()) {
+  const { token, user } = await srv.login(id);
+  const net = { online: true, loseReply: false };
+  const alerts = [];
+  const win = { addEventListener() {}, alert: (x) => alerts.push(x) };
+  win.authStore = {
+    currentUser: user, getToken: () => (win.authStore.currentUser ? token : null),
+    authFetch: async (path, o = {}) => {
+      if (!net.online) throw new Error("offline");
+      const res = await srv.send(path, { method: o.method || "GET", body: o.body, headers: { Authorization: "Bearer " + token } });
+      if (net.loseReply && o.method === "POST") throw new Error("reply lost");
+      return res;
+    }
+  };
+  const ctx = {
+    window: win, console: { log() {}, warn() {}, error() {} },
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    document: { documentElement: { setAttribute() {} }, addEventListener() {}, visibilityState: "visible" },
+    navigator: { onLine: true }, setInterval: () => 0, clearInterval() {}, setTimeout, clearTimeout, AbortController
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("js/districts.js", "utf8"), ctx);
+  vm.runInContext(fs.readFileSync("js/app.js", "utf8"), ctx);
+  await wait();
+  const app = win.appStore;
+  const flush = async () => { await wait(); app._retryAt = 0; await app.fetchCloudCalls(); await wait(400); };
+  return { app, win, net, alerts, store, flush };
+}
+
+const ticket = (id, district, extra = {}) => ({ id, district, block: "B", schoolName: "S" + id, issue: "x", status: "Not Started", ...extra });
+const byId = (calls, id) => calls.find((c) => c.id === id);
+
+test("a head with an old list does not undo an engineer's change, and neither does the reverse", async () => {
+  const srv = await server([ticket(1, "Nagapattinam"), ticket(2, "Salem")]);
+  const head = await phone(srv, "h");
+  const eng = await phone(srv, "a");
+  eng.app.updateCall(1, { status: "Completed" });
+  await wait();
+  head.app.updateCall(2, { actionTaken: "called" });
+  head.app.updateCall(1, { materialsUsed: "cable" });   // another field of the engineer's ticket
+  await wait(500);
+  assert.equal(byId(srv.calls(), 1).status, "Completed");
+  assert.equal(byId(srv.calls(), 1).materialsUsed, "cable");
+  assert.equal(byId(srv.calls(), 2).actionTaken, "called");
+});
+
+test("an empty list on the screen never removes tickets from the server", async () => {
+  const srv = await server([ticket(1, "Nagapattinam"), ticket(2, "Salem")]);
+  const head = await phone(srv, "h");
+  head.app.calls = [];
+  await head.app.saveCalls();
+  assert.equal(srv.calls().length, 2);
+});
+
+test("changes made offline are kept through a reload and sent later", async () => {
+  const srv = await server([ticket(1, "Nagapattinam")]);
+  const first = await phone(srv, "a");
+  first.net.online = false;
+  first.app.updateCall(1, { status: "Completed" });
+  first.app.addCall({ schoolName: "New one" });
+  await wait();
+  assert.equal(srv.calls().length, 1);
+  first.win.authStore.currentUser = null;   // signed out; the queue stays
+  const again = await phone(srv, "a", first.store);
+  await again.flush();
+  assert.equal(byId(srv.calls(), 1).status, "Completed");
+  assert.equal(srv.calls().length, 2);
+  assert.equal(again.app._pending().length, 0);
+});
+
+test("when the reply is lost, sending again does not create a second ticket", async () => {
+  const srv = await server([]);
+  const eng = await phone(srv, "a");
+  eng.net.loseReply = true;
+  eng.app.addCall({ schoolName: "Once" });
+  await wait();
+  eng.net.loseReply = false;
+  await eng.flush();
+  assert.equal(srv.calls().length, 1);
+  assert.equal(eng.app.calls.length, 1);
+});
+
+test("two districts adding a ticket get different numbers, and each phone learns its own", async () => {
+  const srv = await server([ticket(5, "Salem")]);
+  const a = await phone(srv, "a");   // sees no Salem tickets
+  a.app.maxId = 0;                   // as if it did not know the highest number
+  const added = a.app.addCall({ schoolName: "Naga" });
+  await wait(500);
+  const ids = srv.calls().map((c) => c.id);
+  assert.equal(new Set(ids).size, 2);
+  assert.equal(a.app.calls[0].id, ids.find((i) => i !== 5));
+  a.app.updateCall(a.app.calls[0].id, { status: "Completed" });
+  await wait();
+  assert.equal(srv.calls().find((c) => c.clientKey === added.clientKey).status, "Completed");
+  assert.equal(byId(srv.calls(), 5).status, "Not Started");
+});
+
+test("deleting removes only that ticket", async () => {
+  const srv = await server([ticket(1, "Nagapattinam"), ticket(2, "Salem")]);
+  const head = await phone(srv, "h");
+  head.app.deleteCall(2);
+  await wait();
+  assert.deepEqual(srv.calls().map((c) => c.id), [1]);
+});
+
+test("an engineer cannot change, delete or add another district's ticket", () => {
+  const calls = [ticket(2, "Salem")];
+  const out = applyChanges(calls, [
+    { op: "set", id: 2, district: "Nagapattinam", set: { status: "Completed" } },
+    { op: "del", id: 2, district: "Salem" },
+    { op: "add", call: ticket(3, "Salem", { clientKey: "k" }) }
+  ], { allowed: (d) => d === "Nagapattinam", districtKey });
+  assert.deepEqual(out.calls, calls);
+  assert.equal(out.refused, 2);   // the delete and the add
+  assert.equal(out.missing, 1);   // no Nagapattinam ticket has that number
+});
+
+test("old duplicate numbers are repaired once and the owner follows the right ticket", () => {
+  const owners = { i7: { uid: "b" } };
+  const covers = (uid, d) => uid === "b" && d === "Salem";
+  const fix = repairDuplicateIds([ticket(7, "Salem"), ticket(7, "Nagapattinam")], owners, covers);
+  assert.deepEqual(fix.calls.map((c) => c.id), [8, 7]);
+  assert.deepEqual(Object.keys(owners), ["i8"]);
+  assert.equal(repairDuplicateIds(fix.calls, owners, covers).repaired, 0);
+});
+
+test("a new ticket keeps its district; age and cost are right", async () => {
+  const srv = await server([]);
+  const head = await phone(srv, "h");
+  head.win.schoolDb = { get: () => ({ district: "KANNIYAKUMARI" }) };
+  head.win.authStore.currentUser.conveyanceRate = 7;
+  const d = new Date();
+  const today = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  const c = head.app.addCall({ udise: "1", ticketRaisedOn: today, distanceKm: "12.5", isManualInput: true });
+  assert.equal(c.district, "Kanyakumari");
+  assert.equal(c.ageDays, 0);
+  assert.equal(c.conveyanceCost, 88);
+});
+
+test("duplicate cleaning keeps tickets with different ticket numbers", async () => {
+  const base = { udise: "33190100101", schoolName: "S", issue: "UPS fault" };
+  const srv = await server([ticket(1, "Salem", { ...base, ticketId: "10" }), ticket(2, "Salem", { ...base, ticketId: "11" }), ticket(3, "Salem", { ...base, ticketId: "11" })]);
+  const head = await phone(srv, "h");
+  head.app.cleanDuplicateCalls();
+  await head.app.saveCalls();
+  assert.deepEqual(srv.calls().map((c) => c.id), [1, 2]);
+});
+
+test("contact directories find a district whatever its spelling", () => {
+  const index = [{ district: "KANNIYAKUMARI" }, { district: "THE NILGIRIS" }];
+  assert.equal(pickDistrict(index, "Kanyakumari").district, "KANNIYAKUMARI");
+  assert.equal(pickDistrict(index, "Nilgiris").district, "THE NILGIRIS");
+});
+
+test("an edit for a number that now belongs to another district is not applied to it", () => {
+  const calls = [ticket(7, "Salem")];
+  const out = applyChanges(calls, [{ op: "set", id: 7, district: "Nagapattinam", set: { status: "Completed" } }], { allowed: () => true, districtKey });
+  assert.deepEqual(out.calls, calls);
+  assert.equal(out.missing, 1);
+});
+
+test("a waiting new ticket changes number once, not on every refresh", async () => {
+  const srv = await server([]);
+  const head = await phone(srv, "h");
+  head.net.online = false;
+  head.app.addCall({ schoolName: "Waiting", district: "Salem" });
+  await wait();
+  head.win.tracker = { activeEditId: 1, render() {} };
+  for (let n = 0; n < 2; n++) { head.app.calls = [ticket(1, "Salem")]; head.app._applyPending(); }
+  assert.equal(head.app.calls[0].id, 2);
+  assert.equal(head.app._pending()[0].call.id, 2);
+  assert.equal(head.win.tracker.activeEditId, 2);
+});
+
+test("importing the same ticket again keeps what the engineer entered", async () => {
+  const extra = { udise: "33190100101", ticketId: "10", materialsUsed: "cable", ownCashSpent: 40, hmSignedSheet: "data:x", sitePhotos: ["data:y"] };
+  const srv = await server([ticket(1, "Salem", extra)]);
+  const head = await phone(srv, "h");
+  head.win.authStore.isReportingHead = () => true;
+  const ctx = { window: head.win, document: { addEventListener() {}, getElementById: () => null }, alert() {}, console: { log() {}, warn() {}, error() {} } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync("js/import.js", "utf8"), ctx);
+  head.win.importer.parsedCalls = [{ udise: extra.udise, ticketId: "10", schoolName: "S1", district: "Salem", issue: "new text", materialsUsed: "", ownCashSpent: 0 }];
+  const run = Object.getOwnPropertyNames(Object.getPrototypeOf(head.win.importer)).find((n) => /^(confirm|execute)\w*Import/i.test(n));
+  await head.win.importer[run]();
+  await wait(400);
+  const saved = srv.calls()[0];
+  assert.equal(saved.issue, "new text");
+  assert.deepEqual([saved.materialsUsed, saved.ownCashSpent, saved.hmSignedSheet, saved.sitePhotos.length], ["cable", 40, "data:x", 1]);
+});
+
+test("a full browser storage drops the cached list, not the unsent change", async () => {
+  const srv = await server([ticket(1, "Nagapattinam")]);
+  const store = new Map();
+  const eng = await phone(srv, "a", store);
+  const set = store.set.bind(store);
+  store.set = (k, v) => { if (k.startsWith("KSSMART_PENDING") && store.has("KSSMART_CENTRAL_CACHED_CALLS")) throw new Error("quota"); return set(k, v); };
+  eng.net.online = false;
+  eng.app.updateCall(1, { status: "Completed" });
+  await wait();
+  assert.ok([...store.keys()].some((k) => k.startsWith("KSSMART_PENDING")));
+});

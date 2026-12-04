@@ -1980,55 +1980,6 @@
     </div>
   </div>
 
-  <!-- ═══ CCC PORTAL TOKEN SETUP MODAL ═══ -->
-  <div id="cccTokenModalOverlay" class="drawer-overlay">
-    <div class="drawer" style="max-width: 480px; width: 92vw; border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
-
-      <!-- Header -->
-      <div class="drawer-header" style="background: linear-gradient(135deg, #7c3aed, #4f46e5); color: #fff; padding: 1.1rem 1.35rem;">
-        <div>
-          <h3 style="font-size: 1.05rem; font-weight: 800; margin: 0;">🔗 CCC Portal Integration</h3>
-          <p style="font-size: 0.76rem; margin: 0.2rem 0 0; opacity: 0.85;">ccc.tnschools.gov.in Connection Status</p>
-        </div>
-        <button id="cccTokenCloseBtn" style="background: rgba(255,255,255,0.15); border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;">✕</button>
-      </div>
-
-      <!-- Body -->
-      <div style="padding: 1.35rem;">
-
-        <!-- Connection Status -->
-        <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.85rem 1rem; margin-bottom: 1.25rem;">
-          <div style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; margin-bottom: 0.35rem;">CONNECTION STATUS</div>
-          <div id="cccTokenModalStatus" style="font-size: 0.95rem;">
-            <span style="color:#94a3b8; font-weight:700;">⚪ Not Connected</span>
-          </div>
-        </div>
-
-        <!-- Token Input -->
-        <div style="margin-bottom: 1.25rem;">
-          <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">🔑 JWT Access Token</label>
-          <textarea id="cccTokenInput" rows="3" placeholder="Paste your CCC token here..." style="width: 100%; padding: 0.65rem 0.8rem; border: 2px solid var(--border-color); border-radius: 8px; font-family: var(--font-mono); font-size: 0.75rem; background: var(--bg-main); color: var(--text-primary); resize: vertical; transition: border-color 0.2s;" onfocus="this.style.borderColor='#7c3aed'" onblur="this.style.borderColor='var(--border-color)'"></textarea>
-        </div>
-
-        <!-- Action Buttons -->
-        <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center;">
-          <button id="openCCCPortalBtn" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.78rem;">
-            <i class="fas fa-external-link-alt"></i> Open Portal
-          </button>
-          <div style="display: flex; gap: 0.5rem;">
-            <button id="cccTokenDisconnectBtn" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.78rem; color: #ef4444; border-color: #ef4444; display: none;">
-              ⛔ Disconnect
-            </button>
-            <button id="cccTokenConnectBtn" class="btn btn-primary" style="background: linear-gradient(135deg, #10b981, #059669); padding: 0.45rem 1.2rem; font-size: 0.82rem; font-weight: 700; border-radius: 8px;">
-              🔗 Save Token
-            </button>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-
   <!-- Daily Route Planner Modal Overlay -->
   <div id="routePlannerOverlay" class="drawer-overlay" onclick="if(event.target===this) window.closeAllModals()">
     <div class="drawer route-planner-drawer" style="max-width: 840px; width: 94vw; border-radius: var(--radius-lg); overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
@@ -2199,8 +2150,8 @@
   <!-- JavaScript Modules Execution Order -->
   <script src="js/excelTemplate.js?v=20260815.1"></script>
   <script src="js/schoolDb.js?v=1.1"></script>
-  <script src="js/aiDirectory.js?v=1.2ea"></script>
-  <script src="js/hmDirectory.js?v=1.0.1"></script>
+  <script src="js/aiDirectory.js?v=1.2ead"></script>
+  <script src="js/hmDirectory.js?v=1.0.1d"></script>
   <script src="js/appSettings.js?v=1.2.r1xe"></script>
   <script src="js/offlineMap.js?v=1.2"></script>
   <script src="js/mapPicker.js?v=1.13"></script>
@@ -2209,15 +2160,14 @@
   <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrstap"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=2.19xvewza"></script>
-  <script src="js/app.js?v=112.3.r1tp"></script>
+  <script src="js/app.js?v=113.0.ops"></script>
   <script src="js/tracker.js?v=113.3.r1h"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
   <script src="js/export.js?v=112.3.r1xzb6r"></script>
-  <script src="js/import.js?v=111.1"></script>
+  <script src="js/import.js?v=111.1n"></script>
   <script src="js/routePlanner.js?v=112.0.r1"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
-  <script src="js/portalSync.js?v=112.0"></script>
 
   <!-- DIAGNOSTIC + FALLBACK RENDERER: ensures data shows even if modules error -->
   <script>
@@ -4902,10 +4852,6 @@
           });
         }
         try { sessionStorage.clear(); } catch(e) {}
-        if (window.appStore && typeof window.appStore.enrichCalls === 'function') {
-          window.appStore.enrichCalls();
-          window.appStore.saveCalls();
-        }
         window.location.reload(true);
       };
     })();

@@ -372,7 +372,7 @@ class AppStore {
       if (data.maxId) this.maxId = data.maxId;
       this._renumber(data.renumbered, uid);
       // exactly our own save and nothing else: the screen is already right. Otherwise fetch the server's list.
-      if (data.version === this.version + 1 && !data.repaired && !data.refused && !data.missing) { this.version = data.version; this._cacheCalls(); }
+      if (data.version === this.version + 1 && !data.repaired && !data.extracted && !data.refused && !data.missing) { this.version = data.version; this._cacheCalls(); }
       else reload = true;
       if ((data.refused || data.missing) && typeof window.alert === 'function') {
         window.alert((data.refused || 0) + (data.missing || 0) + ' change(s) could not be saved: the ticket was deleted or is outside your district.');

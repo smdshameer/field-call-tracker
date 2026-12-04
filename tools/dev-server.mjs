@@ -142,6 +142,12 @@ server.listen(PORT, async () => {
     await post({ index });
     aiNote += "\nHM directory: " + n + " headmasters loaded";
   }
+  // try changes on a copy of real tickets: DEV_CALLS_FILE=private/backups/<file>.json
+  if (process.env.DEV_CALLS_FILE) {
+    const text = fs.readFileSync(process.env.DEV_CALLS_FILE, "utf8");
+    await KV.put("central_db_v2", text.slice(text.indexOf("{")));
+    console.log("Tickets loaded from " + process.env.DEV_CALLS_FILE);
+  }
   console.log(`\nLocal build : http://localhost:${PORT}/\nSide-by-side: http://localhost:${PORT}/__compare   (live = ${LIVE})\nTest users seeded: ${seed.status === 200 ? "yes" : "no (" + seed.status + ")"}\n${aiNote}\n`);
 });
 

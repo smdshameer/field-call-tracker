@@ -103,6 +103,7 @@ class AuthStore {
       localStorage.removeItem(SESSION_STORAGE_KEY);
       CALL_CACHE_KEYS.forEach(k => localStorage.removeItem(k));
     } catch (e) {}
+    if (window.photos) window.photos.clear();
     if (window.aiDirectory) window.aiDirectory.clear();   // contact numbers never outlive the session
     if (window.ticketDistance) window.ticketDistance.clear();
     if (window.hmDirectory) window.hmDirectory.clear();

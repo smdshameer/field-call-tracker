@@ -220,7 +220,8 @@ test("importing the same ticket again keeps what the engineer entered", async ()
   await wait(400);
   const saved = srv.calls()[0];
   assert.equal(saved.issue, "new text");
-  assert.deepEqual([saved.materialsUsed, saved.ownCashSpent, saved.hmSignedSheet, saved.sitePhotos.length], ["cable", 40, "data:x", 1]);
+  assert.deepEqual([saved.materialsUsed, saved.ownCashSpent, saved.sitePhotos.length], ["cable", 40, 1]);
+  assert.ok(saved.hmSignedSheet.startsWith("photo:"));   // moved to its own key
 });
 
 test("a full browser storage drops the cached list, not the unsent change", async () => {

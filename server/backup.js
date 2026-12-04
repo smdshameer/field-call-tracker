@@ -1,6 +1,7 @@
 // Daily backup of the live data inside the same KV (a scheduled run copies it; the Reporting Head can also back up now or restore the calls).
 // Copies: backup:<YYYY-MM-DD>:<key>; the list of backups is kept in backup_index. The last KEEP daily copies stay; copies taken before a restore are kept apart.
 import { authenticate, json } from "./auth.js";
+import { extractPhotos } from "./photos.js";
 
 const EXACT = ["central_db_v2", "ticket_owners_v1", "defect_log_v1", "app_settings", "activity_v1", "auth_users_v1", "ai_reports", "gps_fix"];
 const PREFIXES = ["ai_fix:", "hm_fix:", "ai_assign:"];
@@ -75,7 +76,7 @@ export async function handleBackupRoutes(request, env, url) {
     const stamp = "before-restore-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
     await runBackup(env, stamp);
     const cur = (await env.CALLS_KV.get("central_db_v2", { type: "json" })) || { version: 1 };
-    const next = { ...saved, version: Math.max(Number(saved.version) || 0, Number(cur.version) || 0) + 1, updatedAt: Date.now() };
+    const next = { ...saved, calls: (await extractPhotos(env, saved.calls)).calls, version: Math.max(Number(saved.version) || 0, Number(cur.version) || 0) + 1, updatedAt: Date.now() };
     await env.CALLS_KV.put("central_db_v2", JSON.stringify(next));
     const owners = await env.CALLS_KV.get("backup:" + date + ":ticket_owners_v1");
     if (owners != null) await env.CALLS_KV.put("ticket_owners_v1", owners);

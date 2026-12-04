@@ -19,6 +19,7 @@ import { getSettings } from "./settingsStore.js";
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
 import { schoolCoords } from "./schoolgeo.js";
 import { cleanDefect, loadDefects, addDefects, removeDefect } from "./defects.js";
+import { extractPhotos, photoRefs, readPhoto } from "./photos.js";
 import { applyChanges, repairDuplicateIds, maxCallId } from "./changes.js";
 import { OWNERS_KEY, coveringEngineers, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
@@ -280,7 +281,7 @@ export async function handleAuthRoutes(request, env, url) {
       }
     });
   }
-  if (!newRoutes.includes(p) && !(enforce && guarded.includes(p))) return null;
+  if (!newRoutes.includes(p) && !p.startsWith("/api/photos/") && !(enforce && guarded.includes(p))) return null;
 
   const J = (data, status) => json(request, env, data, status);
   if (!env.CALLS_KV) return J({ success: false, error: "Storage not configured" }, 500);
@@ -564,6 +565,18 @@ export async function handleAuthRoutes(request, env, url) {
       return J({ success: refused === 0, version: db.version, changed: 0, refused });
     }
 
+    if (p.startsWith("/api/photos/") && m === "GET") {
+      // an engineer sees a photo only when a ticket of one of their districts carries it
+      const ref = "photo:" + p.slice("/api/photos/".length);
+      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { calls: [] };
+      const mine = callsForSession(db.calls, session, isHead, isHead ? [] : await extraDistrictsOf(env, session.uid));
+      const photo = mine.some((c) => photoRefs(c).includes(ref)) ? await readPhoto(env, ref) : null;
+      if (!photo) return J({ success: false, error: "No such photo" }, 404);
+      const headers = { "Content-Type": photo.type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
+      if (photo.attachment) headers["Content-Disposition"] = "attachment";
+      return new Response(photo.bytes, { headers });
+    }
+
     if (p === "/api/calls/changes" && m === "POST") {
       const body = await request.json();
       if (!body || !Array.isArray(body.ops)) return J({ success: false, error: "No changes in the request" }, 400);
@@ -574,10 +587,11 @@ export async function handleAuthRoutes(request, env, url) {
       const users = await loadUsers(env);
       const fix = repairDuplicateIds(done.calls, owners, (uid, d) => coveringEngineers(users, d, districtKey).some((u) => u.id === uid));
       if (fix.ownersChanged) await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners));
-      const next = { version: (db.version || 1) + 1, calls: fix.calls, updatedAt: Date.now() };
+      const photos = await extractPhotos(env, fix.calls);
+      const next = { version: (db.version || 1) + 1, calls: photos.calls, updatedAt: Date.now() };
       await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
-      await afterSave(env, request, session, db.calls, fix.calls);
-      return J({ success: true, version: next.version, maxId: maxCallId(next.calls), renumbered: done.renumbered, refused: done.refused, missing: done.missing, repaired: fix.repaired });
+      await afterSave(env, request, session, db.calls, photos.calls);
+      return J({ success: true, version: next.version, maxId: maxCallId(next.calls), renumbered: done.renumbered, refused: done.refused, missing: done.missing, repaired: fix.repaired, extracted: photos.extracted });
     }
 
     if (p === "/api/calls") {
@@ -585,6 +599,12 @@ export async function handleAuthRoutes(request, env, url) {
       if (m === "GET") {
         const v = parseInt(url.searchParams.get("v") || "-1", 10);
         if (v > 0 && v === db.version) return J({ success: true, modified: false, version: db.version, maxId: maxCallId(db.calls) });
+        // lists saved before photos had their own keys are moved over on the first full read
+        const moved = await extractPhotos(env, db.calls);
+        if (moved.extracted) {
+          Object.assign(db, { calls: moved.calls, version: (db.version || 1) + 1, updatedAt: Date.now() });
+          await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(db));
+        }
         const calls = callsForSession(db.calls, session, isHead, isHead ? [] : await extraDistrictsOf(env, session.uid));
         const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
         const withOwners = Object.keys(owners).length ? overlayOwners(calls, owners, await loadUsers(env), districtKey) : calls;
@@ -595,7 +615,8 @@ export async function handleAuthRoutes(request, env, url) {
         const list = Array.isArray(body) ? body : body && body.calls;
         if (!Array.isArray(list)) return J({ success: false, error: "No ticket list in the request" }, 400);
         const submitted = stripOwners(list);
-        const calls = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district, await extraDistrictsOf(env, session.uid));
+        const merged = isHead ? submitted : mergeCallsForEngineer(db.calls, submitted, session.district, await extraDistrictsOf(env, session.uid));
+        const { calls } = await extractPhotos(env, merged);
         const next = { version: (db.version || 1) + 1, calls, updatedAt: Date.now() };
         await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
         await afterSave(env, request, session, db.calls, calls);

@@ -265,15 +265,15 @@ class FieldCallTracker {
       hmSignedInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (file) {
-          const reader = new FileReader();
-          reader.onload = (evt) => {
-            this.activeHmSignedSheet = evt.target.result;
+          // kept larger than site photos so the signature and stamp stay readable
+          window.photos.shrink(file, 2000, 0.8).catch(() => { alert('Could not read that file. Please try again.'); return null; }).then((data) => {
+            if (data === null) return;
+            this.activeHmSignedSheet = data;
             if (hmThumbnail) hmThumbnail.src = this.activeHmSignedSheet;
             if (hmPreviewContainer) hmPreviewContainer.style.display = 'flex';
             const fileNameEl = document.getElementById('hmSignedFileName');
             if (fileNameEl) fileNameEl.textContent = file.name;
-          };
-          reader.readAsDataURL(file);
+          });
         }
       });
     }
@@ -305,19 +305,12 @@ class FieldCallTracker {
       sitePhotoInput.addEventListener('change', (e) => {
         const files = Array.from(e.target.files);
         if (files && files.length > 0) {
-          let loadedCount = 0;
-          files.forEach(file => {
-            const reader = new FileReader();
-            reader.onload = (evt) => {
-              this.activeSitePhotos.push(evt.target.result);
-              loadedCount++;
-              if (loadedCount === files.length) {
-                this.renderSitePhotosGrid();
-                sitePhotoInput.value = ''; // Reset input to allow adding more
-              }
-            };
-            reader.readAsDataURL(file);
-          });
+          const list = this.activeSitePhotos;   // the drawer may be reopened for another ticket while a large photo is read
+          files.reduce((chain, file) => chain.then(() => window.photos.shrink(file, 1600, 0.7)).then((data) => {
+            list.push(data);
+            this.renderSitePhotosGrid();
+          }).catch(() => alert('Could not read ' + file.name + '. Please add it again.')), Promise.resolve())
+            .then(() => { sitePhotoInput.value = ''; }); // Reset input to allow adding more
         }
       });
     }

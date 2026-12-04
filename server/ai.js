@@ -5,7 +5,7 @@
  *  - loading data needs the SEED_SECRET (done by tools/upload-ai-directory.mjs)
  * KV keys: ai_dir:index  (list of {district, file, ais}),  ai_dir:<DISTRICT>  ({district, cols, data})
  */
-import { authenticate, json, timingSafeEqual, districtKey } from "./auth.js";
+import { authenticate, json, timingSafeEqual, districtKey, coversDistrict } from "./auth.js";
 import { getSettings } from "./settings.js";
 
 export const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z]/g, "").replace(/^THE/, "").replace(/KKUDI/g, "KUDI").replace(/KANCHEEPURAM/g, "KANCHIPURAM").replace(/VILLUPURAM|VILUPPURAM/g, "VILUPPURAM");
@@ -48,10 +48,12 @@ export async function handleAiRoutes(request, env, url) {
       const isHead = session.role === "REPORTING_HEAD";
       const asked = url.searchParams.get("district");
       if (isHead && !asked) return J({ success: true, districts: index.map((d) => ({ district: d.district, ais: d.ais, noPhone: d.noPhone, uncovered: d.uncovered })) });
-      // engineers: only if the Reporting Head allows it, and (unless allowed otherwise) only their own district
+      // engineers: only if the Reporting Head allows it, and (unless allowed otherwise) only the districts they cover
       const st = (await getSettings(env)).values;
       if (!isHead && (!st.contacts.engineersSeeAi || !st.features.aiContacts)) return J({ success: false, error: "AI contacts are switched off for engineers" }, 403);
-      const hit = pickDistrict(index, isHead ? asked : st.contacts.engineersOtherDistricts && asked ? asked : session.district);
+      const wanted = !isHead && asked ? pickDistrict(index, asked) : null;
+      const may = !!wanted && (st.contacts.engineersOtherDistricts || await coversDistrict(env, session, wanted.district));
+      const hit = isHead ? pickDistrict(index, asked) : may ? wanted : pickDistrict(index, session.district);
       if (!hit) return J({ success: false, error: "No AI directory for this district" }, 404);
       const doc = await env.CALLS_KV.get("ai_dir:" + norm(hit.district), { type: "json" });
       if (!doc) return J({ success: false, error: "No AI directory for this district" }, 404);

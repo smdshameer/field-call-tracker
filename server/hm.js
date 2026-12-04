@@ -3,7 +3,7 @@
  * stored in KV, served only after login, engineers receive only their own district, loading needs SEED_SECRET.
  * KV keys: hm_dir:index, hm_dir:<DISTRICT>
  */
-import { authenticate, json, timingSafeEqual } from "./auth.js";
+import { authenticate, json, timingSafeEqual, coversDistrict } from "./auth.js";
 import { norm, pickDistrict } from "./ai.js";
 import { getSettings } from "./settings.js";
 
@@ -32,7 +32,9 @@ export async function handleHmRoutes(request, env, url) {
       if (isHead && !asked) return J({ success: true, districts: index.map((d) => ({ district: d.district, schools: d.schools })) });
       const st = (await getSettings(env)).values;
       if (!isHead && (!st.contacts.engineersSeeHm || !st.features.hmContacts)) return J({ success: false, error: "HM contacts are switched off for engineers" }, 403);
-      const hit = pickDistrict(index, isHead ? asked : st.contacts.engineersOtherDistricts && asked ? asked : session.district);
+      const wanted = !isHead && asked ? pickDistrict(index, asked) : null;
+      const may = !!wanted && (st.contacts.engineersOtherDistricts || await coversDistrict(env, session, wanted.district));
+      const hit = isHead ? pickDistrict(index, asked) : may ? wanted : pickDistrict(index, session.district);
       if (!hit) return J({ success: false, error: "No HM directory for this district" }, 404);
       const doc = await env.CALLS_KV.get("hm_dir:" + norm(hit.district), { type: "json" });
       if (!doc) return J({ success: false, error: "No HM directory for this district" }, 404);

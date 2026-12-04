@@ -18,7 +18,8 @@ test("AI directory: load needs secret, reads need login, engineers see only thei
   await call("POST", "/api/admin/seed", { users: [
     { name: "Head", email: "h@x.co", empId: "1", role: "REPORTING_HEAD", district: "HQ", password: "headpass123" },
     { name: "Eng", email: "e@x.co", empId: "2", role: "FIELD_ENGINEER", district: "Nagapattinam", password: "engpass123" },
-    { name: "Eng2", email: "m@x.co", empId: "3", role: "FIELD_ENGINEER", district: "Thoothukudi", password: "engpass123" }] }, null, seed);
+    { name: "Eng2", email: "m@x.co", empId: "3", role: "FIELD_ENGINEER", district: "Thoothukudi", password: "engpass123" },
+    { name: "Eng3", email: "x@x.co", empId: "4", role: "FIELD_ENGINEER", district: "Nagapattinam", districts: ["Thoothukudi"], password: "engpass123" }] }, null, seed);
   assert.equal((await call("POST", "/api/admin/ai-directory", { district: "NAGAPATTINAM", cols, data: [] })).status, 403); // no secret
   await call("POST", "/api/admin/ai-directory", { district: "NAGAPATTINAM", cols, data: [["AI1", "Asha", "9000000001", "33190000001", "PUPS A", "Blk", ["33190000002"]]] }, null, seed);
   await call("POST", "/api/admin/ai-directory", { district: "THOOTHUKKUDI", cols, data: [["AI2", "Bala", "9000000002", "33270000001", "PUPS B", "Blk", []]] }, null, seed);
@@ -34,6 +35,10 @@ test("AI directory: load needs secret, reads need login, engineers see only thei
   assert.equal((await call("GET", "/api/ai-directory", null, kudi)).data.district, "THOOTHUKKUDI"); // spelling differs: Thoothukudi vs THOOTHUKKUDI
   assert.deepEqual((await call("GET", "/api/ai-directory", null, head)).data.districts.map((d) => d.district), ["NAGAPATTINAM", "THOOTHUKKUDI"]);
   assert.equal((await call("GET", "/api/ai-directory?district=THOOTHUKKUDI", null, head)).data.data[0][1], "Bala");
+  // an engineer with an extra district sees both
+  const two = (await call("POST", "/api/login", { identifier: "x@x.co", password: "engpass123" })).data.token;
+  assert.equal((await call("GET", "/api/ai-directory?district=Thoothukudi", null, two)).data.district, "THOOTHUKKUDI");
+  assert.equal((await call("GET", "/api/ai-directory?district=Nagapattinam", null, two)).data.district, "NAGAPATTINAM");
 });
 
 test("AI corrections: only the head can fix, history kept, survives re-upload, engineers can report", async () => {

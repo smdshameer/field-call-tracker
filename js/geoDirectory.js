@@ -1639,7 +1639,9 @@
       }
       if (!list.length) return '<div class="gd-empty"><i class="fas fa-user-slash"></i><div class="gd-empty-t">No school or HM matches</div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.clearFilters()">Clear filters</button></div>';
       const LIMIT = this.cardLimit || 60;
-      const canEdit = window.appSettings ? window.appSettings.canEdit() : !!(window.authStore && window.authStore.isReportingHead());
+      const me = window.authStore && window.authStore.currentUser;
+      const ownDistrict = !!(window.authStore && window.authStore.isReportingHead()) || !me || !window.districtKey || window.districtKey(this.effDistrict()) === window.districtKey(me.district);
+      const canEdit = ownDistrict && (window.appSettings ? window.appSettings.canEdit() : !!(window.authStore && window.authStore.isReportingHead()));
       const rows = list.slice(0, LIMIT).map(({ s, hm }) => {
         const u = String(s.udise);
         const am = window.aiDirectory && window.aiDirectory.mainAiFor ? window.aiDirectory.mainAiFor(u) : null;

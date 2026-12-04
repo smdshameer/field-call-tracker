@@ -93,7 +93,10 @@
       const wanted = new Set();
       const head = window.authStore && window.authStore.isReportingHead();
       const u = window.authStore && window.authStore.currentUser;
-      if (!head && u && u.district) wanted.add(u.district);
+      if (!head && u && u.district) {
+        wanted.add(u.district);
+        for (const c of calls) { if (c.district) wanted.add(c.district); if (wanted.size >= 8) break; }   // tickets of extra districts
+      }
       else if (head && window.schoolDb && window.schoolDb.ready) {
         for (const c of calls) { const s = window.schoolDb.get(c.udise); if (s) wanted.add(s.district); if (wanted.size >= 8) break; }
       }

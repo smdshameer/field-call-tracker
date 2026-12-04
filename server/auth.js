@@ -242,6 +242,10 @@ async function extraDistrictsOf(env, uid) {
   }
   return districtsCache.map.get(uid) || [];
 }
+/** May this engineer see contacts of the district? Their own, or an extra one the Reporting Head assigned. */
+export async function coversDistrict(env, session, district) {
+  return districtKeys(session.district, await extraDistrictsOf(env, session.uid)).has(districtKey(district));
+}
 async function nameOf(env, uid) { await extraDistrictsOf(env, uid); return (districtsCache.names && districtsCache.names.get(uid)) || ""; }
 
 /** Activity feed and automatic owners for new tickets, after the list has been saved. Never fails the save. */

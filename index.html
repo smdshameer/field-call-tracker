@@ -1332,24 +1332,16 @@
           </section>
 
           <section class="lg-sec">
-            <h4 class="lg-sec-title"><span class="lg-step">2</span>Work done</h4>
+            <h4 class="lg-sec-title"><span class="lg-step">2</span>Service done</h4>
             <p class="lg-sec-help">Write it in simple words.</p>
             <div class="lg-grid">
             <div class="form-group lg-wide">
-              <label class="form-label" for="editActionTaken">What did you do?</label>
-              <textarea id="editActionTaken" class="form-control" rows="2" placeholder="Example: Replaced the network cable and tested all computers"></textarea>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="editMaterialsUsed">Parts replaced</label>
-              <input type="text" id="editMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack, Cat6 cable">
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="editMissingMaterials">Parts still missing</label>
-              <input type="text" id="editMissingMaterials" class="form-control" placeholder="Example: UPS battery pending">
+              <label class="form-label" for="editActionTaken">What service did you do?</label>
+              <textarea id="editActionTaken" class="form-control" rows="2" placeholder="Example: Checked UPS and network, cleaned systems, tested all computers"></textarea>
             </div>
             <div class="form-group lg-wide">
               <label class="form-label" for="editRemark">Final remark for the daily WhatsApp message</label>
-              <input type="text" id="editRemark" class="form-control" placeholder="Example: All equipment working fine">
+              <input type="text" id="editRemark" class="form-control" placeholder="Example: All systems working fine">
             </div>
             <div class="form-group lg-wide">
               <label class="form-label" for="editReasonIncomplete">Reason (only if Incomplete)</label>
@@ -1390,8 +1382,16 @@
           </section>
 
           <details id="editExtras" class="lg-extras lg-sec">
-            <summary>Money spent from your own pocket (optional)</summary>
+            <summary>Parts or own money (rarely needed)</summary>
             <div class="lg-grid">
+            <div class="form-group">
+              <label class="form-label" for="editMaterialsUsed">Parts replaced</label>
+              <input type="text" id="editMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack, Cat6 cable">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editMissingMaterials">Parts still missing</label>
+              <input type="text" id="editMissingMaterials" class="form-control" placeholder="Example: UPS battery pending">
+            </div>
             <div class="form-group">
               <label class="form-label" for="editOwnCashSpent">Amount (₹)</label>
               <input type="number" step="1" id="editOwnCashSpent" class="form-control" placeholder="Example: 150">
@@ -1504,15 +1504,21 @@
             </div>
             <div class="form-group lg-wide">
               <label class="form-label" for="addActionTaken">What was done</label>
-              <textarea id="addActionTaken" class="form-control" rows="2" placeholder="Repair done"></textarea>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="addMaterialsUsed">Parts replaced</label>
-              <input type="text" id="addMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack">
+              <textarea id="addActionTaken" class="form-control" rows="2" placeholder="Service done"></textarea>
             </div>
             <div class="form-group">
               <label class="form-label" for="addZone">Town zone (PIN 611001)</label>
               <select id="addZone" class="form-control"><option value="NO">No</option><option value="YES">Yes</option></select>
+            </div>
+            </div>
+          </details>
+
+          <details class="lg-extras lg-sec">
+            <summary>Parts or own money (rarely needed)</summary>
+            <div class="lg-grid">
+            <div class="form-group">
+              <label class="form-label" for="addMaterialsUsed">Parts replaced</label>
+              <input type="text" id="addMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack">
             </div>
             <div class="form-group">
               <label class="form-label" for="addOwnCashSpent">Own money spent (₹)</label>
@@ -2059,7 +2065,7 @@
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=120.0b"></script>
   <script src="js/app.js?v=120.0r"></script>
-  <script src="js/tracker.js?v=121.0s"></script>
+  <script src="js/tracker.js?v=123.0om"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
   <script src="js/export.js?v=120.0p"></script>
   <script src="js/import.js?v=111.1n"></script>

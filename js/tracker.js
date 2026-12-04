@@ -1045,7 +1045,7 @@ class FieldCallTracker {
         const labSel = document.getElementById('drawerDefectLabSelect');
         if (labSel) labSel.value = /smart/i.test(call.labType || '') ? 'Smart Classroom' : 'Hi-Tech Lab';
         const ex = document.getElementById('editExtras');
-        if (ex) ex.open = !!((Number(call.ownCashSpent) > 0) || call.ownCashReason || call.hmName || call.hmSignedSheet);
+        if (ex) ex.open = !!((Number(call.ownCashSpent) > 0) || call.ownCashReason || call.materialsUsed || call.missingMaterials);
       }
 
       // HM Signed Sheet Preview loading

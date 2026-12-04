@@ -32,12 +32,14 @@
       if (document.getElementById('appSettingsCss')) return;
       const st = document.createElement('style');
       st.id = 'appSettingsCss';
+      // the menu styles in ledger.css force display:flex with two ids, so these rules must weigh more or the item stays visible
+      const OVER = ':not(#_):not(#_):not(#_)';
       st.textContent =
-        'html.feat-off-routePlanner #topNavRouteBtn, html.feat-off-routePlanner #routePlannerBtn, html.feat-off-routePlanner [onclick*="openRoutePlannerModal"]{display:none!important}' +
+        'html.feat-off-routePlanner #topNavRouteBtn' + OVER + ', html.feat-off-routePlanner #routePlannerBtn' + OVER + ', html.feat-off-routePlanner [onclick*="openRoutePlannerModal"]' + OVER + '{display:none!important}' +
         'html.rep-off [onclick*="\'hm-report\'"], html.rep-off [onclick*="\'gps-report\'"], html.rep-off [onclick*="\'report\'"], html.rep-off [onclick*="reportNoAi"]{display:none!important}' +
         'html.signup-off .auth-signup-btn, html.signup-off [onclick*="openFbSignupModal"]{display:none!important}' +
-        'html.feat-off-engineerImport #importCallsBtn, html.feat-off-engineerImport [onclick*="importModalOverlay"], html.feat-off-engineerImport #importModalOverlay{display:none!important}' +
-        'html.feat-off-distanceFinder #topNavGeoBtn, html.feat-off-distanceFinder #geoDirectoryBtn, html.feat-off-distanceFinder [onclick*="openTnSchoolGeoDirectory"]{display:none!important}';
+        'html.feat-off-engineerImport #importCallsBtn' + OVER + ', html.feat-off-engineerImport [onclick*="importModalOverlay"]' + OVER + ', html.feat-off-engineerImport #importModalOverlay' + OVER + '{display:none!important}' +
+        'html.feat-off-distanceFinder #topNavGeoBtn' + OVER + ', html.feat-off-distanceFinder #geoDirectoryBtn' + OVER + ', html.feat-off-distanceFinder [onclick*="openTnSchoolGeoDirectory"]' + OVER + '{display:none!important}';
       document.head.appendChild(st);
     }
 

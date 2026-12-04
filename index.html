@@ -1469,10 +1469,11 @@
           <!-- HI-TECH LAB ON-SITE DISCOVERY & MISSING MATERIALS (FOR INSTALLATION TEAM) -->
           <div style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.3); padding: 0.85rem; border-radius: var(--radius-md); margin: 0.85rem 0;">
             <h4 style="font-size: 0.82rem; font-weight: 800; color: #d97706; margin: 0 0 0.65rem 0; display: flex; align-items: center; gap: 0.4rem;">
-              <i class="fas fa-boxes"></i> Hi-Tech Lab On-Site Observations & Missing Materials
+              <i class="fas fa-boxes"></i> Missing Materials
             </h4>
 
-            <div class="form-group" style="margin-bottom: 0.65rem;">
+            <!-- new issues box: hidden, a ticket keeps whatever it already has -->
+            <div class="form-group" style="display: none !important;">
               <label class="form-label" for="editAddlIssues" style="font-weight: 700; font-size: 0.76rem;">🔍 New / Unlisted Issues Found On-Site</label>
               <textarea id="editAddlIssues" class="form-control" placeholder="e.g. PC-05 RAM dead, Switch Port 8 burnt, Projector display dim (Issues beyond call ticket)..." style="font-size: 0.8rem; height: 50px;"></textarea>
             </div>

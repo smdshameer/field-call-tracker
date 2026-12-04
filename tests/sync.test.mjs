@@ -254,3 +254,11 @@ test("a version stored by the old page without its list is not trusted", async (
   const head = await phone(srv, "h", store);
   assert.equal(head.app.calls.length, 2);
 });
+
+test("a long backlog of photos is sent in small requests", async () => {
+  const srv = await server([]);
+  const eng = await phone(srv, "a");
+  const op = { op: "set", set: { sitePhoto: "x".repeat(600000) } };
+  assert.equal(eng.app._nextBatch([op, op, op, op]).length, 2);
+  assert.equal(eng.app._nextBatch([{ set: { sitePhoto: "x".repeat(4000000) } }, op]).length, 1);
+});

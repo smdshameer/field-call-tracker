@@ -611,9 +611,34 @@
     // ═══════════════════════════════════════════════════════
     // APP SETTINGS (Reporting Head)
     // ═══════════════════════════════════════════════════════
+    async loadDriveStatus() {
+      const el = document.getElementById('adminDriveStatus');
+      if (!el) return;
+      try {
+        const d = await (await window.authStore.authFetch('/api/drive/status', { cache: 'no-store' })).json();
+        if (!d.success) throw new Error(d.error);
+        el.textContent = (d.connected ? 'Google Drive is connected.' : 'Google Drive is NOT connected: photos are kept in Cloudflare, which has little free space.') +
+          ' Photos only in Cloudflare: ' + d.waiting + '.' + (d.copied ? ' Copied to Drive, Cloudflare copy still kept: ' + d.copied + '.' : '') +
+          (d.error ? ' Last problem (' + new Date(d.errorAt).toLocaleString('en-IN') + '): ' + d.error : '');
+        const btn = document.getElementById('adminDriveMove');
+        if (btn) btn.style.display = d.connected && d.waiting ? '' : 'none';
+      } catch (e) { el.textContent = 'Could not check photo storage.'; }
+    }
+
+    async movePhotosToDrive() {
+      const el = document.getElementById('adminDriveStatus');
+      if (el) el.textContent = 'Copying...';
+      try {
+        const d = await (await window.authStore.authFetch('/api/drive/move', { method: 'POST' })).json();
+        alert(d.error ? 'Stopped: ' + d.error : 'Copied ' + d.moved + ' photo(s) to Google Drive.');
+      } catch (e) { alert('Could not copy. Check your connection.'); }
+      this.loadDriveStatus();
+    }
+
     renderSettingsTab() {
       setTimeout(() => this.loadAccountsTable(), 80);
       setTimeout(() => this.loadAllocationTable(), 120);
+      setTimeout(() => this.loadDriveStatus(), 160);
       const S = window.appSettings;
       if (!S) return '<div style="padding: 1.5rem;">Settings are not available.</div>';
       if (!S.loaded) { S.load().then(() => { if (this.currentTab === 'settings') this.render(); }); return '<div style="padding: 1.5rem; color: var(--text-muted, #64748b);">Loading settings...</div>'; }
@@ -654,6 +679,9 @@
           '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">Engineer accounts</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">Switch a login off or on, or give someone a new password. A switched-off engineer is signed out within seconds. These buttons act at once and do not need Save.</div>' +
             '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.7rem;"><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadEngineerSheet()"><i class="fas fa-file-excel"></i> Download engineers &amp; schools (Excel)</button><button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.downloadAccountsBackup()"><i class="fas fa-floppy-disk"></i> Back up accounts (JSON)</button></div></div>' +
           '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><thead><tr style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted, #64748b);"><th style="padding: 0.6rem 1rem;">Name</th><th style="padding: 0.6rem 1rem;">Employee ID</th><th style="padding: 0.6rem 1rem;">District</th><th style="padding: 0.6rem 1rem;">Base location (GPS)</th><th style="padding: 0.6rem 1rem;">Login</th><th style="padding: 0.6rem 1rem; text-align: right;">Actions</th></tr></thead><tbody id="adminAccountsBody"><tr><td colspan="6" style="padding: 1rem; color: var(--text-muted, #64748b);">Loading...</td></tr></tbody></table></div></div>' +
+        card('Photo storage', 'Where site photos and HM report sheets are kept.',
+          '<div style="padding: 0.8rem 0;"><div id="adminDriveStatus" style="font-size: 0.85rem; line-height: 1.5;">Checking...</div>' +
+          '<button type="button" class="btn btn-outline btn-sm" id="adminDriveMove" style="display: none; margin-top: 0.6rem;" onclick="window.adminViews.movePhotosToDrive()">Copy waiting photos to Drive</button></div>') +
         card('Report heading', 'The first line of every engineer\'s daily WhatsApp report. Engineers no longer type this themselves.',
           row('Company name', 'For example KS Smart Solutions.', '<input type="text" id="setCompanyName" value="' + String(v.company.companyName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">') +
           row('Project name', 'For example Tamil Nadu School Project.', '<input type="text" id="setProjectName" value="' + String(v.company.projectName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">')) +

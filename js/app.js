@@ -102,24 +102,25 @@ class AppStore {
       }
     });
 
-    // Touch wakeup for mobile (scrolling does not trigger it: the 2 s heartbeat below covers that): when user taps, check cloud if >1.5s since last check
+    // Touch wakeup for mobile (scrolling does not trigger it): when the user taps, check the cloud if the last tap check was over 15 s ago
     let lastTouchSync = 0;
     const touchWakeup = () => {
       const now = Date.now();
-      if (now - lastTouchSync > 1500) {
+      if (now - lastTouchSync > 15000) {
         lastTouchSync = now;
         this.fetchCloudCalls(false);
       }
     };
     window.addEventListener('pointerdown', touchWakeup, { passive: true });
 
-    // Rapid Central DB Heartbeat (every 2 seconds)
+    // Heartbeat every 30 s: Cloudflare's free plan allows 100,000 requests a day, and 2 s used them up with a few screens open.
+    // Own changes are still sent at once, and opening or returning to the app checks immediately.
     if (this._syncInterval) clearInterval(this._syncInterval);
     this._syncInterval = setInterval(() => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
         this.fetchCloudCalls(false);
       }
-    }, 2000);
+    }, 30000);
 
     // Initial immediate fetch from Central Cloud Database
     this.fetchCloudCalls(true);
@@ -318,6 +319,11 @@ class AppStore {
     });
   }
 
+  _today() {
+    const d = new Date();
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+  }
+
   nextId() {
     this.maxId = this.calls.reduce((m, c) => Math.max(m, Number(c.id) || 0), this.maxId) + 1;
     return this.maxId;
@@ -351,11 +357,23 @@ class AppStore {
     return this._sending;
   }
 
+  /** Up to 200 changes and about 1.5 MB, always at least one. */
+  _nextBatch(pending) {
+    const batch = [];
+    let size = 0;
+    for (const op of pending.slice(0, 200)) {
+      size += JSON.stringify(op).length;
+      if (batch.length && size > 1500000) break;
+      batch.push(op);
+    }
+    return batch;
+  }
+
   async _send() {
     let reload = false;
     while (window.authStore.getToken()) {
       const uid = this._userId();
-      const batch = this._pending(uid).slice(0, 200);
+      const batch = this._nextBatch(this._pending(uid));
       if (!batch.length) break;
       const res = await window.authStore.authFetch('/api/calls/changes', {
         method: 'POST',
@@ -556,7 +574,7 @@ class AppStore {
       if (updatedFields.status !== undefined && updatedFields.status !== null) {
         if (norm(updatedFields.status) === 'completed') {
           if (!updatedFields.dateClosed) {
-            updatedFields.dateClosed = currentCall.dateClosed || new Date().toISOString().split('T')[0];
+            updatedFields.dateClosed = currentCall.dateClosed || this._today();
           }
         } else if (norm(currentCall.status) === 'completed' && norm(updatedFields.status) !== 'completed') {
           updatedFields.dateClosed = '';
@@ -622,14 +640,14 @@ class AppStore {
       aiName: newCallData.aiName || '',
       contactNo: newCallData.contactNo || '',
       zone611001: newCallData.zone611001 || 'NO',
-      ticketRaisedOn: newCallData.ticketRaisedOn || new Date().toISOString().split('T')[0],
+      ticketRaisedOn: newCallData.ticketRaisedOn || this._today(),
       ageDays: ageDays,
       status: newCallData.status || 'Not Started',
       distanceKm: dist,
       conveyanceCost: conveyanceCost,
       isManualInput: isManual,
       distanceSource: isManual && newCallData.distanceSource ? newCallData.distanceSource : null,
-      dateClosed: newCallData.status === 'Completed' ? new Date().toISOString().split('T')[0] : '',
+      dateClosed: newCallData.status === 'Completed' ? this._today() : '',
       reasonIncomplete: newCallData.reasonIncomplete || '',
       actionTaken: newCallData.actionTaken || '',
       materialsUsed: newCallData.materialsUsed || '',

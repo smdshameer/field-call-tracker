@@ -19,7 +19,8 @@ import { getSettings } from "./settingsStore.js";
 import { diffCalls, appendActivity, loadActivity } from "./activity.js";
 import { schoolCoords } from "./schoolgeo.js";
 import { cleanDefect, loadDefects, addDefects, removeDefect } from "./defects.js";
-import { extractPhotos, photoRefs, readPhoto } from "./photos.js";
+import { extractPhotos, photoRefs, readPhoto, moveToDrive, photoStore } from "./photos.js";
+import { driveConfigured } from "./drive.js";
 import { applyChanges, repairDuplicateIds, maxCallId } from "./changes.js";
 import { OWNERS_KEY, coveringEngineers, ticketKey, stripOwners, overlayOwners, autoOwnNew, ownerEvents, mayAssign, loadsByEngineer } from "./owners.js";
 const USERS_KEY = "auth_users_v1";
@@ -285,7 +286,7 @@ export async function handleAuthRoutes(request, env, url) {
       }
     });
   }
-  if (!newRoutes.includes(p) && !p.startsWith("/api/photos/") && !(enforce && guarded.includes(p))) return null;
+  if (!newRoutes.includes(p) && !p.startsWith("/api/photos/") && !p.startsWith("/api/drive/") && !p.startsWith("/api/admin/photo/") && !(enforce && guarded.includes(p))) return null;
 
   const J = (data, status) => json(request, env, data, status);
   if (!env.CALLS_KV) return J({ success: false, error: "Storage not configured" }, 500);
@@ -308,6 +309,14 @@ export async function handleAuthRoutes(request, env, url) {
       if (!out.some((u) => u.role === "REPORTING_HEAD")) return J({ success: false, error: "Need a REPORTING_HEAD" }, 400);
       await saveUsers(env, out);
       return J({ success: true, count: out.length });
+    }
+
+    // ----- the computer backup tool fetches photos that live in Drive (seed secret) -----
+    if (p.startsWith("/api/admin/photo/") && m === "GET") {
+      if (!env.SEED_SECRET || !timingSafeEqual(request.headers.get("X-Seed-Secret") || "", env.SEED_SECRET)) return J({ success: false, error: "Forbidden" }, 403);
+      const photo = await readPhoto(env, "photo:" + p.slice("/api/admin/photo/".length));
+      if (!photo) return J({ success: false, error: "No such photo" }, 404);
+      return new Response(photo.body, { headers: { "Content-Type": photo.type, "X-Photo-Type": photo.mime, "Cache-Control": "no-store" } });
     }
 
     // ----- emergency: set one account's password with the seed secret (also clears its lockout) -----
@@ -578,20 +587,41 @@ export async function handleAuthRoutes(request, env, url) {
       if (!photo) return J({ success: false, error: "No such photo" }, 404);
       const headers = { "Content-Type": photo.type, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
       if (photo.attachment) headers["Content-Disposition"] = "attachment";
-      return new Response(photo.bytes, { headers });
+      return new Response(photo.body, { headers });
+    }
+
+    if (p.startsWith("/api/drive/")) {
+      if (!isHead) return J({ success: false, error: "Forbidden" }, 403);
+      if (p === "/api/drive/status" && m === "GET") {
+        const store = await photoStore(env);
+        const copied = store.all.filter((r) => store.copied.has(r)).length;
+        const last = await env.CALLS_KV.get("drive_status", { type: "json" });
+        return J({ success: true, connected: driveConfigured(env), waiting: store.all.length - copied, copied, keepingCopies: env.DRIVE_REMOVE_KV_COPIES !== "1", error: last ? last.error : "", errorAt: last ? last.at : 0 });
+      }
+      if (p === "/api/drive/move" && m === "POST") {
+        const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { calls: [] };
+        return J({ success: true, ...(await moveToDrive(env, db.calls)) });
+      }
     }
 
     if (p === "/api/calls/changes" && m === "POST") {
       const body = await request.json();
       if (!body || !Array.isArray(body.ops)) return J({ success: false, error: "No changes in the request" }, 400);
-      const db = (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
       const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
-      const done = applyChanges(db.calls, body.ops, { allowed: (d) => !keys || keys.has(districtKey(d)), districtKey });
+      const rules = { allowed: (d) => !keys || keys.has(districtKey(d)), districtKey };
+      const load = async () => (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
+      let stored;
+      if (JSON.stringify(body.ops).includes('"data:')) {
+        const preview = applyChanges((await load()).calls, structuredClone(body.ops), rules);
+        stored = (await extractPhotos(env, preview.calls)).done;
+      }
+      const db = await load();
+      const done = applyChanges(db.calls, body.ops, rules);
       const owners = (await env.CALLS_KV.get(OWNERS_KEY, { type: "json" })) || {};
       const users = await loadUsers(env);
       const fix = repairDuplicateIds(done.calls, owners, (uid, d) => coveringEngineers(users, d, districtKey).some((u) => u.id === uid));
       if (fix.ownersChanged) await env.CALLS_KV.put(OWNERS_KEY, JSON.stringify(owners));
-      const photos = await extractPhotos(env, fix.calls);
+      const photos = await extractPhotos(env, fix.calls, stored);
       const next = { version: (db.version || 1) + 1, calls: photos.calls, updatedAt: Date.now() };
       await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
       await afterSave(env, request, session, db.calls, photos.calls);

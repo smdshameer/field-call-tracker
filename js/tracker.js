@@ -303,11 +303,15 @@ class FieldCallTracker {
 
     if (sitePhotoInput) {
       sitePhotoInput.addEventListener('change', (e) => {
-        const files = Array.from(e.target.files);
-        if (files && files.length > 0) {
+        const picked = Array.from(e.target.files);
+        if (picked.length > 0) {
           const list = this.activeSitePhotos;   // the drawer may be reopened for another ticket while a large photo is read
+          // five photos per school: the HM report and up to four site photos
+          const MAX = 4;
+          const files = picked.slice(0, Math.max(0, MAX - list.length));
+          if (files.length < picked.length) alert('Only ' + MAX + ' site photos per school (plus the HM report). ' + (files.length ? 'Adding the first ' + files.length + '.' : 'Remove one first to add another.'));
           files.reduce((chain, file) => chain.then(() => window.photos.shrink(file, 1600, 0.7)).then((data) => {
-            list.push(data);
+            if (list.length < MAX) list.push(data);   // photos picked again while the first ones were still being read
             this.renderSitePhotosGrid();
           }).catch(() => alert('Could not read ' + file.name + '. Please add it again.')), Promise.resolve())
             .then(() => { sitePhotoInput.value = ''; }); // Reset input to allow adding more

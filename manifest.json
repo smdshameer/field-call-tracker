@@ -2,9 +2,9 @@
   "name": "KS Smart Solutions - Field Call Tracker",
   "short_name": "Field Calls",
   "description": "Hi-Tech Lab Field Engineer Daily Call Tracker & Reporting App",
-  "start_url": "./index.html",
+  "start_url": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#1e1b4b",
   "icons": [

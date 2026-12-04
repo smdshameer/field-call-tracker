@@ -1405,7 +1405,7 @@
             
             <div style="margin-bottom: 0.5rem;">
               <input type="file" id="editSitePhotoInput" class="form-control" accept="image/*" capture="environment" multiple>
-              <span style="font-size: 0.7rem; color: var(--text-muted);">Take camera photos or select multiple photos of repaired equipment, lab, or site status</span>
+              <span style="font-size: 0.7rem; color: var(--text-muted);">Up to 4 photos of repaired equipment, lab or site status (the HM report is separate)</span>
             </div>
 
             <!-- Multi-Photo Thumbnails Grid Container -->
@@ -2160,9 +2160,9 @@
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrstapx"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
-  <script src="js/admin/adminViews.js?v=2.19xvewza"></script>
-  <script src="js/app.js?v=113.2.photos"></script>
-  <script src="js/tracker.js?v=113.3.r1hp"></script>
+  <script src="js/admin/adminViews.js?v=2.19xvewzad"></script>
+  <script src="js/app.js?v=113.4.drive"></script>
+  <script src="js/tracker.js?v=113.3.r1hp4"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
   <script src="js/export.js?v=112.3.r1xzb6r"></script>
   <script src="js/import.js?v=111.1n"></script>
@@ -2552,7 +2552,7 @@
       });
     };
 
-    // Fetch the activity feed (every 20 s and when the app comes back to the front)
+    // Fetch the activity feed (every 2 minutes and when the app comes back to the front)
     window.pollActivity = async function() {
       try {
         var me = window.authStore && window.authStore.currentUser;
@@ -2562,7 +2562,7 @@
         if (res.ok && Array.isArray(d.events)) { window._activity = d.events; window.renderNotifications(); }
       } catch (e) {}
     };
-    setInterval(function() { if (!document.hidden) window.pollActivity(); }, 20000);
+    setInterval(function() { if (!document.hidden) window.pollActivity(); }, 120000);
     document.addEventListener('visibilitychange', function() { if (!document.hidden) window.pollActivity(); });
     setTimeout(function() { window.pollActivity(); }, 2500);
 

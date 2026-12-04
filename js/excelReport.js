@@ -40,12 +40,12 @@
     ['Ticket Raised On', 14, (c) => date(c.ticketRaisedOn), FMT.date],
     ['Age (Days)', 10, (c) => num(c.ageDays)],
     ['Status', 13, status],
-    ['If Completed — Action Taken', 38, (c) => [c.actionTaken, real(c.addlIssues) && 'New On-Site Issue: ' + real(c.addlIssues), real(c.remark) && real(c.remark) !== 'All equipments working fine' ? 'Remark: ' + real(c.remark) : ''].filter(Boolean).join(' | ')],
-    ['Distance from Base (km)', 13, (c) => opt(c.distanceKm), FMT.km],
+    ['Completed Action Taken', 38, (c) => [c.actionTaken, real(c.addlIssues) && 'New On-Site Issue: ' + real(c.addlIssues), real(c.remark) && real(c.remark) !== 'All equipments working fine' ? 'Remark: ' + real(c.remark) : ''].filter(Boolean).join(' | ')],
     ['Date Closed', 13, (c) => date(c.dateClosed), FMT.date],
     ['If Incomplete — Reason', 28, (c) => [c.reasonIncomplete, c.escalationFlag && c.escalationFlag !== 'NONE' ? 'Escalation: ' + (FLAGS[c.escalationFlag] || c.escalationFlag) : ''].filter(Boolean).join(' | ')],
     ['Materials / Spares Used', 30, (c) => [c.materialsUsed, real(c.missingMaterials) && 'Missing Materials: ' + real(c.missingMaterials)].filter(Boolean).join(' | ')],
-    ['Visited By', 18, (c) => c.visitedBy || ''],
+    ['Engineer Name', 18, (c) => c.visitedBy || ''],
+    ['Distance from Base (km)', 13, (c) => opt(c.distanceKm), FMT.km],
     ['Amount Spent (₹)', 12, (c) => num(c.ownCashSpent) || '', FMT.rupees],
     ['Purchased Items', 24, (c) => c.ownCashReason || ''],
     ['District', 18, (c) => c.district || ''],
@@ -181,7 +181,7 @@
       ws.getRow(r).height = height;
     };
     band(2, 'Field call report', { bold: true, size: 22, color: { argb: WHITE } }, 40, 'bottom');
-    band(3, 'KS Smart Solutions  |  Generated ' + new Date().toLocaleString('en-IN') + (opts.who ? ' for ' + opts.who : ''), { size: 10, color: { argb: 'FFC9D1DD' } }, 24, 'middle', { bottom: { style: 'thick', color: { argb: GOLD } } });
+    band(3, 'KS Smart Solutions  |  Generated ' + new Date().toLocaleString('en-IN') + (opts.who ? (opts.byDistrict ? ' for ' : '  |  Engineer: ') + opts.who : ''), { size: 10, color: { argb: 'FFC9D1DD' } }, 24, 'middle', { bottom: { style: 'thick', color: { argb: GOLD } } });
 
     const total = calls.length;
     const done = calls.filter((c) => status(c) === 'Completed').length;
@@ -277,7 +277,7 @@
 
   // open calls, oldest first
   function pending(wb, calls) {
-    const cols = ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Ai Name', 'Contact No.', 'Issue / Description', 'Status', 'Age (Days)', 'If Incomplete — Reason'].map((n) => COLUMNS[colNo(n) - 1]);
+    const cols = ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Engineer Name', 'Ai Name', 'Contact No.', 'Issue / Description', 'Status', 'Age (Days)', 'If Incomplete — Reason'].map((n) => COLUMNS[colNo(n) - 1]);
     const open = calls.filter(isOpen).sort((a, b) => num(b.ageDays) - num(a.ageDays));
     const ws = listSheet(wb, 'Pending summary', BRICK, cols, open, {});
     open.forEach((c, n) => listRow(ws, cols, c, n));
@@ -293,7 +293,11 @@
   }
 
   function build(ExcelJS, list, opts) {
-    const calls = list.map((c) => withAi(c, opts.aiFor));
+    // engineer: who visited, else who the ticket belongs to
+    const calls = list.map((c) => {
+      const name = c.visitedBy || c.ownerName || (opts.engineerFor && opts.engineerFor(c)) || '';
+      return Object.assign({}, withAi(c, opts.aiFor), { visitedBy: name });
+    });
     const wb = new ExcelJS.Workbook();
     wb.creator = 'KS Smart Solutions';
     wb.created = new Date();

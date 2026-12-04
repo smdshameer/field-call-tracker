@@ -275,7 +275,7 @@ class WeeklyCallImporter {
       const downStatus = getVal(['status', 'callstatus', 'ticketstatus', 'labstatus']);
       const contactNo = getVal(['contact', 'contactno', 'phone', 'mobile', 'contact_no', 'mobile_no', 'phone_number']);
       const zone = getVal(['zone', '611001zone', 'cityzone']) || 'NO';
-      const visitedBy = getVal(['visitedby', 'fieldengineer', 'technician', 'engineer', 'assigned_to']) || '';
+      const visitedBy = getVal(['visitedby', 'engineername', 'fieldengineer', 'technician', 'engineer', 'assigned_to']) || '';
       const rawCategory = getVal(['category', 'callcategory', 'ticketcategory', 'categorytype', 'category_type', 'call_category']);
       const rawAge = getVal(['ageindays', 'age', 'agedays', 'ticketage', 'days', 'age_days', 'duration']);
       const rawClosed = getVal(['closeddate', 'closedon', 'dateclosed', 'resolveddate', 'resolvedon']);

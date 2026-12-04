@@ -523,7 +523,17 @@ ${routeSequenceText}
         const districts = new Set(calls.map((c) => (window.schoolDb.get(c.udise) || {}).district || c.district).filter(Boolean));
         await Promise.all([...districts].map((d) => ai.ensure(d)));
       }
+      // engineer for tickets nobody has visited yet: yourself, or (Reporting Head) the engineers covering the district
+      const auth = window.authStore;
+      const head = !!(auth && auth.isReportingHead && auth.isReportingHead());
+      if (head) { try { await auth.refreshUsers(); } catch (e) { /* offline: names stay as on the tickets */ } }
+      const dk = (d) => (window.districtKey ? window.districtKey(d) : String(d || '').toLowerCase());
+      const engineers = head ? (auth.users || []).filter((u) => u.role === 'FIELD_ENGINEER' && !u.disabled) : [];
+      const engineerFor = head
+        ? (c) => engineers.filter((u) => [u.district].concat(u.districts || []).some((d) => d && dk(d) === dk(c.district))).map((u) => u.name).join(', ')
+        : () => (user ? user.name : '');
       const workbook = window.excelReport.build(ExcelJS, calls, {
+        engineerFor,
         aiFor: ai ? (c) => (ai.mainAiFor(c.udise) || {}).ai : null,
         who: user ? user.name : '',
         byDistrict: !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()),

@@ -32,15 +32,20 @@ async function server(calls = []) {
 }
 
 /** One phone: its own storage (kept across "reloads") and a switch for the connection. */
-async function phone(srv, id, store = new Map()) {
+async function phone(srv, id, store = new Map(), cache = null) {
   const { token, user } = await srv.login(id);
   const net = { online: true, loseReply: false };
   const alerts = [];
   const win = { addEventListener() {}, alert: (x) => alerts.push(x) };
+  if (cache) win.callCacheStore = { get: async () => cache.record, put: async (v) => { cache.record = structuredClone(v); }, clear: async () => { cache.record = undefined; } };
+  const urls = [];
+  const rewrite = {};
   win.authStore = {
     currentUser: user, getToken: () => (win.authStore.currentUser ? token : null),
     authFetch: async (path, o = {}) => {
       if (!net.online) throw new Error("offline");
+      urls.push(path);
+      if (rewrite.next && path.startsWith("/api/calls?")) { const body = rewrite.next; rewrite.next = null; return { ok: true, json: async () => body }; }
       const res = await srv.send(path, { method: o.method || "GET", body: o.body, headers: { Authorization: "Bearer " + token } });
       if (net.loseReply && o.method === "POST") throw new Error("reply lost");
       return res;
@@ -58,7 +63,7 @@ async function phone(srv, id, store = new Map()) {
   await wait();
   const app = win.appStore;
   const flush = async () => { await wait(); app._retryAt = 0; await app.fetchCloudCalls(); await wait(400); };
-  return { app, win, net, alerts, store, flush };
+  return { app, win, net, alerts, store, flush, urls, rewrite };
 }
 
 const ticket = (id, district, extra = {}) => ({ id, district, block: "B", schoolName: "S" + id, issue: "x", status: "Not Started", ...extra });
@@ -230,6 +235,7 @@ test("a full browser storage drops the cached list, not the unsent change", asyn
   const eng = await phone(srv, "a", store);
   const set = store.set.bind(store);
   store.set = (k, v) => { if (k.startsWith("KSSMART_PENDING") && store.has("KSSMART_CENTRAL_CACHED_CALLS")) throw new Error("quota"); return set(k, v); };
+  store.set("KSSMART_CENTRAL_CACHED_CALLS", "[]");
   eng.net.online = false;
   eng.app.updateCall(1, { status: "Completed" });
   await wait();
@@ -261,4 +267,54 @@ test("a long backlog of photos is sent in small requests", async () => {
   const op = { op: "set", set: { sitePhoto: "x".repeat(600000) } };
   assert.equal(eng.app._nextBatch([op, op, op, op]).length, 2);
   assert.equal(eng.app._nextBatch([{ set: { sitePhoto: "x".repeat(4000000) } }, op]).length, 1);
+});
+
+test("opening the app with a cached list asks only for changes", async () => {
+  const srv = await server([ticket(1, "Salem"), ticket(2, "Salem")]);
+  const cache = {};
+  const first = await phone(srv, "h", new Map(), cache);
+  assert.ok(!first.urls[0].includes("delta=1"));
+  assert.equal(cache.record.calls.length, 2);
+  const again = await phone(srv, "h", new Map(), cache);
+  assert.ok(again.urls[0].includes("delta=1") && again.urls[0].includes("v=1"));
+  assert.equal(again.app.calls.length, 2);
+});
+
+test("another account does not get the cached list", async () => {
+  const srv = await server([ticket(1, "Nagapattinam"), ticket(2, "Salem")]);
+  const cache = {};
+  await phone(srv, "h", new Map(), cache);
+  const eng = await phone(srv, "a", new Map(), cache);
+  assert.deepEqual(eng.app.calls.map((c) => c.id), [1]);
+  assert.ok(!eng.urls[0].includes("delta=1"));
+});
+
+test("only changed and removed tickets are merged, keeping changes that are waiting to be sent", async () => {
+  const srv = await server([ticket(1, "Salem"), ticket(2, "Salem"), ticket(3, "Salem")]);
+  const head = await phone(srv, "h", new Map(), {});
+  head.net.online = false;
+  head.app.updateCall(1, { actionTaken: "mine" });
+  const added = head.app.addCall({ schoolName: "Waiting", district: "Salem" });
+  await wait();
+  head.net.online = true;
+  head.app._retryAt = Date.now() + 60000;
+  head.rewrite.next = { delta: true, version: 9, changed: [ticket(2, "Salem", { status: "Completed" }), ticket(added.id, "Salem", { schoolName: "Someone else's" })], removed: [3] };
+  await head.app.fetchCloudCalls();
+  const list = head.app.calls;
+  assert.equal(list.find((c) => c.id === 1).actionTaken, "mine");
+  assert.equal(list.find((c) => c.id === 2).status, "Completed");
+  assert.ok(!list.some((c) => c.id === 3));
+  assert.deepEqual(list.map((c) => c.schoolName).filter((n) => n === "Waiting" || n === "Someone else's").sort(), ["Someone else's", "Waiting"]);
+  assert.equal(new Set(list.map((c) => c.id)).size, list.length);
+});
+
+test("a change of the districts covered downloads the whole list again", async () => {
+  const srv = await server([ticket(1, "Salem")]);
+  const head = await phone(srv, "h", new Map(), {});
+  head.app.scope = "a";
+  head.rewrite.next = { delta: true, version: 9, scope: "b", changed: [], removed: [1] };
+  await head.app.fetchCloudCalls();
+  await wait(200);
+  assert.equal(head.app.calls.length, 1);
+  assert.ok(!head.urls.at(-1).includes("delta=1"));
 });

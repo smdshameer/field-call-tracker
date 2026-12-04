@@ -109,6 +109,7 @@ class AuthStore {
     if (window.hmDirectory) window.hmDirectory.clear();
     if (window.appSettings) window.appSettings.clearLocal();
     if (window.appStore) {
+      if (window.appStore.clearCache) window.appStore.clearCache();
       window.appStore.calls = [];
       window.appStore.version = 0;
       if (typeof window.appStore.notify === 'function') window.appStore.notify();

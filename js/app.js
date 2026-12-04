@@ -26,10 +26,42 @@ const defaultSettings = {
   theme: 'light'
 };
 
+// The ticket list is cached in IndexedDB (localStorage holds only about 5 MB). One record holds the list together with
+// its version, so the two can never disagree. Do not use Cache Storage: index.html empties it on every load.
+function openCallCache() {
+  if (window.callCacheStore) return window.callCacheStore;
+  if (typeof indexedDB === 'undefined') return null;
+  const open = () => new Promise((resolve, reject) => {
+    const req = indexedDB.open('kssmart_cache', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  let db = null;
+  const run = async (mode, action) => {
+    db = db || open();
+    const handle = await db;
+    return new Promise((resolve, reject) => {
+      const tx = handle.transaction('kv', mode);
+      const req = action(tx.objectStore('kv'));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  };
+  return {
+    get: () => run('readonly', (st) => st.get('calls')),
+    put: (value) => run('readwrite', (st) => st.put(value, 'calls')),
+    clear: () => run('readwrite', (st) => st.delete('calls'))
+  };
+}
+
 class AppStore {
   constructor() {
     this.calls = [];
-    this.version = parseInt(localStorage.getItem(DB_VERSION_KEY) || '0');
+    this.version = 0;          // set together with the list, from the cache or the server
+    this.scope = '';           // which tickets the server gives this person; a change means download all again
+    this._cache = openCallCache();
+    this._cacheLoaded = false;
     this.settings = { ...defaultSettings };
     this.listeners = [];
     this._isSyncing = false;
@@ -57,25 +89,46 @@ class AppStore {
     }
     document.documentElement.setAttribute('data-theme', this.settings.theme || 'light');
 
-    // 2. Load cached calls for instant display while connecting to Central DB
-    try {
-      const cached = localStorage.getItem(CACHE_CALLS_KEY) || localStorage.getItem(STORAGE_KEY);
-      if (cached !== null && cached.trim() !== '') {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) {
-          this.calls = parsed;
-          this.enrichCalls();
-          this._applyPending();
-          this._snapshot();
-        }
-      }
-    } catch (e) {}
-
-    // 3. Initial UI Paint with cached calls (or empty if wiped)
+    // 2. Initial UI paint, then the cached list, then ask the server only for what changed
     this.notify();
-
-    // 4. Setup Centralized Real-time Sync
     this.setupCloudSync();
+    this.ready = this._loadCache();
+  }
+
+  async _loadCache() {
+    try {
+      const record = this._cache && await Promise.race([this._cache.get(), new Promise((r) => setTimeout(r, 3000))]);
+      let calls = null;
+      if (record && record.uid === this._userId() && Array.isArray(record.calls)) calls = record.calls;
+      else if (!record) {
+        // the list the previous version of the app kept: shown until the download arrives, with no version
+        const old = localStorage.getItem(CACHE_CALLS_KEY) || localStorage.getItem(STORAGE_KEY);
+        if (old) calls = JSON.parse(old);
+      }
+      // anything already on the screen (a download or a new ticket) is newer than the cache
+      if (Array.isArray(calls) && !this.version && !this.calls.length) {
+        this.calls = calls;
+        if (record && record.uid === this._userId()) {
+          this.version = record.version || 0;
+          this.scope = record.scope || '';
+          this.maxId = Math.max(this.maxId, record.maxId || 0);
+        }
+        this.enrichCalls();
+        this._applyPending();
+        this._snapshot();
+        this.notify();
+      }
+    } catch (e) {
+      console.warn('[Cache] could not read the ticket list', e);
+    }
+    this._cacheLoaded = true;
+    await this.fetchCloudCalls(false);
+  }
+
+  clearCache() {
+    this.version = 0;
+    this.scope = '';
+    if (this._cache) Promise.resolve(this._cache.clear()).catch(() => {});
   }
 
   setupCloudSync() {
@@ -121,24 +174,22 @@ class AppStore {
         this.fetchCloudCalls(false);
       }
     }, 30000);
-
-    // Initial immediate fetch from Central Cloud Database
-    this.fetchCloudCalls(true);
   }
 
   async fetchCloudCalls(force = false) {
-    if (this._isSyncing) return;
+    if (this._isSyncing || !this._cacheLoaded) return;
     if (!window.authStore || !window.authStore.getToken()) return; // not signed in: no cloud access
     this._isSyncing = true;
     const uid = this._userId();
     const pushes = this._pushes;
 
     const controller = new AbortController();
-    const full = force || !this.version;
-    const timeoutId = setTimeout(() => controller.abort(), full ? 20000 : 6000);   // a full download on a weak mobile signal needs longer than 2.8 s
+    const changesOnly = !force && !!this.version;
+    const timeoutId = setTimeout(() => controller.abort(), 20000);   // the reply may be the whole list on a weak mobile signal
+    let again = false;
 
     try {
-      const url = force ? `/api/calls?t=${Date.now()}` : `/api/calls?v=${this.version}&t=${Date.now()}`;
+      const url = changesOnly ? `/api/calls?v=${this.version}&delta=1&t=${Date.now()}` : `/api/calls?t=${Date.now()}`;
       const res = await window.authStore.authFetch(url, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store' },
@@ -156,16 +207,23 @@ class AppStore {
       if (pushes !== this._pushes || uid !== this._userId()) return;
       if (data.maxId) this.maxId = data.maxId;
 
-      if (data.modified === false && !force) { this._sendPending(); return; }
+      if (data.modified === false && changesOnly) { this._sendPending(); return; }
 
       // New data available from Central Database!
       const serverVersion = data.version || 1;
-      const serverCalls = Array.isArray(data.calls) ? data.calls : [];
+      if (data.delta) {
+        if (!changesOnly) return;
+        if (data.scope !== undefined && this.scope && data.scope !== this.scope) { this.version = 0; again = true; return; }
+        this.calls = this._mergeDelta(Array.isArray(data.changed) ? data.changed : [], Array.isArray(data.removed) ? data.removed : []);
+      } else {
+        if (!Array.isArray(data.calls)) return;   // not a ticket list: keep what is on the screen
+        this.calls = data.calls;
+      }
+      if (data.scope !== undefined) this.scope = data.scope;
 
-      console.log(`[CENTRAL DB] Synced v${serverVersion} with ${serverCalls.length} calls`);
+      console.log(`[CENTRAL DB] Synced v${serverVersion}: ${data.delta ? (data.changed || []).length + ' changed' : this.calls.length + ' calls'}`);
 
       this.version = serverVersion;
-      this.calls = serverCalls;
       this.enrichCalls();
       this._applyPending();   // changes still waiting to be sent stay visible
       this._snapshot();
@@ -180,7 +238,24 @@ class AppStore {
       clearTimeout(timeoutId);
     } finally {
       this._isSyncing = false;
+      if (again) this.fetchCloudCalls(true);
     }
+  }
+
+  // Only the tickets that changed or went, laid over the list we have. Waiting new tickets are set aside and put back
+  // by _applyPending(), so a server ticket with the same number never overwrites one.
+  _mergeDelta(changed, removed) {
+    const waiting = new Set(this._pending().filter((op) => op.op === 'add').map((op) => op.call.clientKey));
+    const gone = new Set(removed.map(String));
+    const incoming = new Map(changed.map((c) => [String(c.id), c]));
+    const kept = [];
+    this.calls.forEach((c) => {
+      if (c.clientKey && waiting.has(c.clientKey)) return;
+      const id = String(c.id);
+      if (incoming.has(id)) { kept.push(incoming.get(id)); incoming.delete(id); }
+      else if (!gone.has(id)) kept.push(c);
+    });
+    return [...incoming.values()].sort((a, b) => Number(b.id) - Number(a.id)).concat(kept);
   }
 
   _userId() {
@@ -188,18 +263,19 @@ class AppStore {
     return (u && u.id) || 'signed-in';
   }
 
-  // the cache is only a convenience: a full browser storage (site photos) must not stop the screen updating or the upload
+  // the cache is only a convenience: failing to store it must not stop the screen updating or the upload
   _cacheCalls() {
-    const json = JSON.stringify(this.calls);
-    try {
-      // calls first: a new version number must never sit on top of an old list
-      localStorage.setItem(CACHE_CALLS_KEY, json);
-      localStorage.setItem(DB_VERSION_KEY, String(this.version));
-      localStorage.setItem(STORAGE_KEY, json);   // old spare copy
-    } catch (e) {
-      try { if (localStorage.getItem(CACHE_CALLS_KEY) !== json) localStorage.removeItem(DB_VERSION_KEY); } catch (e2) {}
+    if (!this._cache) return;
+    const record = { uid: this._userId(), version: this.version, scope: this.scope, maxId: this.maxId, calls: this.calls };
+    let saved;
+    try { saved = this._cache.put(record); } catch (e) { saved = Promise.reject(e); }
+    Promise.resolve(saved).then(() => {
+      // the old copies are no longer needed; their space is for changes waiting to be sent
+      [CACHE_CALLS_KEY, STORAGE_KEY, DB_VERSION_KEY].forEach((k) => localStorage.removeItem(k));
+    }).catch((e) => {
       console.warn('[Cache] could not store the ticket list', e);
-    }
+      Promise.resolve(this._cache.clear()).catch(() => {});   // never leave an older list behind
+    });
   }
 
   // ---- what changed, and sending it ----
@@ -370,7 +446,7 @@ class AppStore {
   }
 
   async _send() {
-    let reload = false;
+    let reload = false, everything = false;
     while (window.authStore.getToken()) {
       const uid = this._userId();
       const batch = this._nextBatch(this._pending(uid));
@@ -391,13 +467,17 @@ class AppStore {
       this._renumber(data.renumbered, uid);
       // exactly our own save and nothing else: the screen is already right. Otherwise fetch the server's list.
       if (data.version === this.version + 1 && !data.repaired && !data.extracted && !data.refused && !data.missing) { this.version = data.version; this._cacheCalls(); }
-      else reload = true;
+      else {
+        reload = true;
+        // a change the server did not accept is not in "what changed": only a full download puts the screen right
+        if (data.repaired || data.refused || data.missing) { everything = true; this.version = 0; this._cacheCalls(); }
+      }
       if ((data.refused || data.missing) && typeof window.alert === 'function') {
         window.alert((data.refused || 0) + (data.missing || 0) + ' change(s) could not be saved: the ticket was deleted or is outside your district.');
       }
     }
     if (this.broadcastChannel) this.broadcastChannel.postMessage({ type: 'SYNC' });
-    if (reload) setTimeout(() => this.fetchCloudCalls(true), 300);
+    if (reload) setTimeout(() => this.fetchCloudCalls(everything), 300);
   }
 
   // a small notice while changes are waiting for a connection
@@ -461,6 +541,7 @@ class AppStore {
 
   switchUser(user) {
     this.notify();
+    this.fetchCloudCalls(false);   // just signed in: do not wait for the 30 s heartbeat to show the tickets
     if (typeof window.updateGlobalKpiCards === 'function') {
       window.updateGlobalKpiCards(this.calls, this.settings);
     }

@@ -231,6 +231,24 @@ class FieldCallTracker {
       });
     }
 
+    // Add Call form: the 11-digit UDISE code fills in the school name and block from the school list
+    const udiseBox = document.getElementById('addUdise');
+    if (udiseBox) {
+      const fillSchool = () => {
+        const code = String(udiseBox.value || '').trim();
+        const hint = document.getElementById('addSchoolHint');
+        const say = (t) => { if (hint) hint.textContent = t; };
+        if (!/^\d{11}$/.test(code)) return say('Type the 11-digit code and the school and block fill in.');
+        const sc = window.schoolDb && window.schoolDb.get ? window.schoolDb.get(code) : null;
+        if (!sc) return say('This code is not in the school list. Type the school name and block.');
+        const name = document.getElementById('addSchoolName'), block = document.getElementById('addBlock');
+        if (name && !name.value.trim()) name.value = sc.schoolName;
+        if (block && !block.value.trim()) block.value = sc.block || '';
+        say([sc.schoolName, sc.block, sc.district].filter(Boolean).join(', '));
+      };
+      ['input', 'change'].forEach((evt) => udiseBox.addEventListener(evt, fillSchool));
+    }
+
     // Add Call form: once the UDISE code is complete, prefill the distance from the engineer's base
     const addUdiseInput = document.getElementById('addUdise');
     if (addUdiseInput && window.ticketDistance) {

@@ -318,7 +318,8 @@ class AppStore {
       const json = JSON.stringify(c);
       if (json === base.json) return;
       const before = JSON.parse(base.json), after = JSON.parse(json), set = {};
-      Object.keys(after).forEach((k) => { if (!NOT_COMPARED.includes(k) && JSON.stringify(after[k]) !== JSON.stringify(before[k])) set[k] = after[k]; });
+      const dated = !!(window.parseCallDate && window.parseCallDate(after.ticketRaisedOn));   // then the age is only worked out
+      Object.keys(after).forEach((k) => { if (!NOT_COMPARED.includes(k) && !(k === 'ageDays' && dated) && JSON.stringify(after[k]) !== JSON.stringify(before[k])) set[k] = after[k]; });
       if (Object.keys(set).length) ops.push({ op: 'set', ...this._ref(before), set });
     });
     this._queue(ops);
@@ -525,6 +526,15 @@ class AppStore {
         if (!c.block) c.block = defaultDistrict;
       }
       if (c.ipAddress) delete c.ipAddress;   // an old build invented lab IP addresses from the UDISE code; they were never real
+
+      // Age in days is worked out from the dates each time: open tickets age up to today, closed ones stop at the closing date
+      const raised = window.parseCallDate ? window.parseCallDate(c.ticketRaisedOn) : null;
+      if (raised) {
+        const closed = String(c.status || '').trim() === 'Completed' ? window.parseCallDate(c.dateClosed) : null;
+        const end = closed || new Date();
+        end.setHours(12, 0, 0, 0);
+        c.ageDays = Math.max(0, Math.round((end.getTime() - raised.getTime()) / 86400000));
+      }
 
       // Auto-migrate conveyance cost on existing saved calls
       if (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '') {

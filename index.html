@@ -1538,19 +1538,13 @@
 
           <div class="form-group">
             <label class="form-label" for="addUdise">UDISE Code</label>
-            <input type="text" id="addUdise" class="form-control" required placeholder="e.g. 33190100101">
+            <input type="text" id="addUdise" class="form-control" required inputmode="numeric" maxlength="11" placeholder="e.g. 33190100101">
+            <div id="addSchoolHint" style="font-size: .78rem; color: var(--text-muted); margin-top: 2px;">Type the 11-digit code and the school and block fill in.</div>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="addBlock">Block</label>
-            <select id="addBlock" class="form-control" required>
-              <option value="Nagapattinam">Nagapattinam</option>
-              <option value="Kelvelur">Kelvelur</option>
-              <option value="Thirumarugal">Thirumarugal</option>
-              <option value="Vedaranyam">Vedaranyam</option>
-              <option value="Thalainayar">Thalainayar</option>
-              <option value="Keezhaiyur">Keezhaiyur</option>
-            </select>
+            <input type="text" id="addBlock" class="form-control" required autocomplete="off" placeholder="Filled in from the UDISE code">
           </div>
 
           <div class="form-group">
@@ -2156,11 +2150,11 @@
   <script src="js/mapPicker.js?v=1.13"></script>
   <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrstapx"></script>
+  <script src="js/geoDirectory.js?v=120.0r"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=120.0b"></script>
-  <script src="js/app.js?v=114.0.delta"></script>
-  <script src="js/tracker.js?v=113.3.r1hp4d"></script>
+  <script src="js/app.js?v=120.0r"></script>
+  <script src="js/tracker.js?v=120.0r"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
   <script src="js/export.js?v=120.0p"></script>
   <script src="js/import.js?v=111.1n"></script>

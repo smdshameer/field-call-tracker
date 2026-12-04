@@ -222,7 +222,7 @@
           '<a href="' + this.whatsappUrl(a.phone, this.visitMessage(a.name, call)) + '" target="_blank" rel="noopener" onclick="' + stop + '" title="WhatsApp ' + a.name + ' that you are coming" style="' + btn + 'background:#16a34a;color:#fff"><i class="fab fa-whatsapp"></i></a>'
         : '<span style="font-size:.72rem;color:#b45309;font-weight:700">no phone on file</span>';
       return '<div class="ai-chip" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.25rem;font-size:' + (big ? '.9rem' : '.75rem') + ';color:#047857;font-weight:700">' +
-             '<i class="fas fa-user-tie"></i><span>AI: ' + a.name + via + '</span>' + actions + '</div>';
+             '<span><i class="fas fa-user-tie" style="margin-right:.35rem"></i>AI: ' + a.name + via + '</span>' + actions + '</div>';
     }
 
     /** Loads the districts of the given tickets (engineers: their own district only). Resolves true when new data arrived. */

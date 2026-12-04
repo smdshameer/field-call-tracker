@@ -1452,9 +1452,9 @@
       if (!window.XLSX && window.loadLib) await window.loadLib('xlsx');
       if (!window.XLSX) { alert('The Excel library could not be loaded. Check your connection and try again.'); return; }
       const rows = fc.map((c, i) => ({ 'S.No': i + 1, 'Ticket': c.ticketId || '', 'Raised on': c.ticketRaisedOn || c.dateRegistered || '', 'District': c.district || '', 'Block': c.block || '', 'UDISE': c.udise || '', 'School': c.schoolName || '',
-        'Issue': c.issue || '', 'Status': c.status || '', 'Date closed': c.dateClosed || '', 'Age (days)': c.ageDays || 0, 'Distance (km)': c.distanceKm === '' || c.distanceKm == null ? '' : c.distanceKm, 'Conveyance (Rs)': c.conveyanceCost == null ? '' : c.conveyanceCost, 'Action taken': c.actionTaken || '', 'Engineer': c.visitedBy || c.ownerName || '' }));
+        'Issue': c.issue || '', 'Category': c.category || '', 'Status': c.status || '', 'Date closed': c.dateClosed || '', 'Age (days)': c.ageDays || 0, 'Distance (km)': c.distanceKm === '' || c.distanceKm == null ? '' : c.distanceKm, 'Conveyance (Rs)': c.conveyanceCost == null ? '' : c.conveyanceCost, 'Action taken': c.actionTaken || '', 'Engineer': c.visitedBy || c.ownerName || '' }));
       const ws = XLSX.utils.json_to_sheet(rows);
-      ws['!cols'] = [6, 12, 12, 16, 16, 13, 40, 36, 12, 12, 9, 12, 14, 36, 20].map(w => ({ wch: w }));
+      ws['!cols'] = [6, 12, 12, 16, 16, 13, 40, 36, 24, 12, 12, 9, 12, 14, 36, 20].map(w => ({ wch: w }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Calls');
       XLSX.writeFile(wb, 'Calls_' + this.dateRange.start + '_to_' + this.dateRange.end + '.xlsx');

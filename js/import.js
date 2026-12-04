@@ -720,7 +720,9 @@ class WeeklyCallImporter {
               status: (existing.status && existing.status !== 'Not Started') ? existing.status : cleanData.status,
               dateClosed: existing.dateClosed || cleanData.dateClosed,
               actionTaken: existing.actionTaken || cleanData.actionTaken,
-              visitedBy: existing.visitedBy || cleanData.visitedBy
+              visitedBy: existing.visitedBy || cleanData.visitedBy,
+              // 'TICKETING TOOL TICKET' is what a file with no category gets: it must not replace a real one
+              category: (existing.category && cleanData.category === 'TICKETING TOOL TICKET') ? existing.category : cleanData.category
             };
             updatedCount++;
           } else {

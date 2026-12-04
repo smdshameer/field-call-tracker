@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=7.56">
+  <link rel="stylesheet" href="css/ledger.css?v=120.0a">
 </head>
 <body class="auth-active">
 
@@ -851,7 +851,7 @@
 
         <!-- Add Call Button -->
         <button id="topNavAddCallBtn" type="button" onclick="var m=document.getElementById('addCallModalOverlay'); if(m){ m.classList.add('active'); m.style.display='flex'; }" class="topbar-action-pill" title="Log New Field Call" style="background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; border: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.9rem; cursor: pointer; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35); transition: all 0.2s ease;">
-          <i class="fas fa-plus"></i>
+          <i class="fas fa-plus"></i><span class="lg-add-label">Add call</span>
         </button>
 
       </div>
@@ -1544,7 +1544,7 @@
 
           <div class="form-group">
             <label class="form-label" for="addBlock">Block</label>
-            <input type="text" id="addBlock" class="form-control" required autocomplete="off" placeholder="Filled in from the UDISE code">
+            <input type="text" id="addBlock" class="form-control" autocomplete="off" placeholder="Filled in from the UDISE code">
           </div>
 
           <div class="form-group">
@@ -2869,6 +2869,7 @@
           sidebarList.innerHTML =
             head('Statewide') +
             item('dashboard', 'fa-chart-pie', 'Calls dashboard', 'All 38 districts and tickets', "window.showMainCallsDashboard(); window.closeAppSidebar();") +
+            item('add', 'fa-plus', 'Add a call', 'Create a new support ticket', "window.openModalFromSidebar(function(){ var m=document.getElementById('addCallModalOverlay'); if(m) m.classList.add('active'); })") +
             item('performance', 'fa-ranking-star', 'Engineer performance', 'Leaderboard and resolution rates', go('performance')) +
             item('engineers', 'fa-user-gear', 'Engineers and districts', 'Districts, accounts and passwords', go('engineers')) +
             item('teamplan', 'fa-people-arrows', 'Team plan', 'Split a shared district between engineers', "window.openTeamPlan(); window.closeAppSidebar();") +

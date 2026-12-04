@@ -1181,3 +1181,10 @@ html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose:hov
   html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn { min-height: 32px !important; height: 32px !important; padding: 0 0.6rem !important; font-size: 0.78rem !important; border-radius: 8px !important; }
   html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card .sidebar-user-btns .btn i { font-size: 0.75rem !important; }
 }
+
+/* ---------- Add call in the top bar: labelled on tablets and laptops ---------- */
+.lg-add-label { display: none; }
+@media (min-width: 768px) {
+  #topNavAddCallBtn { width: auto !important; padding: 0 0.8rem !important; border-radius: 999px !important; gap: 0.35rem; white-space: nowrap; }
+  .lg-add-label { display: inline; font-weight: 700; font-size: 0.82rem; }
+}

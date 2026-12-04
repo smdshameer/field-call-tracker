@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=121.0s">
+  <link rel="stylesheet" href="css/ledger.css?v=122.0f">
 </head>
 <body class="auth-active">
 
@@ -1300,206 +1300,118 @@
       
       <form id="editCallForm">
         <div class="drawer-body">
-          <div id="editAiBlock" style="margin-bottom: 0.75rem;"></div>
-          
-          <div class="form-group">
-            <label class="form-label" for="editStatus">Call Status <span class="lg-req-note">Completed needs action taken, date closed and a site photo. Incomplete needs a reason.</span></label>
-            <select id="editStatus" class="form-control" required>
-              <option value="Not Started">Not Started</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-              <option value="Incomplete">Incomplete</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
-          </div>
+          <div id="editAiBlock"></div>
 
-          <div class="form-group">
-            <label class="form-label" for="editDistanceKm">One-Way Distance from Base (km)</label>
-            <input type="number" step="0.1" id="editDistanceKm" class="form-control" placeholder="Enter distance in km (e.g. 58)">
-            <div id="editDistanceHint"></div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editConveyanceCost">Conveyance cost (calculated from the distance)</label>
-            <input type="text" id="editConveyanceCost" class="form-control font-mono" readonly placeholder="Auto-computed">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editDateClosed">Date Closed</label>
-            <input type="date" id="editDateClosed" class="form-control">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editVisitedBy">Field engineer who visited</label>
-            <select id="editVisitedBy" class="form-control"><option value="">Not set</option></select>
-          </div>
-
-
-          <div class="form-group">
-            <label class="form-label" for="editActionTaken">If Completed - Action Taken</label>
-            <textarea id="editActionTaken" class="form-control" placeholder="Describe the resolution or repair done..."></textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editMaterialsUsed">Materials / Spares Replaced</label>
-            <input type="text" id="editMaterialsUsed" class="form-control" placeholder="e.g. RJ45 Jack, Cat6 Cable, Switch...">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editRemark">Final remark (goes into the daily WhatsApp message)</label>
-            <input type="text" id="editRemark" class="form-control" placeholder="e.g. All equipments working fine / Solved after kroning">
-          </div>
-
-          <details id="editExtras" class="lg-extras">
-            <summary>Expenses and headmaster sign-off (optional)</summary>
-          <div class="form-group">
-            <label class="form-label" for="editOwnCashSpent">Own Cash Spent for Spares (₹)</label>
-            <input type="number" step="1" id="editOwnCashSpent" class="form-control" placeholder="e.g. 150">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editOwnCashReason">Purpose / Item Purchased with Own Cash</label>
-            <input type="text" id="editOwnCashReason" class="form-control" placeholder="e.g. Switch replaced, Pipe material, Electrical cable bought...">
-            <span style="font-size: 0.72rem; color: var(--text-muted);">Specify what the cash was spent for</span>
-          </div>
-
-          <!-- School Head Master (HM) Signed Report Sheet Upload -->
-          <div class="form-group" style="background: rgba(16, 185, 129, 0.06); border: 1px dashed var(--success); padding: 0.75rem; border-radius: var(--radius-md);">
-            <label class="form-label" style="color: var(--success); font-weight: 700;">
-              <i class="fas fa-file-signature"></i> School Head Master (HM) Signed Call Report Sheet
-            </label>
-            
-            <div style="margin-bottom: 0.5rem;">
-              <input type="text" id="editHmName" class="form-control" placeholder="Head Master (HM) Name / Designation" style="margin-bottom: 0.4rem;">
-              <input type="file" id="editHmSignedSheetInput" class="form-control" accept="image/*,.pdf" capture="environment">
-              <span style="font-size: 0.7rem; color: var(--text-muted);">Take a phone photo or attach signed company report sheet</span>
+          <section class="lg-sec">
+            <h4 class="lg-sec-title"><span class="lg-step">1</span>Visit result</h4>
+            <p class="lg-sec-help">Choose the status. To close a call, add what you did and a site photo.</p>
+            <div class="lg-grid">
+            <div class="form-group lg-wide">
+              <label class="form-label" for="editStatus">Call status *</label>
+              <select id="editStatus" class="form-control" required><option value="Not Started">Not Started</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option><option value="Incomplete">Incomplete</option><option value="Cancelled">Cancelled</option></select>
+              <div class="lg-hint"><span class="lg-req-note">Completed needs action taken, date closed and a site photo. Incomplete needs a reason.</span></div>
             </div>
+            <div class="form-group">
+              <label class="form-label" for="editDateClosed">Date closed</label>
+              <input type="date" id="editDateClosed" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editVisitedBy">Who visited?</label>
+              <select id="editVisitedBy" class="form-control"><option value="">Not set</option></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editDistanceKm">Distance one way (km)</label>
+              <input type="number" step="0.1" id="editDistanceKm" class="form-control" placeholder="Example: 12.5">
+              <div id="editDistanceHint"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editConveyanceCost">Travel amount (worked out)</label>
+              <input type="text" id="editConveyanceCost" class="form-control font-mono" readonly placeholder="Fills in from the distance">
+            </div>
+            </div>
+          </section>
 
-            <!-- Preview box -->
-            <div id="hmSignedSheetPreviewContainer" style="display: none; align-items: center; gap: 0.75rem; background: var(--bg-card); padding: 0.5rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-              <img id="hmSignedSheetThumbnail" src="" alt="HM Signed Sheet" style="width: 50px; height: 50px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-              <div style="flex: 1;">
-                <div style="font-size: 0.78rem; font-weight: 700; color: var(--success);"><i class="fas fa-check-circle"></i> Signed Sheet Attached</div>
-                <div style="font-size: 0.7rem; color: var(--text-muted);" id="hmSignedFileName">signed_report.png</div>
+          <section class="lg-sec">
+            <h4 class="lg-sec-title"><span class="lg-step">2</span>Work done</h4>
+            <p class="lg-sec-help">Write it in simple words.</p>
+            <div class="lg-grid">
+            <div class="form-group lg-wide">
+              <label class="form-label" for="editActionTaken">What did you do?</label>
+              <textarea id="editActionTaken" class="form-control" rows="2" placeholder="Example: Replaced the network cable and tested all computers"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editMaterialsUsed">Parts replaced</label>
+              <input type="text" id="editMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack, Cat6 cable">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editMissingMaterials">Parts still missing</label>
+              <input type="text" id="editMissingMaterials" class="form-control" placeholder="Example: UPS battery pending">
+            </div>
+            <div class="form-group lg-wide">
+              <label class="form-label" for="editRemark">Final remark for the daily WhatsApp message</label>
+              <input type="text" id="editRemark" class="form-control" placeholder="Example: All equipment working fine">
+            </div>
+            <div class="form-group lg-wide">
+              <label class="form-label" for="editReasonIncomplete">Reason (only if Incomplete)</label>
+              <textarea id="editReasonIncomplete" class="form-control" rows="2" placeholder="Why could the call not be closed?"></textarea>
+            </div>
+            </div>
+          </section>
+
+          <section class="lg-sec">
+            <h4 class="lg-sec-title"><span class="lg-step">3</span>Photos</h4>
+            <p class="lg-sec-help">Up to 4 site photos and 1 signed HM report.</p>
+            <div class="lg-grid">
+            <div class="lg-wide lg-photo-box">
+              <div class="lg-photo-head">
+                <label class="form-label" for="editSitePhotoInput">Site photos (up to 4)</label>
+                <button type="button" id="addMoreSitePhotosHeaderBtn" onclick="document.getElementById('editSitePhotoInput').click()" class="btn btn-sm btn-primary" style="display: none;"><i class="fas fa-plus"></i> Add more</button>
               </div>
-              <button type="button" id="viewHmSignedSheetBtn" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.2rem 0.4rem;">
-                <i class="fas fa-eye"></i> View
-              </button>
-              <button type="button" id="removeHmSignedSheetBtn" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.2rem 0.4rem; color: var(--danger); border-color: var(--danger);">
-                <i class="fas fa-trash"></i>
-              </button>
+              <input type="file" id="editSitePhotoInput" class="form-control" accept="image/*" capture="environment" multiple>
+              <div id="sitePhotosGridContainer" style="display: none; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem;">
+                <div id="sitePhotosList" style="display: flex; flex-direction: column; gap: 0.45rem;"></div>
+              </div>
             </div>
-          </div>
+            <div class="lg-wide lg-photo-box">
+              <label class="form-label" for="editHmSignedSheetInput">Headmaster signed report</label>
+              <input type="file" id="editHmSignedSheetInput" class="form-control" accept="image/*,.pdf" capture="environment">
+              <input type="text" id="editHmName" class="form-control" placeholder="Headmaster name" aria-label="Headmaster name" style="margin-top: 0.5rem;">
+              <div id="hmSignedSheetPreviewContainer" style="display: none; align-items: center; gap: 0.75rem; margin-top: 0.5rem;">
+                <img id="hmSignedSheetThumbnail" src="" alt="HM signed report" style="width: 50px; height: 50px; object-fit: cover; border-radius: 6px;">
+                <div style="flex: 1; min-width: 0;">
+                  <div style="font-weight: 700; font-size: 0.8rem; color: #166534;"><i class="fas fa-check-circle"></i> Report attached</div>
+                  <div id="hmSignedFileName" class="lg-hint">signed_report.jpg</div>
+                </div>
+                <button type="button" id="viewHmSignedSheetBtn" class="btn btn-sm btn-outline"><i class="fas fa-eye"></i> View</button>
+                <button type="button" id="removeHmSignedSheetBtn" class="btn btn-sm btn-outline" aria-label="Remove report"><i class="fas fa-trash"></i></button>
+              </div>
+            </div>
+            </div>
+          </section>
 
+          <details id="editExtras" class="lg-extras lg-sec">
+            <summary>Money spent from your own pocket (optional)</summary>
+            <div class="lg-grid">
+            <div class="form-group">
+              <label class="form-label" for="editOwnCashSpent">Amount (₹)</label>
+              <input type="number" step="1" id="editOwnCashSpent" class="form-control" placeholder="Example: 150">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="editOwnCashReason">What did you buy?</label>
+              <input type="text" id="editOwnCashReason" class="form-control" placeholder="Example: Pipe, electrical cable">
+            </div>
+            </div>
           </details>
 
-          <!-- 📷 ON-SITE WORK COMPLETION / EQUIPMENT STATUS PHOTOS (MULTI-PHOTO) -->
-          <div style="background: rgba(14, 165, 233, 0.06); border: 1px dashed #0284c7; padding: 0.75rem; border-radius: var(--radius-md); margin-top: 0.65rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-              <label class="form-label" style="color: #0284c7; font-weight: 700; margin: 0;">
-                <i class="fas fa-camera"></i> On-Site Work Completion / Equipment Status Photos
-              </label>
-              <button type="button" id="addMoreSitePhotosHeaderBtn" onclick="document.getElementById('editSitePhotoInput').click()" class="btn btn-sm btn-primary" style="display: none; font-size: 0.72rem; padding: 0.25rem 0.55rem; background: #0284c7; border-color: #0284c7; font-weight: 700;">
-                <i class="fas fa-plus"></i> Add More Photos
-              </button>
-            </div>
-            
-            <div style="margin-bottom: 0.5rem;">
-              <input type="file" id="editSitePhotoInput" class="form-control" accept="image/*" capture="environment" multiple>
-              <span style="font-size: 0.7rem; color: var(--text-muted);">Up to 4 photos of repaired equipment, lab or site status (the HM report is separate)</span>
-            </div>
-
-            <!-- Multi-Photo Thumbnails Grid Container -->
-            <div id="sitePhotosGridContainer" style="display: none; flex-direction: column; gap: 0.5rem; background: var(--bg-card); padding: 0.6rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-              <div id="sitePhotosList" style="display: flex; flex-direction: column; gap: 0.45rem;"></div>
-            </div>
-          </div>
-
-          <!-- Hardware defect box: not wanted on the visit form (hidden; defects can still be logged under Assets and defects) -->
-          <div style="display: none !important; background: rgba(139, 92, 246, 0.06); border: 1.5px solid rgba(139, 92, 246, 0.3); padding: 0.85rem; border-radius: var(--radius-md); margin: 0.85rem 0;">
-            <h4 style="font-size: 0.82rem; font-weight: 800; color: #7c3aed; margin: 0 0 0.5rem 0; display: flex; align-items: center; justify-content: space-between;">
-              <span><i class="fas fa-cubes-stacked"></i> Hardware Condition / Defect Inspection</span>
-              <span class="badge" style="background: rgba(139, 92, 246, 0.15); color: #7c3aed; font-size: 0.65rem; font-weight: 800;">CHAIN-REACTION ASSET LOG</span>
-            </h4>
-            <div style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.6rem;">
-              Report faulty, broken, or missing equipment during this school visit to instantly trigger replacement requisitions on Statewide Admin Portal.
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-bottom: 0.45rem;">
-              <div>
-                <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Target Lab</label>
-                <select id="drawerDefectLabSelect" class="form-control" style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-                  <option value="Hi-Tech Lab">Hi-Tech Lab</option>
-                  <option value="Smart Classroom">Smart Class</option>
-                </select>
-              </div>
-
-              <div>
-                <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Defect Condition</label>
-                <select id="drawerDefectTypeSelect" class="form-control" style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-                  <option value="None">-- No Defect / Working OK --</option>
-                  <option value="Faulty">⚠️ Faulty / Not Working</option>
-                  <option value="Broken">💥 Broken / Physical Damage</option>
-                  <option value="Missing">❌ Missing / Not Found</option>
-                  <option value="Needs Replacement">🔄 Needs Replacement</option>
-                </select>
-              </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 0.45rem; margin-bottom: 0.45rem;">
-              <div>
-                <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Select Hardware Item</label>
-                <select id="drawerDefectItemSelect" class="form-control" style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-                  <!-- filled from the equipment catalogue (tracker.js) -->
-                </select>
-              </div>
-
-              <div>
-                <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Quantity</label>
-                <input type="number" id="drawerDefectQtyInput" class="form-control" value="1" min="1" max="126" style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-              </div>
-            </div>
-
-            <div>
-              <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);">Defect Specifics / Serial No / Remarks</label>
-              <input type="text" id="drawerDefectRemarksInput" class="form-control" placeholder="e.g. Battery swollen / CPU Motherboard power issue..." style="font-size: 0.78rem; padding: 0.35rem 0.5rem;">
-            </div>
-          </div>
-
-          <!-- HI-TECH LAB ON-SITE DISCOVERY & MISSING MATERIALS (FOR INSTALLATION TEAM) -->
-          <div style="background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.3); padding: 0.85rem; border-radius: var(--radius-md); margin: 0.85rem 0;">
-            <h4 style="font-size: 0.82rem; font-weight: 800; color: #d97706; margin: 0 0 0.65rem 0; display: flex; align-items: center; gap: 0.4rem;">
-              <i class="fas fa-boxes"></i> Missing Materials
-            </h4>
-
-            <!-- new issues box: hidden, a ticket keeps whatever it already has -->
-            <div class="form-group" style="display: none !important;">
-              <label class="form-label" for="editAddlIssues" style="font-weight: 700; font-size: 0.76rem;">🔍 New / Unlisted Issues Found On-Site</label>
-              <textarea id="editAddlIssues" class="form-control" placeholder="e.g. PC-05 RAM dead, Switch Port 8 burnt, Projector display dim (Issues beyond call ticket)..." style="font-size: 0.8rem; height: 50px;"></textarea>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 0.65rem;">
-              <label class="form-label" for="editMissingMaterials" style="font-weight: 700; font-size: 0.76rem;">📦 Missing Materials & Pending Installation Work</label>
-              <textarea id="editMissingMaterials" class="form-control" placeholder="e.g. UPS 3KVA battery wiring pending by Installation Team, 24-Port Switch missing from Vendor..." style="font-size: 0.8rem; height: 50px;"></textarea>
-              <span style="font-size: 0.71rem; color: var(--text-muted);">Report items missing from vendor or pending tasks for Installation Team.</span>
-            </div>
-
-            <!-- escalation choice: hidden, a ticket keeps whatever it already has -->
-            <div class="form-group" style="display: none !important;">
-              <label class="form-label" for="editEscalationFlag" style="font-weight: 700; font-size: 0.76rem;">🚩 Manager Follow-Up & Escalation Action</label>
-              <select id="editEscalationFlag" class="form-control" style="font-size: 0.8rem;">
-                <option value="NONE">NONE (Normal Repair / Resolved)</option>
-                <option value="INSTALLATION_PENDING">📦 REQUIRES INSTALLATION TEAM ACTION (UPS/Wiring Pending)</option>
-                <option value="MATERIAL_REQUIRED">🛒 REQUIRES MATERIAL DISPATCH (Spares/Hardware Pending)</option>
-                <option value="VENDOR_REPLACEMENT">⚠️ REQUIRES VENDOR REPLACEMENT (Warranty/Hardware Failure)</option>
-                <option value="NEW_TICKET_LOG">🔍 A NEW COMPLAINT IS NEEDED (the head will raise it)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="editReasonIncomplete">Reason (required for Incomplete)</label>
-            <textarea id="editReasonIncomplete" class="form-control" placeholder="Reason call could not be closed or why it was cancelled..."></textarea>
+          <!-- not used on this form; kept (hidden) so values already saved on tickets are not lost -->
+          <div style="display: none !important;">
+            <textarea id="editAddlIssues" class="form-control" rows="2" placeholder=""></textarea>
+            <select id="editEscalationFlag" class="form-control"><option value="NONE">None</option><option value="INSTALLATION_PENDING">Installation pending</option><option value="MATERIAL_REQUIRED">Material required</option><option value="VENDOR_REPLACEMENT">Vendor replacement</option><option value="NEW_TICKET_LOG">New complaint needed</option></select>
+            <select id="drawerDefectLabSelect" class="form-control"><option value="Hi-Tech Lab">Hi-Tech Lab</option><option value="Smart Classroom">Smart Class</option></select>
+            <select id="drawerDefectTypeSelect" class="form-control"><option value="None">No defect</option><option value="Faulty">Faulty</option><option value="Broken">Broken</option><option value="Missing">Missing</option><option value="Needs Replacement">Needs replacement</option></select>
+            <select id="drawerDefectItemSelect" class="form-control"></select>
+            <input type="number" id="drawerDefectQtyInput" class="form-control" value="1">
+            <input type="text" id="drawerDefectRemarksInput" class="form-control" placeholder="">
           </div>
 
         </div>
@@ -1528,99 +1440,90 @@
       <form id="addCallForm">
         <div class="drawer-body">
 
-          <div class="form-group">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
-              <label class="form-label" for="addSchoolName" style="margin-bottom: 0;">School Name</label>
-              <button type="button" onclick="if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(document.getElementById('addSchoolName').value);" class="btn btn-xs btn-outline" style="font-size: 0.68rem; font-weight: 700; color: #0284c7; border-color: rgba(2,132,199,0.3); padding: 0.15rem 0.45rem; border-radius: 6px; cursor: pointer;">
-                <i class="fas fa-map-location-dot"></i> Browse 38 Districts
-              </button>
+          <section class="lg-sec">
+            <h4 class="lg-sec-title"><span class="lg-step">1</span>School</h4>
+            <p class="lg-sec-help">Type part of the school name and tap the right one. The rest fills in.</p>
+            <div class="lg-grid">
+            <div class="form-group lg-wide">
+              <div class="lg-photo-head">
+                <label class="form-label" for="addSchoolName">School name *</label>
+                <button type="button" onclick="if(window.openTnSchoolGeoDirectory) window.openTnSchoolGeoDirectory(document.getElementById('addSchoolName').value);" class="btn btn-xs btn-outline"><i class="fas fa-map-location-dot"></i> Browse schools</button>
+              </div>
+              <input type="text" id="addSchoolName" class="form-control" required placeholder="Type part of the school name">
             </div>
-            <input type="text" id="addSchoolName" class="form-control" required placeholder="Type part of the school name">
-          </div>
+            <div class="form-group">
+              <label class="form-label" for="addUdise">UDISE code *</label>
+              <input type="text" id="addUdise" class="form-control" required inputmode="numeric" maxlength="11" placeholder="11 digits">
+              <div id="addSchoolHint" class="lg-hint">Fills in when you pick the school.</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addBlock">Block</label>
+              <input type="text" id="addBlock" class="form-control" autocomplete="off" placeholder="Fills in by itself">
+            </div>
+            </div>
+          </section>
 
-          <div class="form-group">
-            <label class="form-label" for="addUdise">UDISE Code</label>
-            <input type="text" id="addUdise" class="form-control" required inputmode="numeric" maxlength="11" placeholder="e.g. 33190100101">
-            <div id="addSchoolHint" style="font-size: .78rem; color: var(--text-muted); margin-top: 2px;">Type the 11-digit code and the school and block fill in.</div>
-          </div>
+          <section class="lg-sec">
+            <h4 class="lg-sec-title"><span class="lg-step">2</span>Problem</h4>
+            <p class="lg-sec-help">What is wrong at the school?</p>
+            <div class="lg-grid">
+            <div class="form-group lg-wide">
+              <label class="form-label" for="addIssue">Describe the problem *</label>
+              <textarea id="addIssue" class="form-control" rows="2" placeholder="Example: UPS not working in the lab" required></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addCategory">Ticket type</label>
+              <select id="addCategory" class="form-control"><option value="TICKETING TOOL TICKET">Ticketing tool ticket</option><option value="HELPLINE TICKET">Helpline ticket</option><option value="GOOGLE FORM - AI">Google form - AI</option><option value="KS SMART">KS Smart</option></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addContactNo">Contact number</label>
+              <input type="tel" id="addContactNo" class="form-control" placeholder="Mobile number">
+            </div>
+            </div>
+          </section>
 
-          <div class="form-group">
-            <label class="form-label" for="addBlock">Block</label>
-            <input type="text" id="addBlock" class="form-control" autocomplete="off" placeholder="Filled in from the UDISE code">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addIssue">Issue Description</label>
-            <textarea id="addIssue" class="form-control" required placeholder="Describe technical issue..."></textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addCategory">Category</label>
-            <select id="addCategory" class="form-control">
-              <option value="TICKETING TOOL TICKET">Ticketing Tool Ticket</option>
-              <option value="HELPLINE TICKET">Helpline Ticket</option>
-              <option value="GOOGLE FORM - AI">Google Form - AI</option>
-              <option value="KS SMART">KS Smart</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addContactNo">Contact Number</label>
-            <input type="text" id="addContactNo" class="form-control" placeholder="Contact number">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addZone">611001 Zone</label>
-            <select id="addZone" class="form-control">
-              <option value="NO">NO (Outer Zone)</option>
-              <option value="YES">YES (City Zone)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addStatus">Initial Status</label>
-            <select id="addStatus" class="form-control">
-              <option value="Not Started">Not Started</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addDistanceKm">One-Way Distance from Base (km)</label>
-            <input type="number" step="0.1" id="addDistanceKm" class="form-control" placeholder="e.g. 58">
-            <div id="addDistanceHint"></div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addConveyanceCost">Auto-Calculated Conveyance Cost (₹5/km)</label>
-            <input type="text" id="addConveyanceCost" class="form-control font-mono" readonly placeholder="Auto-computed">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addVisitedBy">Assigned Field Engineer</label>
-            <input type="text" id="addVisitedBy" class="form-control" placeholder="Field Engineer Name">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addActionTaken">Action Taken to Rectify</label>
-            <textarea id="addActionTaken" class="form-control" placeholder="Describe repair action taken..."></textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addMaterialsUsed">Spares / Materials Replaced</label>
-            <input type="text" id="addMaterialsUsed" class="form-control" placeholder="e.g. RJ45 Jack, CAT6 Cable...">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addOwnCashSpent">Own Cash Spent for Spares (₹)</label>
-            <input type="number" step="1" id="addOwnCashSpent" class="form-control" placeholder="e.g. 150">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="addOwnCashReason">Purpose / Item Purchased with Own Cash</label>
-            <input type="text" id="addOwnCashReason" class="form-control" placeholder="e.g. Switch replaced, Pipe material, Electrical cable bought...">
-          </div>
+          <details class="lg-extras lg-sec">
+            <summary>Visit details (optional: you can add these later)</summary>
+            <div class="lg-grid">
+            <div class="form-group">
+              <label class="form-label" for="addStatus">Status</label>
+              <select id="addStatus" class="form-control"><option value="Not Started">Not Started</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addVisitedBy">Engineer</label>
+              <input type="text" id="addVisitedBy" class="form-control" placeholder="Engineer name">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addDistanceKm">Distance one way (km)</label>
+              <input type="number" step="0.1" id="addDistanceKm" class="form-control" placeholder="Example: 12.5">
+              <div id="addDistanceHint"></div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addConveyanceCost">Travel amount (worked out)</label>
+              <input type="text" id="addConveyanceCost" class="form-control font-mono" readonly placeholder="Fills in from the distance">
+            </div>
+            <div class="form-group lg-wide">
+              <label class="form-label" for="addActionTaken">What was done</label>
+              <textarea id="addActionTaken" class="form-control" rows="2" placeholder="Repair done"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addMaterialsUsed">Parts replaced</label>
+              <input type="text" id="addMaterialsUsed" class="form-control" placeholder="Example: RJ45 jack">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addZone">Town zone (PIN 611001)</label>
+              <select id="addZone" class="form-control"><option value="NO">No</option><option value="YES">Yes</option></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addOwnCashSpent">Own money spent (₹)</label>
+              <input type="number" step="1" id="addOwnCashSpent" class="form-control" placeholder="Example: 150">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="addOwnCashReason">What did you buy?</label>
+              <input type="text" id="addOwnCashReason" class="form-control" placeholder="Example: Pipe, cable">
+            </div>
+            </div>
+          </details>
 
         </div>
 

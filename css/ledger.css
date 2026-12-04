@@ -764,25 +764,12 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 
 /* ---------- Add call on phones: short fields in pairs, tighter gaps ---------- */
 @media (max-width: 767px) {
-  #addCallModalOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.65rem !important; align-content: start; }
-  #addCallModalOverlay .drawer-body > .form-group { grid-column: span 2; margin: 0 !important; min-width: 0; }
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(2),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(3),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(6),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(7),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(9),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(10) { grid-column: span 1; }
   #addCallModalOverlay .form-label { font-size: 0.78rem !important; margin-bottom: 0.2rem !important; }
 }
 
 /* ---------- Ticket drawer on phones: tighter gaps, cost and date closed side by side ---------- */
 @media (max-width: 767px) {
-  #editDrawerOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.65rem !important; align-content: start; }
-  #editDrawerOverlay .drawer-body > * { grid-column: span 2; margin: 0 !important; min-width: 0; }
-  #editDrawerOverlay .drawer-body > .form-group:nth-child(4), #editDrawerOverlay .drawer-body > .form-group:nth-child(5) { grid-column: span 1; }
-  #editDrawerOverlay .drawer-body > div[style*="padding: 0.75rem"] { padding: 0.6rem !important; }
   #editDrawerOverlay .form-label { font-size: 0.78rem !important; margin-bottom: 0.2rem !important; }
-  #editDrawerOverlay .drawer-body #editAiBlock { padding-bottom: 0 !important; }
 }
 @media (max-width: 767px) {
   /* delete becomes a small icon button on the same row as Cancel and Save */
@@ -796,12 +783,6 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 /* ---------- Ticket drawer on tablets and laptops: two columns, footer on one row ---------- */
 @media (min-width: 1000px) { #editDrawerOverlay .drawer { width: min(880px, calc(100vw - 2rem)) !important; max-width: none !important; } }
 @media (min-width: 768px) {
-  #editDrawerOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem !important; align-content: start; grid-auto-flow: row dense; }
-  #editDrawerOverlay .drawer-body > * { grid-column: span 2; margin: 0 !important; min-width: 0; }
-  #editDrawerOverlay .drawer-body > :nth-child(2), #editDrawerOverlay .drawer-body > :nth-child(3), #editDrawerOverlay .drawer-body > :nth-child(4),
-  #editDrawerOverlay .drawer-body > :nth-child(5), #editDrawerOverlay .drawer-body > :nth-child(6),
-  #editDrawerOverlay .drawer-body > :nth-child(9), #editDrawerOverlay .drawer-body > :nth-child(10), #editDrawerOverlay .drawer-body > :nth-child(11),
-  #editDrawerOverlay .drawer-body > :nth-child(13), #editDrawerOverlay .drawer-body > :nth-child(14) { grid-column: span 1; }
   #editDrawerOverlay .log-call-footer { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; }
 }
 
@@ -841,13 +822,6 @@ html.lg-pinned .lg-scrollwrap.up { top: 0; }
 /* ---------- Add call on tablets and laptops: two columns, wider on laptops ---------- */
 @media (min-width: 1000px) { #addCallModalOverlay .drawer { width: min(880px, calc(100vw - 2rem)) !important; max-width: none !important; } }
 @media (min-width: 768px) {
-  #addCallModalOverlay .drawer-body { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem !important; align-content: start; }
-  #addCallModalOverlay .drawer-body > .form-group { grid-column: span 2; margin: 0 !important; min-width: 0; }
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(2), #addCallModalOverlay .drawer-body > .form-group:nth-child(3),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(5), #addCallModalOverlay .drawer-body > .form-group:nth-child(6),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(7), #addCallModalOverlay .drawer-body > .form-group:nth-child(8),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(9), #addCallModalOverlay .drawer-body > .form-group:nth-child(10),
-  #addCallModalOverlay .drawer-body > .form-group:nth-child(13), #addCallModalOverlay .drawer-body > .form-group:nth-child(14) { grid-column: span 1; }
 }
 
 /* ---------- Bulk import on tablets and laptops: tighter, so no scrolling on a short window ---------- */
@@ -1198,3 +1172,20 @@ html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose:hov
 .lg-suggest strong { display: block; font-size: 0.88rem; }
 .lg-suggest span { display: block; font-size: 0.75rem; color: var(--text-muted, #64748b); }
 .lg-suggest-note { padding: 0.6rem 0.75rem; font-size: 0.8rem; color: var(--text-muted, #64748b); }
+
+/* ---------- Add call and Log call: numbered steps, one column on phones, two from 640 px ---------- */
+#editDrawerOverlay .drawer-body, #addCallModalOverlay .drawer-body { display: flex !important; flex-direction: column; gap: 0.9rem !important; }
+.lg-sec { border: 1px solid var(--border-color, #dbe3ee); border-radius: 12px; padding: 0.9rem; background: var(--bg-card, #fff); flex-shrink: 0; }
+.lg-sec-title { display: flex; align-items: center; gap: 0.55rem; font-size: 1rem; font-weight: 700; color: var(--text-primary, #1c2430); margin: 0; }
+.lg-step { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #1565d8; color: #fff; font-size: 0.85rem; flex: none; }
+.lg-sec-help { margin: 0.3rem 0 0.7rem; font-size: 0.8rem; color: var(--text-muted, #5b6675); }
+.lg-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+@media (min-width: 640px) { .lg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lg-grid .lg-wide { grid-column: 1 / -1; } }
+.lg-sec .form-group { margin: 0 !important; min-width: 0; }
+.lg-sec .form-label { display: block; font-size: 0.82rem !important; font-weight: 700; margin-bottom: 0.25rem !important; }
+.lg-sec .form-control { width: 100%; min-height: 44px; box-sizing: border-box; }
+.lg-hint { font-size: 0.76rem; color: var(--text-muted, #5b6675); margin-top: 0.25rem; }
+.lg-photo-box { border: 1.5px dashed var(--border-color, #b8c4d6); border-radius: 10px; padding: 0.7rem; min-width: 0; }
+.lg-photo-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
+details.lg-sec > summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; min-height: 28px; }
+details.lg-sec[open] > summary { margin-bottom: 0.7rem; }

@@ -1,4 +1,5 @@
-// Photos in the Reporting Head's Google Drive, filed by date, district and ticket.
+// Photos in the Reporting Head's Google Drive:
+//   Field Call Photos / date / district / Ticket <no> - school / "HM Report" and "Completion Photos"
 // Needs the Worker secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET once (tools/connect-drive.mjs); after that the
 // Reporting Head connects or changes the Google account with a button. Tokens are stored encrypted in KV drive_accounts.
 // Earlier accounts are remembered so their photos still open. Without an account, or when Drive fails, photos stay in KV.
@@ -12,7 +13,8 @@ const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=mult
 const FOLDER = "application/vnd.google-apps.folder";
 const ROOT_NAME = "Field Call Photos";
 const MAX_UPLOAD = 5 * 1024 * 1024;   // Google's limit for a one-request upload
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// where a photo goes inside its ticket folder: label "HM-report" or "photo-N"
+const slot = (label) => (label === "HM-report" ? { folder: "HM Report", name: "HM Report" } : { folder: "Completion Photos", name: label.replace("photo-", "Photo ") });
 
 export const driveAppReady = (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
@@ -93,11 +95,9 @@ export function ticketPlace(call, now = Date.now()) {
   const closed = call.status === "Completed" && /^\d{4}-\d{2}-\d{2}$/.test(call.dateClosed || "") ? call.dateClosed : "";
   const date = closed || indiaDate(now);
   const number = clean(call.ticketId, 30) || "App-" + call.id;
-  const [year, month] = date.split("-");
   return {
     number,
-    folders: [ROOT_NAME, year, month + " " + MONTHS[Number(month) - 1], date, clean(call.district, 40) || "No district",
-      ["Ticket " + number, clean(call.udise, 11), clean(call.schoolName, 60)].filter(Boolean).join(" - ")]
+    folders: [ROOT_NAME, date, clean(call.district, 40) || "No district", ["Ticket " + number, clean(call.schoolName, 60)].filter(Boolean).join(" - ")]
   };
 }
 
@@ -161,30 +161,54 @@ export async function openDrive(env, budget = 40) {
     return found.id;
   }
 
+  const extension = (mime) => (mime === "application/pdf" ? "pdf" : (mime.split("/")[1] || "bin").replace("jpeg", "jpg"));
+  const inFolder = (hash, parent) => search(writer, "appProperties has { key='sha256' and value='" + hash + "' } and '" + parent + "' in parents");
+  // a picture is "already there" only within the same folder: every ticket folder holds all its own photos
+  const folderFor = (place, label) => folder([...place.folders, slot(label).folder]);
+
+  /** Upload one data URL and check that Drive holds exactly these bytes. */
+  async function upload(hash, data, parent, label) {
+    const m = /^data:([^;,]*)[^,]*;base64,/.exec(data);
+    if (!m) throw new Error("Not a photo");
+    const mime = m[1] || "application/octet-stream";
+    const bytes = Buffer.from(data.slice(m[0].length), "base64");
+    if (bytes.length > MAX_UPLOAD) throw new Error("File too large for Drive upload");
+    let file = await inFolder(hash, parent);   // a save that is sent again must not upload twice
+    if (!file) {
+      const meta = { name: slot(label).name + "." + extension(mime), mimeType: mime, parents: [parent], appProperties: { sha256: hash } };
+      const b = "fct" + hash.slice(0, 24);
+      const body = Buffer.concat([
+        Buffer.from("--" + b + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(meta) + "\r\n--" + b + "\r\nContent-Type: " + mime + "\r\n\r\n"),
+        bytes, Buffer.from("\r\n--" + b + "--")
+      ]);
+      file = await (await call(writer, UPLOAD, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body })).json();
+    }
+    if (Number(file.size) !== bytes.length || file.md5Checksum !== md5(bytes)) throw new Error("Google Drive copy does not match the photo");
+    return file.id;
+  }
+
   return {
     canSave: !!writer,
-    /** Stores one photo and checks that Drive holds exactly these bytes. `hash` is the one in the ticket's reference. */
+    /** Stores one photo in its ticket folder. `hash` is the one in the ticket's reference. */
     async put(hash, data, place, label) {
-      const m = /^data:([^;,]*)[^,]*;base64,/.exec(data);
-      if (!m) throw new Error("Not a photo");
-      const mime = m[1] || "application/octet-stream";
-      const bytes = Buffer.from(data.slice(m[0].length), "base64");
-      if (bytes.length > MAX_UPLOAD) throw new Error("File too large for Drive upload");
       if (!writer) throw new Error("No Google Drive account is chosen");
-      let file = await byTag(writer, "sha256", hash);   // a save that is sent again must not upload twice
-      if (!file) {
-        const parent = await folder(place.folders);
-        const ext = mime === "application/pdf" ? "pdf" : (mime.split("/")[1] || "bin").replace("jpeg", "jpg");
-        const meta = { name: clean(place.number + "_" + label, 80) + "." + ext, mimeType: mime, parents: [parent], appProperties: { sha256: hash } };
-        const b = "fct" + hash.slice(0, 24);
-        const body = Buffer.concat([
-          Buffer.from("--" + b + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(meta) + "\r\n--" + b + "\r\nContent-Type: " + mime + "\r\n\r\n"),
-          bytes, Buffer.from("\r\n--" + b + "--")
-        ]);
-        file = await (await call(writer, UPLOAD, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + b }, body })).json();
-      }
-      if (Number(file.size) !== bytes.length || file.md5Checksum !== md5(bytes)) throw new Error("Google Drive copy does not match the photo");
-      return file.id;
+      return upload(hash, data, await folderFor(place, label), label);
+    },
+    /** Make sure the ticket folder has this photo: already there, else uploaded from `getData()`, else copied within Drive. */
+    async file(hash, place, label, getData) {
+      if (!writer) throw new Error("No Google Drive account is chosen");
+      const parent = await folderFor(place, label);
+      const there = await inFolder(hash, parent);
+      if (there) return there.id;
+      const data = await getData();
+      if (data) return upload(hash, data, parent, label);
+      const other = await byTag(writer, "sha256", hash);
+      if (!other) throw new Error("Photo does not match any file in this Google account");
+      const res = await call(writer, API + "/" + other.id + "/copy?fields=id", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: slot(label).name + "." + extension(other.mimeType || "image/jpeg"), parents: [parent], appProperties: { sha256: hash } })
+      });
+      return (await res.json()).id;
     },
     /** The stored file as a streaming response, or null. */
     async get(hash) {

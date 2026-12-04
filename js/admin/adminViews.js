@@ -627,7 +627,7 @@
         const off = document.getElementById('adminDriveOff');
         if (off) off.style.display = d.connected ? '' : 'none';
         const btn = document.getElementById('adminDriveMove');
-        if (btn) btn.style.display = d.connected && d.waiting ? '' : 'none';
+        if (btn) btn.style.display = d.connected ? '' : 'none';
       } catch (e) { el.textContent = 'Could not check photo storage.'; }
     }
 
@@ -647,10 +647,10 @@
 
     async movePhotosToDrive() {
       const el = document.getElementById('adminDriveStatus');
-      if (el) el.textContent = 'Copying...';
+      if (el) el.textContent = 'Arranging photos...';
       try {
         const d = await (await window.authStore.authFetch('/api/drive/move', { method: 'POST' })).json();
-        alert(d.error ? 'Stopped: ' + d.error : 'Copied ' + d.moved + ' photo(s) to Google Drive.');
+        alert(d.left ? 'Filed ' + d.moved + ' photo(s). ' + d.left + ' still to do: press the button again.' : d.error ? 'Stopped: ' + d.error : d.moved ? 'Filed ' + d.moved + ' photo(s). All ticket folders are complete.' : 'All ticket folders are already complete.');
       } catch (e) { alert('Could not copy. Check your connection.'); }
       this.loadDriveStatus();
     }
@@ -703,7 +703,7 @@
           '<div style="padding: 0.8rem 0;"><div id="adminDriveStatus" style="font-size: 0.85rem; line-height: 1.5;">Checking...</div>' +
           '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem;"><button type="button" class="btn btn-primary btn-sm" id="adminDriveConnect" style="display: none;" onclick="window.adminViews.connectDrive()"><i class="fab fa-google-drive"></i> <span>Connect Google Drive</span></button>' +
           '<button type="button" class="btn btn-outline btn-sm" id="adminDriveOff" style="display: none;" onclick="window.adminViews.disconnectDrive()">Stop using Drive</button></div>' +
-          '<button type="button" class="btn btn-outline btn-sm" id="adminDriveMove" style="display: none; margin-top: 0.6rem;" onclick="window.adminViews.movePhotosToDrive()">Copy waiting photos to Drive</button></div>') +
+          '<button type="button" class="btn btn-outline btn-sm" id="adminDriveMove" style="display: none; margin-top: 0.6rem;" onclick="window.adminViews.movePhotosToDrive()">Arrange photos in Drive</button></div>') +
         card('Report heading', 'The first line of every engineer\'s daily WhatsApp report. Engineers no longer type this themselves.',
           row('Company name', 'For example KS Smart Solutions.', '<input type="text" id="setCompanyName" value="' + String(v.company.companyName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">') +
           row('Project name', 'For example Tamil Nadu School Project.', '<input type="text" id="setProjectName" value="' + String(v.company.projectName).replace(/"/g, '&quot;') + '" maxlength="80" style="width: 260px; max-width: 100%; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem;">')) +

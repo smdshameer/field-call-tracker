@@ -32,9 +32,12 @@ function world(broken = false) {
         files.push(f);
         return reply(f);
       }
+      const copy = /files\/([a-z0-9]+)\/copy/.exec(url);
+      if (copy) { const f = { ...files.find((x) => x.id === copy[1]), ...JSON.parse(init.body), id: "c" + files.length }; files.push(f); return reply(f); }
       if (init.method === "POST") { const f = { id: "d" + files.length, ...JSON.parse(init.body) }; files.push(f); return reply(f); }
       const q = new URL(url).searchParams.get("q"), m = /key='(\w+)' and value='(\w+)'/.exec(q);
-      return reply({ files: files.filter((f) => f.appProperties[m[1]] === m[2]) });
+      const parent = /'([a-z0-9-]+)' in parents/.exec(q);
+      return reply({ files: files.filter((f) => f.appProperties[m[1]] === m[2] && (!parent || (f.parents || []).includes(parent[1]))) });
     }
   };
   forgetDriveMemory();
@@ -45,8 +48,8 @@ const names = (w) => { const byId = new Map(w.files.map((f) => [f.id, f])); cons
 test("photos are filed by date, district and ticket number, with nothing written to KV", async () => {
   const w = world();
   const out = await extractPhotos(w.env, [call]);
-  const dir = "Field Call Photos/2026/12 December/2026-12-04/Nagapattinam/Ticket 10452 - 33190100101 - GHSS A B/";
-  assert.deepEqual(names(w), [dir + "10452_HM-report.jpg", dir + "10452_photo-1.jpg"]);
+  const dir = "Field Call Photos/2026-12-04/Nagapattinam/Ticket 10452 - GHSS A B/";
+  assert.deepEqual(names(w), [dir + "Completion Photos/Photo 1.jpg", dir + "HM Report/HM Report.jpg"]);
   assert.equal(w.kv.size, 0);
   assert.equal(out.calls[0].sitePhoto, out.calls[0].sitePhotos[0]);
   const back = await readPhoto(w.env, out.calls[0].sitePhoto);
@@ -81,20 +84,30 @@ test("the date is India's, and a ticket without a portal number uses the app's",
   assert.equal(indiaDate(late), "2026-12-05");
   const place = ticketPlace({ id: 125, district: "Salem", status: "In Progress" }, late);
   assert.equal(place.number, "App-125");
-  assert.equal(place.folders[3], "2026-12-05");
+  assert.equal(place.folders[1], "2026-12-05");
 });
 
-test("a large backlog does not stall on copied photos or one bad file", async () => {
+test("a large backlog is filed a few at a time and one bad file does not stop it", async () => {
   const w = world();
   const shot = (i) => "data:image/jpeg;base64," + Buffer.from("photo " + i).toString("base64");
   const ref = (i) => "photo:" + createHash("sha256").update(shot(i)).digest("hex");
   const calls = [];
   for (let i = 0; i < 50; i++) { w.kv.set(ref(i), shot(i)); calls.push({ id: i + 1, district: "Salem", sitePhoto: ref(i), sitePhotos: [ref(i)] }); }
   w.kv.set(ref(45), "data:image/jpeg;base64," + Buffer.alloc(6 * 1024 * 1024).toString("base64"));
-  w.kv.set("drive_copied", JSON.stringify(Array.from({ length: 45 }, (_, i) => ref(i))));
+  w.kv.set("drive_filed_v2", JSON.stringify(Array.from({ length: 45 }, (_, i) => ref(i) + "|" + (i + 1))));
   const out = await moveToDrive(w.env, calls);
   assert.equal(out.moved, 4);
-  assert.equal(JSON.parse(w.kv.get("drive_copied")).length, 49);
+  assert.equal(JSON.parse(w.kv.get("drive_filed_v2")).length, 49);
+});
+
+test("a photo that is only in another ticket's folder is copied into this ticket's folder", async () => {
+  const w = world();
+  const first = (await extractPhotos(w.env, [call])).calls[0];
+  const second = { ...first, id: 8, ticketId: "10453" };   // carries the same references, nothing in KV
+  const out = await moveToDrive(w.env, [first, second]);
+  assert.equal(out.error, "");
+  assert.equal(names(w).filter((n) => n.includes("Ticket 10453")).length, 2);
+  assert.equal(names(w).length, 4);
 });
 
 test("the backup tool can fetch a Drive photo with the seed secret and rebuild it exactly", async () => {
@@ -143,4 +156,15 @@ test("the head connects with a button; changing account keeps older photos reada
   await setCurrentAccount(w.env, "");
   await extractPhotos(w.env, [{ id: 3, district: "Salem", sitePhoto: "data:image/jpeg;base64,eno=" }]);
   assert.equal([...w.kv.keys()].filter((k) => k.startsWith("photo:")).length, 1);
+});
+
+test("the same picture on two tickets is filed in both ticket folders", async () => {
+  const w = world();
+  const second = { ...call, id: 8, ticketId: "10453" };
+  const out = await extractPhotos(w.env, [call, second]);
+  assert.equal(out.calls[0].sitePhoto, out.calls[1].sitePhoto);   // one reference
+  assert.equal(names(w).filter((n) => n.includes("Ticket 10452")).length, 2);
+  assert.equal(names(w).filter((n) => n.includes("Ticket 10453")).length, 2);
+  await extractPhotos(w.env, [call, second]);
+  assert.equal(names(w).length, 4);
 });

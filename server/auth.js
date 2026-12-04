@@ -603,7 +603,8 @@ export async function handleAuthRoutes(request, env, url) {
       if (!isHead) return J({ success: false, error: "Forbidden" }, 403);
       if (p === "/api/drive/status" && m === "GET") {
         const store = await photoStore(env);
-        const copied = store.all.filter((r) => store.copied.has(r)).length;
+        const done = new Set([...store.filed].map((m) => m.split("|")[0]));
+        const copied = store.all.filter((r) => done.has(r)).length;
         const last = await env.CALLS_KV.get("drive_status", { type: "json" });
         const info = await driveInfo(env);
         return J({ success: true, connected: !!info.email, ...info, waiting: store.all.length - copied, copied, keepingCopies: env.DRIVE_REMOVE_KV_COPIES !== "1", error: last ? last.error : "", errorAt: last ? last.at : 0 });

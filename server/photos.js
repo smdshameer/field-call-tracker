@@ -22,7 +22,8 @@ export async function extractPhotos(env, calls, done = new Map()) {
   const connect = async () => { if (!opened) { opened = true; const d = await openDrive(env); drive = d && d.canSave ? d : null; } };
   const store = async (data, call, label) => {
     if (!isData(data)) return data;
-    let ref = done.get(data);
+    const place = ticketPlace(call), memo = place.folders.join("/") + (label === "HM-report" ? "|hm|" : "|photo|") + data;
+    let ref = done.get(memo);
     if (!ref) {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
       const hash = Buffer.from(digest).toString("hex");
@@ -30,11 +31,11 @@ export async function extractPhotos(env, calls, done = new Map()) {
       let inDrive = false;
       await connect();
       if (drive) {
-        try { await drive.put(hash, data, ticketPlace(call), label); inDrive = true; }
+        try { await drive.put(hash, data, place, label); inDrive = true; }
         catch (e) { await noteDriveError(env, e.message); }
       }
       if (!inDrive) await env.CALLS_KV.put(ref, data);   // stored before the list stops carrying it
-      done.set(data, ref);
+      done.set(memo, ref);
     }
     extracted++;
     return ref;
@@ -79,46 +80,57 @@ export async function readPhoto(env, ref) {
   }
 }
 
-const COPIED = "drive_copied";   // photos already in Drive whose KV copy is being kept
+// "<ref>|<ticket id>" already in its folder (the name changes when the folder layout does, so everything is refiled)
+const FILED = "drive_filed_v2";
 const PER_FILE = /too large|Not a photo|does not match/;   // only this file is the problem: carry on with the others
 
-/** Photos in KV: all of them, and those that already have a checked copy in Drive. */
+/** Photos in KV, and the ticket photos already filed in Drive. */
 export async function photoStore(env) {
   const all = (await env.CALLS_KV.list({ prefix: "photo:" })).keys.map((k) => k.name);
-  const copied = new Set((await env.CALLS_KV.get(COPIED, { type: "json" })) || []);
-  return { all, copied };
+  const filed = new Set((await env.CALLS_KV.get(FILED, { type: "json" })) || []);
+  return { all, filed };
 }
 
 /**
- * Copy photos still in KV into Drive, a few at a time (daily, and from App settings).
- * The KV copy is deleted only when DRIVE_REMOVE_KV_COPIES is "1" and Drive's size and checksum have matched.
+ * Make every ticket folder in Drive hold all its photos: uploads those still only in KV and copies within Drive those
+ * filed elsewhere. A few at a time (daily, and from App settings). A KV copy is deleted only when
+ * DRIVE_REMOVE_KV_COPIES is "1" and every ticket that carries the photo has it in Drive.
  */
-export async function moveToDrive(env, calls, limit = 6) {
+export async function moveToDrive(env, calls, limit = 8) {
   const drive = await openDrive(env);
-  if (!drive || !drive.canSave) return { moved: 0, connected: false };
-  const { all, copied } = await photoStore(env);
-  const remove = env.DRIVE_REMOVE_KV_COPIES === "1";
-  const owner = new Map();
-  for (const c of calls) for (const ref of photoRefs(c)) if (!owner.has(ref)) owner.set(ref, c);
-  let moved = 0, added = 0, error = "";
-  for (const ref of all) {
+  if (!drive || !drive.canSave) return { moved: 0, left: 0, connected: false };
+  const { all, filed } = await photoStore(env);
+  const mark = (ref, c) => ref + "|" + c.id;
+  const pairs = [];
+  for (const c of calls) {
+    for (const ref of new Set(photoRefs(c))) {
+      const i = (c.sitePhotos || []).indexOf(ref);
+      const label = c.hmSignedSheet === ref ? "HM-report" : "photo-" + (Math.max(0, i) + 1);
+      pairs.push({ ref, c, label });
+    }
+  }
+  const todo = pairs.filter((p) => !filed.has(mark(p.ref, p.c)));
+  const held = new Set(all);
+  let moved = 0, failed = 0, error = "";
+  for (const { ref, c, label } of todo) {
     if (moved >= limit) break;
-    const call = owner.get(ref);
-    if (!call || (!remove && copied.has(ref))) continue;
     try {
-      const data = await env.CALLS_KV.get(ref);
-      if (!data) continue;
-      const label = call.hmSignedSheet === ref ? "HM-report" : "photo-" + (Math.max(0, (call.sitePhotos || []).indexOf(ref)) + 1);
-      await drive.put(ref.slice(6), data, ticketPlace(call), label);   // throws unless Drive holds exactly these bytes
-      if (remove) await env.CALLS_KV.delete(ref);
-      else { copied.add(ref); added++; }
+      await drive.file(ref.slice(6), ticketPlace(c), label, () => (held.has(ref) ? env.CALLS_KV.get(ref) : null));
+      filed.add(mark(ref, c));
       moved++;
     } catch (e) {
       error = e.message;
+      failed++;
       if (!PER_FILE.test(error)) break;
     }
   }
-  if (added) await env.CALLS_KV.put(COPIED, JSON.stringify([...copied].filter((r) => all.includes(r))));
-  if (error) await noteDriveError(env, error);
-  return { moved, connected: true, error };
+  if (moved) await env.CALLS_KV.put(FILED, JSON.stringify([...filed]));
+  if (env.DRIVE_REMOVE_KV_COPIES === "1") {
+    for (const ref of all) {
+      const owners = pairs.filter((p) => p.ref === ref);
+      if (owners.length && owners.every((p) => filed.has(mark(ref, p.c)))) await env.CALLS_KV.delete(ref);
+    }
+  }
+  if (error && !/Too many photos/.test(error)) await noteDriveError(env, error);   // the run limit is not a fault
+  return { moved, left: todo.length - moved - failed, connected: true, error };
 }

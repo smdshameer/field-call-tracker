@@ -474,7 +474,7 @@ class AppStore {
         if (data.repaired || data.refused || data.missing) { everything = true; this.version = 0; this._cacheCalls(); }
       }
       if ((data.refused || data.missing) && typeof window.alert === 'function') {
-        window.alert((data.refused || 0) + (data.missing || 0) + ' change(s) could not be saved: the ticket was deleted or is outside your district.');
+        window.alert((data.refused || 0) + (data.missing || 0) + ' change(s) could not be saved: the ticket was deleted, is outside your district, or only the Reporting Head can do that.');
       }
     }
     if (this.broadcastChannel) this.broadcastChannel.postMessage({ type: 'SYNC' });
@@ -630,7 +630,7 @@ class AppStore {
     return this.calls ? (this.calls.find(c => String(c.id) === String(id) || (Number(id) > 0 && Number(c.id) === Number(id))) || null) : null;
   }
 
-  updateCall(id, updatedFields) {
+  updateCall(id, updatedFields, rateOverride) {
     const idx = this.calls.findIndex(c => String(c.id) === String(id));
     if (idx !== -1) {
       const currentCall = this.calls[idx];
@@ -647,7 +647,7 @@ class AppStore {
 
         const dist = parseNum(updatedFields.distanceKm);
         const userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
-        const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((this.settings && this.settings.ratePerKm) ? parseFloat(this.settings.ratePerKm) : 5);
+        const rate = rateOverride || ((userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((this.settings && this.settings.ratePerKm) ? parseFloat(this.settings.ratePerKm) : 5));
 
         if (dist !== null && dist >= 0) {
           updatedFields.distanceKm = dist;
@@ -755,13 +755,14 @@ class AppStore {
   }
 
   cleanDuplicateCalls() {
+    if (window.authStore?.currentUser?.role === 'FIELD_ENGINEER') return;   // only the Reporting Head deletes
     const seenMap = new Map();
     const cleanList = [];
 
     this.calls.forEach(c => {
       const udiseStr = String(c.udise || '').trim();
       const issueCore = String(c.issue || '').toLowerCase().replace(/#ccc-\d+/g, '').trim();
-      const ticket = String(c.ticketId || (String(c.issue || '').match(/Ticket #(d+)/) || [])[1] || '');
+      const ticket = String(c.ticketId || (String(c.issue || '').match(/Ticket #(\d+)/) || [])[1] || '');
       const key = `${ticket}_${udiseStr}_${String(c.schoolName || '')}_${issueCore}`;
 
       if (udiseStr && udiseStr !== '33190000000') {

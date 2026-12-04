@@ -44,7 +44,7 @@ test("an engineer sees and saves tickets of every assigned district, not only th
   assert.deepEqual(callsForSession(calls, { district: "Nagapattinam" }, false, extra).map((c) => c.id), [1, 2]);
   assert.deepEqual(callsForSession(calls, { district: "Nagapattinam" }, false).map((c) => c.id), [1]);
   const merged = mergeCallsForEngineer(calls, [{ id: 2, district: "Mayiladuthurai", x: 1 }, { id: 3, district: "Salem", x: 1 }], "Nagapattinam", extra);
-  assert.deepEqual(merged.map((c) => c.id).sort(), [2, 3]);
+  assert.deepEqual(merged.map((c) => c.id).sort(), [1, 2, 3]);   // 1 was left out: kept, only the head deletes
   assert.equal(merged.find((c) => c.id === 2).x, 1);
   assert.equal(merged.find((c) => c.id === 3).x, undefined);
 });

@@ -296,7 +296,8 @@ class FieldCallTracker {
       const dist = parseFloat(distEl.value);
       if (!isNaN(dist) && dist >= 0) {
         const userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
-        const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
+        let rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
+        if (distInput.id === 'editDistanceKm' && window.headReview && window.headReview.active) rate = window.headReview.rateFor(window.headReview.call);
         costEl.value = `₹${Math.round(dist * rate)}`;
       } else {
         costEl.value = '';
@@ -399,6 +400,8 @@ class FieldCallTracker {
           const viewOverlay = document.getElementById('viewHmSheetOverlay');
           const fullImg = document.getElementById('viewHmSheetFullImage');
           if (fullImg) fullImg.src = this.activeHmSignedSheet;
+          const viewTitle = document.getElementById('viewHmSheetTitle');
+          if (viewTitle) viewTitle.textContent = 'Headmaster signed report';
           if (viewOverlay) viewOverlay.classList.add('active');
         }
       });
@@ -464,6 +467,7 @@ class FieldCallTracker {
 
     // Handle Edit Form Submit
     if (editCallForm) {
+      this.saveBound = true;   // the fallback save in index.html then stays out of the way
       editCallForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const form = editCallForm;
@@ -479,9 +483,28 @@ class FieldCallTracker {
         if (requireMsg) { this.showFormError(requireMsg.text, requireMsg.fieldId); e.stopPropagation(); return; }   // stopPropagation: the document-level save in index.html must not save it anyway
         this.showFormError('');
 
-        const adminEngSelect = document.getElementById('editAssignedEngineerSelect');
-        const reassignedEng = (adminEngSelect && adminEngSelect.value) ? adminEngSelect.value : getV('editVisitedBy');
+        let updatedData = this.readVisitForm(activeId);
+        let rate;   // the Head's own ₹/km must not price an engineer's travel
+        if (window.headReview && window.headReview.active) {
+          updatedData = window.headReview.changes(activeId, updatedData);
+          rate = window.headReview.rateFor(window.appStore.getCallById(activeId) || {});
+        }
 
+        if (window.appStore && typeof window.appStore.updateCall === 'function' && Object.keys(updatedData).length) {
+          window.appStore.updateCall(activeId, updatedData, rate);
+        }
+        closeDrawerFn();
+        try { this.render(); } catch(e) {}
+        try {
+          if (window.dashboard && typeof window.dashboard.updateDashboard === 'function' && window.appStore) {
+            window.dashboard.updateDashboard(window.appStore.calls, window.appStore.settings);
+          }
+        } catch(e) {}
+        try { if (typeof window.generateAndPopulateDailyReport === 'function') window.generateAndPopulateDailyReport(); } catch(e) {}
+        try { if (typeof window.renderSingleCallCards === 'function') window.renderSingleCallCards(); } catch(e) {}
+      });
+    }
+    this.readVisitForm = (activeId) => {
         const distRaw = getV('editDistanceKm');
         let distVal = null;
         if (distRaw !== '' && distRaw !== null && distRaw !== undefined) {
@@ -494,14 +517,14 @@ class FieldCallTracker {
         const userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
         const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
 
-        const updatedData = {
+        return {
           status: getV('editStatus', 'Not Started'),
           distanceKm: distVal !== null ? distVal : null,
           conveyanceCost: distVal !== null ? Math.round(distVal * rate) : null,
           isManualInput: distVal !== null,
           distanceSource: window.ticketDistance ? window.ticketDistance.sourceFor('editDistanceKm', distVal, (window.appStore && window.appStore.calls || []).find(c => String(c.id) === String(activeId))) : null,
           dateClosed: getV('editDateClosed', ''),
-          visitedBy: reassignedEng,
+          visitedBy: getV('editVisitedBy'),
           actionTaken: getV('editActionTaken', ''),
           materialsUsed: getV('editMaterialsUsed', ''),
           remark: getV('editRemark', ''),
@@ -516,21 +539,7 @@ class FieldCallTracker {
           sitePhoto: (this.activeSitePhotos && this.activeSitePhotos.length > 0) ? this.activeSitePhotos[0] : '',
           sitePhotos: this.activeSitePhotos || []
         };
-
-        if (window.appStore && typeof window.appStore.updateCall === 'function') {
-          window.appStore.updateCall(activeId, updatedData);
-        }
-        closeDrawerFn();
-        try { this.render(); } catch(e) {}
-        try {
-          if (window.dashboard && typeof window.dashboard.updateDashboard === 'function' && window.appStore) {
-            window.dashboard.updateDashboard(window.appStore.calls, window.appStore.settings);
-          }
-        } catch(e) {}
-        try { if (typeof window.generateAndPopulateDailyReport === 'function') window.generateAndPopulateDailyReport(); } catch(e) {}
-        try { if (typeof window.renderSingleCallCards === 'function') window.renderSingleCallCards(); } catch(e) {}
-      });
-    }
+    };
 
     // Add Call Modal
     const addCallBtn = document.getElementById('addCallBtn');
@@ -996,14 +1005,17 @@ class FieldCallTracker {
       const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
       const conveyance = (distNum !== null && distNum >= 0) ? `₹${Math.round(distNum * rate)}` : '';
       setV('editConveyanceCost', conveyance);
-      if (window.ticketDistance) window.ticketDistance.fill(call, distNum);   // prefill from the engineer's base and the school's GPS
+      const headMode = !!(window.headReview && window.authStore && window.authStore.isReportingHead());
+      // the head reviews what was recorded: nothing is filled in on their behalf
+      if (window.ticketDistance && !headMode) window.ticketDistance.fill(call, distNum);   // prefill from the engineer's base and the school's GPS
+      if (headMode) { const dh = document.getElementById('editDistanceHint'); if (dh) dh.innerHTML = ''; }
 
       const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
       setV('editDateClosed', defaultDateClosed);
       setV('editVisitedBy', call.visitedBy || '');
       setV('editActionTaken', call.actionTaken || '');
       setV('editMaterialsUsed', call.materialsUsed || '');
-      setV('editRemark', call.remark || 'All equipments working fine');
+      setV('editRemark', call.remark || (headMode ? '' : 'All equipments working fine'));
       setV('editOwnCashSpent', (call.ownCashSpent !== undefined && call.ownCashSpent !== null) ? call.ownCashSpent : '');
       setV('editOwnCashReason', call.ownCashReason || '');
       setV('editAddlIssues', call.addlIssues || '');
@@ -1068,6 +1080,8 @@ class FieldCallTracker {
         this.activeSitePhotos = [];
       }
       this.renderSitePhotosGrid();
+      this.showFormError('');
+      if (window.headReview) window.headReview.open(call, headMode);
 
       const overlay = document.getElementById('editDrawerOverlay');
       if (overlay) {
@@ -1490,6 +1504,7 @@ class FieldCallTracker {
             <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
               <span style="cursor: pointer; color: var(--text-primary);" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
               ${todayBadgeHTML}
+              ${c.headNote ? '<span class="badge lg-note-tag"><i class="fas fa-comment-dots"></i> Note from Head</span>' : ''}
               ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
             </div>
             <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
@@ -1514,8 +1529,8 @@ class FieldCallTracker {
           <td class="font-mono td-dist${distStr === '-' ? ' is-empty' : ''}" style="font-weight: 600;">${distStr}</td>
           <td class="font-mono td-cost${costStr === '-' ? ' is-empty' : ''}" style="font-weight: 700; color: var(--primary);">${costStr}</td>
           <td class="td-action">
-            <button type="button" class="btn btn-outline btn-sm edit-btn" data-id="${c.id}" onclick="window.openLogCallDrawer(${c.id})" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;" title="Edit Call Log">
-              <i class="fas fa-edit"></i> Log Call
+            <button type="button" class="btn btn-outline btn-sm edit-btn" data-id="${c.id}" onclick="window.openLogCallDrawer(${c.id})" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;" title="${isHead ? 'Review this call' : 'Edit Call Log'}">
+              <i class="fas ${isHead ? 'fa-clipboard-check' : 'fa-edit'}"></i> ${isHead ? 'Review' : 'Log Call'}
             </button>
           </td>
         </tr>

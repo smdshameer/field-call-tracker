@@ -233,7 +233,9 @@ export function callsForSession(calls, session, isHead, extraDistricts) {
 export function mergeCallsForEngineer(existing, submitted, district, extraDistricts) {
   const keys = districtKeys(district, extraDistricts);
   const mine = (c) => keys.has(districtKey(c.district));
-  return existing.filter((c) => !mine(c)).concat(submitted.filter(mine));
+  // a ticket missing from an engineer's list is kept: only the Reporting Head deletes
+  const sent = new Set(submitted.map((c) => String(c.id)));
+  return existing.filter((c) => !mine(c) || !sent.has(String(c.id))).concat(submitted.filter(mine));
 }
 let districtsCache = { at: 0, map: new Map() };
 async function extraDistrictsOf(env, uid) {
@@ -629,7 +631,7 @@ export async function handleAuthRoutes(request, env, url) {
       const body = await request.json();
       if (!body || !Array.isArray(body.ops)) return J({ success: false, error: "No changes in the request" }, 400);
       const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
-      const rules = { allowed: (d) => !keys || keys.has(districtKey(d)), districtKey };
+      const rules = { allowed: (d) => !keys || keys.has(districtKey(d)), districtKey, canDelete: isHead };
       const load = async () => (await env.CALLS_KV.get(CALLS_KEY, { type: "json" })) || { version: 1, calls: [], updatedAt: Date.now() };
       let stored;
       if (JSON.stringify(body.ops).includes('"data:')) {

@@ -71,7 +71,7 @@ test("engineer can only see/write own district calls", async () => {
   // engineer tries to wipe everything and inject a foreign-district call
   await call(e, "POST", "/api/calls", { calls: [{ id: 9, district: "Madurai" }] }, eng);
   const all = (await call(e, "GET", "/api/calls", null, head)).data.calls.map((c) => c.id).sort();
-  assert.deepEqual(all, [2]); // own-district call 1 removed by their submission; Madurai 2 kept; 9 rejected
+  assert.deepEqual(all, [1, 2]); // call 1 left out of their submission is kept (only the head deletes); Madurai 2 kept; 9 rejected
 });
 
 test("OTP: no code in response, wrong code limited, reset works", async () => {

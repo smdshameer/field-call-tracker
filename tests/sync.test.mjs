@@ -318,3 +318,13 @@ test("a change of the districts covered downloads the whole list again", async (
   assert.equal(head.app.calls.length, 1);
   assert.ok(!head.urls.at(-1).includes("delta=1"));
 });
+
+test("only the Reporting Head can delete a ticket", () => {
+  const calls = [{ id: 1, district: "Salem" }];
+  const op = [{ op: "del", id: 1, district: "Salem" }];
+  const rules = { allowed: () => true, districtKey: (d) => String(d || "").toLowerCase() };
+  const engineer = applyChanges(calls, op, { ...rules, canDelete: false });
+  assert.equal(engineer.calls.length, 1);
+  assert.equal(engineer.refused, 1);
+  assert.equal(applyChanges(calls, op, { ...rules, canDelete: true }).calls.length, 0);
+});

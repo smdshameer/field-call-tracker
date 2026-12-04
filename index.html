@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=122.0f">
+  <link rel="stylesheet" href="css/ledger.css?v=123.0h">
 </head>
 <body class="auth-active">
 
@@ -1300,13 +1300,15 @@
       
       <form id="editCallForm">
         <div class="drawer-body">
+          <div id="headNoteBox" class="lg-note-box" hidden></div>
+          <div id="headReview" hidden></div>
           <div id="editAiBlock"></div>
 
           <section class="lg-sec">
             <h4 class="lg-sec-title"><span class="lg-step">1</span>Visit result</h4>
             <p class="lg-sec-help">Choose the status. To close a call, add what you did and a site photo.</p>
             <div class="lg-grid">
-            <div class="form-group lg-wide">
+            <div class="form-group lg-wide lg-eng-only">
               <label class="form-label" for="editStatus">Call status *</label>
               <select id="editStatus" class="form-control" required><option value="Not Started">Not Started</option><option value="In Progress">In Progress</option><option value="Completed">Completed</option><option value="Incomplete">Incomplete</option><option value="Cancelled">Cancelled</option></select>
               <div class="lg-hint"><span class="lg-req-note">Completed needs action taken, date closed and a site photo. Incomplete needs a reason.</span></div>
@@ -1315,7 +1317,7 @@
               <label class="form-label" for="editDateClosed">Date closed</label>
               <input type="date" id="editDateClosed" class="form-control">
             </div>
-            <div class="form-group">
+            <div class="form-group lg-eng-only">
               <label class="form-label" for="editVisitedBy">Who visited?</label>
               <select id="editVisitedBy" class="form-control"><option value="">Not set</option></select>
             </div>
@@ -2006,17 +2008,17 @@
   </div>
 
   <!-- View HM Signed Sheet Modal Overlay -->
-  <div id="viewHmSheetOverlay" class="drawer-overlay" onclick="if(event.target===this) window.closeAllModals()">
+  <div id="viewHmSheetOverlay" class="drawer-overlay" onclick="if(event.target===this) this.classList.remove('active')">
     <div class="drawer" style="max-width: 700px;">
       <div class="drawer-header" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.08));">
         <h3 class="drawer-title" id="viewHmSheetTitle"><i class="fas fa-file-signature" style="color: var(--success);"></i> Head Master Signed Call Sheet</h3>
-        <button type="button" id="closeViewHmSheet" onclick="window.closeAllModals()" class="drawer-close" title="Close"><i class="fas fa-times"></i></button>
+        <button type="button" id="closeViewHmSheet" onclick="document.getElementById('viewHmSheetOverlay').classList.remove('active')" class="drawer-close" title="Close"><i class="fas fa-times"></i></button>
       </div>
       <div class="drawer-body" style="text-align: center; max-height: 75vh; overflow-y: auto;">
         <img id="viewHmSheetFullImage" src="" alt="Full HM Signed Call Report Sheet" style="max-width: 100%; height: auto; border-radius: var(--radius-md); border: 1px solid var(--border-color); box-shadow: var(--shadow-md);">
       </div>
       <div class="drawer-footer">
-        <button type="button" id="closeViewHmSheetBtn" onclick="window.closeAllModals()" class="btn btn-outline">Close</button>
+        <button type="button" id="closeViewHmSheetBtn" onclick="document.getElementById('viewHmSheetOverlay').classList.remove('active')" class="btn btn-outline">Close</button>
       </div>
     </div>
   </div>
@@ -2064,8 +2066,9 @@
   <script src="js/geoDirectory.js?v=120.0r"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=120.0b"></script>
-  <script src="js/app.js?v=120.0r"></script>
-  <script src="js/tracker.js?v=123.0om"></script>
+  <script src="js/app.js?v=121.0h"></script>
+  <script src="js/tracker.js?v=2.7.head2"></script>
+  <script src="js/headReview.js?v=2"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
   <script src="js/export.js?v=120.0p"></script>
   <script src="js/import.js?v=111.1n"></script>
@@ -2545,7 +2548,7 @@
               '<td><span class="badge" style="' + statusClass + 'padding:0.2rem 0.5rem;border-radius:6px;font-weight:700;font-size:0.7rem;">' + (c.status || 'Unknown') + '</span></td>' +
               '<td class="font-mono">' + distStr + '</td>' +
               '<td class="font-mono" style="font-weight: 700; color: var(--primary);">' + costStr + '</td>' +
-              '<td><button type="button" class="btn btn-outline btn-sm edit-btn" data-id="' + c.id + '" onclick="window.openLogCallDrawer(' + c.id + ')" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;"><i class="fas fa-edit"></i> Log Call</button></td>' +
+              '<td><button type="button" class="btn btn-outline btn-sm edit-btn" data-id="' + c.id + '" onclick="window.openLogCallDrawer(' + c.id + ')" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;"><i class="fas fa-edit"></i> ' + (window.authStore && window.authStore.isReportingHead() ? 'Review' : 'Log Call') + '</button></td>' +
               '</tr>';
           });
           tbody.innerHTML = html;
@@ -4623,6 +4626,7 @@
             if (!isNaN(val) && val >= 0) {
               var userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
               var rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
+              if (t.id === 'editDistanceKm' && window.headReview && window.headReview.active) rate = window.headReview.rateFor(window.headReview.call);
               costEl.value = '₹' + Math.round(val * rate);
             } else {
               costEl.value = '';
@@ -4646,6 +4650,7 @@
       document.addEventListener('submit', function(e) {
         if (e.target && e.target.id === 'editCallForm') {
           e.preventDefault();
+          if (window.tracker && window.tracker.saveBound) return;   // tracker.js saves; saving here too would overwrite fields the Head did not change
           var form = e.target;
           var activeId = (window.tracker && window.tracker.activeEditId) || form.getAttribute('data-active-id') || window.activeEditId || window.currentEditCallId;
           if (!activeId) {

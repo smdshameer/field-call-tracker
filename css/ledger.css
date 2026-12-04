@@ -1189,3 +1189,30 @@ html body #appSidebarOverlay .sidebar-drawer .sidebar-user-card #lgMenuClose:hov
 .lg-photo-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
 details.lg-sec > summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; min-height: 28px; }
 details.lg-sec[open] > summary { margin-bottom: 0.7rem; }
+
+/* Reporting Head "Review call" (js/headReview.js) */
+#headReview:not([hidden]) { display: flex; flex-direction: column; gap: 1rem; flex-shrink: 0; }
+#headReview .lg-extras { margin: 0; }
+#editCallForm.head-mode:not(.head-editing) .drawer-body > section.lg-sec,
+#editCallForm.head-mode:not(.head-editing) #editExtras,
+#editCallForm.head-mode .lg-eng-only { display: none !important; }
+#editCallForm .log-call-footer-btns { margin-left: auto; }
+.lg-summary h4 { margin: 0; font-size: 1.05rem; color: var(--text-primary, #1c2430); }
+.lg-problem { margin: 0.3rem 0 0.7rem; font-size: 0.9rem; }
+.lg-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.9rem; margin: 0.7rem 0 0; }
+.lg-facts .lg-wide { grid-column: 1 / -1; }
+.lg-fact dt { font-size: 0.75rem; color: var(--text-muted, #5b6675); }
+.lg-fact dd { margin: 0; font-size: 0.9rem; font-weight: 700; overflow-wrap: anywhere; white-space: pre-line; }
+.lg-none { font-weight: 400; color: var(--text-muted, #5b6675); }
+.lg-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.6rem; }
+.lg-shot { margin: 0; }
+.lg-shot button { display: block; width: 100%; padding: 0; border: 1px solid var(--border-color, #dbe3ee); border-radius: 8px; overflow: hidden; background: none; cursor: zoom-in; }
+.lg-shot img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.lg-shot figcaption { font-size: 0.75rem; margin-top: 0.2rem; }
+.lg-asks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.lg-asks .btn, .lg-edit-visit { min-height: 44px; }
+.lg-edit-visit { justify-content: center; flex-shrink: 0; }
+.lg-note-box { border: 2px solid #e8a317; border-radius: 12px; padding: 0.7rem 0.9rem; background: #fff7e3; color: #1c2430; flex-shrink: 0; }
+.lg-note-box p { margin: 0.25rem 0 0; }
+.lg-note-box[hidden] { display: none; }
+.lg-note-tag { background: #fff7e3; color: #7a4d00; border: 1px solid #e8a317; }

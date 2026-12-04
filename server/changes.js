@@ -16,7 +16,7 @@ function find(list, op, districtKey) {
 const fieldsOf = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => !SERVER_FIELDS.includes(k)));
 
 /** Returns a new list. `allowed(district)` says whether this person may touch tickets of that district. */
-export function applyChanges(existing, ops, { allowed, districtKey }) {
+export function applyChanges(existing, ops, { allowed, districtKey, canDelete }) {
   const calls = existing.slice();
   const renumbered = {};
   let refused = 0, missing = 0, maxId = maxCallId(calls);
@@ -44,7 +44,7 @@ export function applyChanges(existing, ops, { allowed, districtKey }) {
       const i = find(calls, op, districtKey);
       if (i === -1) { if (op.op === "set") missing++; continue; }   // deleting twice is fine
       if (op.op === "set") update(i, op.set);
-      else if (allowed(calls[i].district)) calls.splice(i, 1);
+      else if (canDelete !== false && allowed(calls[i].district)) calls.splice(i, 1);   // only the Reporting Head deletes
       else refused++;
     }
   }

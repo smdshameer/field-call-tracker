@@ -41,7 +41,6 @@
     ['Age (Days)', 10, (c) => num(c.ageDays)],
     ['Status', 13, status],
     ['Distance from Base (km)', 13, (c) => opt(c.distanceKm), FMT.km],
-    ['Conveyance Cost (₹)', 13, (c) => opt(c.conveyanceCost), FMT.rupees],
     ['Date Closed', 13, (c) => date(c.dateClosed), FMT.date],
     ['If Incomplete — Reason', 28, (c) => [c.reasonIncomplete, c.escalationFlag && c.escalationFlag !== 'NONE' ? 'Escalation: ' + (FLAGS[c.escalationFlag] || c.escalationFlag) : ''].filter(Boolean).join(' | ')],
     ['If Completed — Action Taken', 38, (c) => [c.actionTaken, real(c.addlIssues) && 'New On-Site Issue: ' + real(c.addlIssues), real(c.remark) && real(c.remark) !== 'All equipments working fine' ? 'Remark: ' + real(c.remark) : ''].filter(Boolean).join(' | ')],
@@ -189,22 +188,23 @@
     const open = calls.filter(isOpen);
     const old = open.filter((c) => num(c.ageDays) > 7).length;
     const sum = (key) => money(calls.reduce((a, c) => a + num(c[key]), 0));
-    const km = sum('distanceKm'), fuel = sum('conveyanceCost'), spent = sum('ownCashSpent');
+    const km = sum('distanceKm');
+    const schools = new Set(calls.map((c) => c.udise || c.schoolName)).size;
     const avgAge = open.length ? open.reduce((a, c) => a + num(c.ageDays), 0) / open.length : 0;
 
     ws.getRow(4).height = 14;
     cards(ws, 5, [
-      ['Total calls', total, FMT.int, new Set(calls.map((c) => c.udise || c.schoolName)).size + ' schools', BLUE],
+      ['Total calls', total, FMT.int, 'All tickets', BLUE],
       ['Completed', done, FMT.int, 'Closed tickets', GREEN],
       ['Open calls', open.length, FMT.int, 'Not yet completed or cancelled', GOLD],
       ['Completion rate', total ? done / total : 0, FMT.pct, done + ' of ' + total + ' calls', GREEN]
     ]);
     ws.getRow(8).height = 12;
     cards(ws, 9, [
-      ['Open over 7 days', old, FMT.int, 'Average open age ' + Math.round(avgAge) + ' days', BRICK],
+      ['Open over 7 days', old, FMT.int, 'Needs attention', BRICK],
+      ['Average open age', Math.round(avgAge), FMT.int, 'Days', GOLD],
       ['Distance (km)', km, FMT.km, 'From base', BLUE],
-      ['Conveyance', fuel, FMT.rupees, 'Fuel cost', BLUE],
-      ['Fuel and expenses', money(fuel + spent), FMT.rupees, 'Includes ₹' + spent.toLocaleString('en-IN') + ' amount spent', INK]
+      ['Schools', schools, FMT.int, 'With tickets', INK]
     ]);
 
     let r = 12;
@@ -277,14 +277,23 @@
 
   // open calls, oldest first
   function pending(wb, calls) {
-    const cols = ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Issue / Description', 'Status', 'Age (Days)', 'If Incomplete — Reason'].map((n) => COLUMNS[colNo(n) - 1]);
+    const cols = ['#', 'Ticket Number', 'School Name', 'Block', 'District', 'Ai Name', 'Contact No.', 'Issue / Description', 'Status', 'Age (Days)', 'If Incomplete — Reason'].map((n) => COLUMNS[colNo(n) - 1]);
     const open = calls.filter(isOpen).sort((a, b) => num(b.ageDays) - num(a.ageDays));
     const ws = listSheet(wb, 'Pending summary', BRICK, cols, open, {});
     open.forEach((c, n) => listRow(ws, cols, c, n));
     if (!open.length) ws.addRow(['No calls']);
   }
 
-  function build(ExcelJS, calls, opts) {
+  // AI name and number from the directory; what is written on the ticket wins, and a number is never paired with another AI's name
+  function withAi(c, aiFor) {
+    const ai = aiFor && aiFor(c);
+    if (!ai) return c;
+    const aiName = c.aiName || ai.name || '';
+    return Object.assign({}, c, { aiName, contactNo: c.contactNo || (aiName === ai.name ? ai.phone || '' : '') });
+  }
+
+  function build(ExcelJS, list, opts) {
+    const calls = list.map((c) => withAi(c, opts.aiFor));
     const wb = new ExcelJS.Workbook();
     wb.creator = 'KS Smart Solutions';
     wb.created = new Date();

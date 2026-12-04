@@ -516,7 +516,15 @@ ${routeSequenceText}
       const calls = this.getCallsData();
       if (!calls.length) throw new Error('NO_CALLS');
       const user = window.authStore ? window.authStore.currentUser : null;
+      // AI contacts of every district in the list (the server only gives an engineer their own)
+      const ai = window.aiDirectory;
+      if (ai && window.schoolDb) {
+        try { await window.schoolDb.load(); } catch (e) { /* offline: report goes out without AI contacts */ }
+        const districts = new Set(calls.map((c) => (window.schoolDb.get(c.udise) || {}).district || c.district).filter(Boolean));
+        await Promise.all([...districts].map((d) => ai.ensure(d)));
+      }
       const workbook = window.excelReport.build(ExcelJS, calls, {
+        aiFor: ai ? (c) => (ai.mainAiFor(c.udise) || {}).ai : null,
         who: user ? user.name : '',
         byDistrict: !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()),
         describeDistance: window.ticketDistance ? (s) => window.ticketDistance.describe(s) : null

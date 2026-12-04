@@ -33,6 +33,91 @@ class FieldCallTracker {
     }
   }
 
+  /** Schools whose name, code, block or district contain every typed word; the engineer's own districts first. */
+  findSchools(text, limit = 8) {
+    const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
+    const list = (window.schoolDb && window.schoolDb.list) || [];
+    if (!words.length || words.join('').length < 2) return [];
+    const me = window.authStore && window.authStore.currentUser;
+    const key = window.districtKey || ((d) => String(d || '').toLowerCase());
+    const mine = new Set(me && me.role === 'FIELD_ENGINEER' ? [me.district].concat(me.districts || []).map(key) : []);
+    const found = [];
+    for (const s of list) {
+      const hay = s._q || (s.schoolName + ' ' + s.udise + ' ' + s.block + ' ' + s.district).toLowerCase();
+      if (!words.every((w) => hay.includes(w))) continue;
+      const name = String(s.schoolName).toLowerCase();
+      found.push({ s, rank: (mine.size && !mine.has(key(s.district)) ? 2 : 0) + (name.startsWith(words[0]) ? 0 : 1) });
+    }
+    return found.sort((a, b) => a.rank - b.rank || String(a.s.schoolName).localeCompare(b.s.schoolName)).slice(0, limit).map((x) => x.s);
+  }
+
+  setupSchoolSuggest(input) {
+    const box = document.createElement('div');
+    box.id = 'addSchoolSuggest';
+    box.className = 'lg-suggest';
+    box.setAttribute('role', 'listbox');
+    box.hidden = true;
+    input.insertAdjacentElement('afterend', box);
+    input.setAttribute('autocomplete', 'off');
+    let matches = [], active = -1;
+    const close = () => { box.hidden = true; active = -1; };
+    const mark = () => [...box.children].forEach((el, i) => el.setAttribute('aria-selected', String(i === active)));
+    const pick = (s) => {
+      const set = (id, value) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = value || '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      set('addBlock', s.block);
+      set('addUdise', s.udise);   // also fills the distance from the base
+      input.value = s.schoolName;
+      close();
+    };
+    const note = (text) => {
+      const el = document.createElement('div');
+      el.className = 'lg-suggest-note';
+      el.textContent = text;
+      box.replaceChildren(el);
+      box.hidden = false;
+    };
+    const show = () => {
+      const text = input.value.trim();
+      if (text.length < 2) return close();
+      if (!window.schoolDb || !window.schoolDb.list || !window.schoolDb.list.length) return note('The school list is still loading...');
+      matches = this.findSchools(text);
+      active = -1;
+      if (!matches.length) return note('No school found. You can type the details yourself.');
+      box.replaceChildren(...matches.map((s) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'option');
+        const name = document.createElement('strong');
+        name.textContent = s.schoolName;
+        const where = document.createElement('span');
+        where.textContent = [s.block, s.district, s.udise].filter(Boolean).join(' · ');
+        b.append(name, where);
+        b.addEventListener('pointerdown', (e) => e.preventDefault());   // keep the focus so the list stays for the tap
+        b.addEventListener('click', () => pick(s));
+        return b;
+      }));
+      box.hidden = false;
+    };
+    input.addEventListener('input', show);
+    input.addEventListener('blur', () => setTimeout(close, 150));
+    input.addEventListener('keydown', (e) => {
+      if (box.hidden) return;
+      if (e.key === 'Escape') { close(); e.stopPropagation(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
+        mark();
+      } else if (e.key === 'Enter' && matches[active]) { e.preventDefault(); pick(matches[active]); }
+    });
+    const form = input.closest('form');
+    if (form) form.addEventListener('reset', close);
+  }
+
   setupEventListeners() {
     // Search Input
     const searchInput = document.getElementById('searchInput');
@@ -248,6 +333,10 @@ class FieldCallTracker {
       };
       ['input', 'change'].forEach((evt) => udiseBox.addEventListener(evt, fillSchool));
     }
+
+    // Add Call form: type part of a school's name and pick it; name, UDISE code and block fill in
+    const schoolBox = document.getElementById('addSchoolName');
+    if (schoolBox) this.setupSchoolSuggest(schoolBox);
 
     // Add Call form: once the UDISE code is complete, prefill the distance from the engineer's base
     const addUdiseInput = document.getElementById('addUdise');

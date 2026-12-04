@@ -132,7 +132,7 @@
   const KPI = { kpiCardTotal: 'ALL', kpiCardCompleted: 'Completed', kpiCardInProgress: 'In Progress', kpiCardNotStarted: 'Not Started' };
   window.lgSyncKpi = function () {
     const sel = document.getElementById('statusFilter');
-    const on = (window.tracker && window.tracker.filterStatus) || (sel ? sel.value : 'ALL');
+    const on = sel ? sel.value : 'ALL';
     for (const id in KPI) {
       const c = document.getElementById(id);
       if (!c) continue;

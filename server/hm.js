@@ -4,7 +4,7 @@
  * KV keys: hm_dir:index, hm_dir:<DISTRICT>
  */
 import { authenticate, json, timingSafeEqual } from "./auth.js";
-import { norm, pickDistrict, engineerDistrictHits } from "./ai.js";
+import { norm, pickDistrict } from "./ai.js";
 import { getSettings } from "./settings.js";
 
 export async function handleHmRoutes(request, env, url) {
@@ -32,8 +32,7 @@ export async function handleHmRoutes(request, env, url) {
       if (isHead && !asked) return J({ success: true, districts: index.map((d) => ({ district: d.district, schools: d.schools })) });
       const st = (await getSettings(env)).values;
       if (!isHead && (!st.contacts.engineersSeeHm || !st.features.hmContacts)) return J({ success: false, error: "HM contacts are switched off for engineers" }, 403);
-      const hit = isHead ? pickDistrict(index, asked)
-        : (st.contacts.engineersOtherDistricts && asked ? pickDistrict(index, asked) : (await engineerDistrictHits(env, index, session, asked)).hit);
+      const hit = pickDistrict(index, isHead ? asked : st.contacts.engineersOtherDistricts && asked ? asked : session.district);
       if (!hit) return J({ success: false, error: "No HM directory for this district" }, 404);
       const doc = await env.CALLS_KV.get("hm_dir:" + norm(hit.district), { type: "json" });
       if (!doc) return J({ success: false, error: "No HM directory for this district" }, 404);
@@ -51,7 +50,7 @@ export async function handleHmRoutes(request, env, url) {
       const hit = pickDistrict(index, b.district);
       const udise = String(b.udise || "");
       if (!hit || !/^\d{11}$/.test(udise)) return J({ success: false, error: "Bad request" }, 400);
-      if (!isHead) { const { own } = await engineerDistrictHits(env, index, session); if (!own.some((h) => h.district === hit.district)) return J({ success: false, error: "You can change numbers of your own district only" }, 403); }
+      if (!isHead) { const own = pickDistrict(index, session.district); if (!own || own.district !== hit.district) return J({ success: false, error: "You can change numbers of your own district only" }, 403); }
       const d = String(b.phone == null ? "" : b.phone).replace(/\D/g, "").slice(-10);
       if (d !== "" && !/^[6-9]\d{9}$/.test(d)) return J({ success: false, error: "Phone must be a 10-digit mobile number" }, 400);
       const users = (await env.CALLS_KV.get("auth_users_v1", { type: "json" })) || [];

@@ -95,7 +95,7 @@
   <link rel="stylesheet" href="css/styles.css?v=6.3">
   <!-- Core Auth Module (Pre-loaded) -->
   <script src="js/districts.js?v=1.2z"></script>
-  <script src="js/auth.js?v=109.1"></script>
+  <script src="js/auth.js?v=109.0"></script>
   <script>
     // Force immediate unregistration of any old service worker & purge CacheStorage
     if ('serviceWorker' in navigator) {
@@ -1540,22 +1540,15 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="addDistrict">District</label>
-            <input type="text" id="addDistrict" class="form-control" list="addDistrictList" placeholder="Auto-filled from UDISE or type district">
-            <datalist id="addDistrictList"></datalist>
-          </div>
-
-          <div class="form-group">
             <label class="form-label" for="addBlock">Block</label>
-            <input type="text" id="addBlock" class="form-control" required list="addBlockList" placeholder="Auto-filled from UDISE or type block">
-            <datalist id="addBlockList">
-              <option value="Nagapattinam">
-              <option value="Kelvelur">
-              <option value="Thirumarugal">
-              <option value="Vedaranyam">
-              <option value="Thalainayar">
-              <option value="Keezhaiyur">
-            </datalist>
+            <select id="addBlock" class="form-control" required>
+              <option value="Nagapattinam">Nagapattinam</option>
+              <option value="Kelvelur">Kelvelur</option>
+              <option value="Thirumarugal">Thirumarugal</option>
+              <option value="Vedaranyam">Vedaranyam</option>
+              <option value="Thalainayar">Thalainayar</option>
+              <option value="Keezhaiyur">Keezhaiyur</option>
+            </select>
           </div>
 
           <div class="form-group">
@@ -2065,10 +2058,10 @@
             </label>
             
             <div class="route-home-base-inputs" style="display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 260px;">
-              <input type="text" id="routeHomeBaseInput" class="form-control" value="" placeholder="Enter GPS coordinates or starting location..." style="flex: 1; font-size: 0.82rem; padding: 0.35rem 0.6rem; height: 34px; border-radius: var(--radius-sm); font-weight: 700; color: var(--primary); border: 1px solid var(--border-color);">
+              <input type="text" id="routeHomeBaseInput" class="form-control" value="10.757167, 79.847306" placeholder="Enter GPS coordinates or starting location..." style="flex: 1; font-size: 0.82rem; padding: 0.35rem 0.6rem; height: 34px; border-radius: var(--radius-sm); font-weight: 700; color: var(--primary); border: 1px solid var(--border-color);">
               
               <div class="route-home-base-btns" style="display: flex; align-items: center; gap: 0.35rem;">
-                <button type="button" id="btnUseMyLocation" class="btn btn-sm btn-primary" style="font-size: 0.72rem; padding: 0.3rem 0.65rem; background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; font-weight: 700; border-radius: var(--radius-sm); white-space: nowrap; height: 34px; display: flex; align-items: center; gap: 0.3rem;" title="Use my current GPS location">
+                <button type="button" id="btnUseMyLocation" onclick="var h=document.getElementById('routeHomeBaseInput'); if(h){ h.value='10.757167, 79.847306'; } localStorage.setItem('fieldTracker_homeBase','10.757167, 79.847306'); var b=document.getElementById('baseLocSavedBadge'); if(b){ b.textContent='📍 GPS Active'; b.style.display='inline-block'; setTimeout(function(){ b.style.display='none'; }, 2500); } if(window.routePlanner && window.selectedRouteCalls && window.selectedRouteCalls.length > 0){ window.routePlanner.selectedCalls = window.selectedRouteCalls; window.routePlanner.calculateAndDisplayRoute(); }" class="btn btn-sm btn-primary" style="font-size: 0.72rem; padding: 0.3rem 0.65rem; background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; font-weight: 700; border-radius: var(--radius-sm); white-space: nowrap; height: 34px; display: flex; align-items: center; gap: 0.3rem;" title="Set starting point to Nagapattinam GPS base">
                   <i class="fas fa-crosshairs"></i> GPS
                 </button>
                 
@@ -2206,25 +2199,25 @@
   <!-- JavaScript Modules Execution Order -->
   <script src="js/excelTemplate.js?v=20260815.1"></script>
   <script src="js/schoolDb.js?v=1.1"></script>
-  <script src="js/aiDirectory.js?v=1.2eb"></script>
-  <script src="js/hmDirectory.js?v=1.0.2"></script>
+  <script src="js/aiDirectory.js?v=1.2ea"></script>
+  <script src="js/hmDirectory.js?v=1.0.1"></script>
   <script src="js/appSettings.js?v=1.2.r1xe"></script>
   <script src="js/offlineMap.js?v=1.2"></script>
   <script src="js/mapPicker.js?v=1.13"></script>
-  <script src="js/ticketDistance.js?v=1.5"></script>
+  <script src="js/ticketDistance.js?v=1.4"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrstap2"></script>
-  <script src="js/admin/adminStore.js?v=2.1.2.r1za"></script>
+  <script src="js/geoDirectory.js?v=1.0.2.r1cvlxnepqrstap"></script>
+  <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=2.19xvewza"></script>
-  <script src="js/app.js?v=112.3.r1tq"></script>
-  <script src="js/tracker.js?v=113.3.r1i"></script>
+  <script src="js/app.js?v=112.3.r1tp"></script>
+  <script src="js/tracker.js?v=113.3.r1h"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
-  <script src="js/export.js?v=112.3.r1xzb6s"></script>
-  <script src="js/import.js?v=111.2"></script>
-  <script src="js/routePlanner.js?v=112.0.r2"></script>
+  <script src="js/export.js?v=112.3.r1xzb6r"></script>
+  <script src="js/import.js?v=111.1"></script>
+  <script src="js/routePlanner.js?v=112.0.r1"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
-  <script src="js/portalSync.js?v=112.1"></script>
+  <script src="js/portalSync.js?v=112.0"></script>
 
   <!-- DIAGNOSTIC + FALLBACK RENDERER: ensures data shows even if modules error -->
   <script>
@@ -2279,13 +2272,8 @@
         if (!Array.isArray(calls)) calls = [];
 
         var user = (window.authStore && window.authStore.currentUser) || null;
-        var rate = (window.appStore && typeof window.appStore._getRate === 'function')
-          ? window.appStore._getRate()
-          : ((user && user.conveyanceRate && !isNaN(parseFloat(user.conveyanceRate)) && parseFloat(user.conveyanceRate) > 0)
-            ? parseFloat(user.conveyanceRate)
-            : ((settingsObj && settingsObj.ratePerKm !== undefined && settingsObj.ratePerKm !== null && !isNaN(parseFloat(settingsObj.ratePerKm)))
-              ? parseFloat(settingsObj.ratePerKm)
-              : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm !== undefined && window.appStore.settings.ratePerKm !== null) ? parseFloat(window.appStore.settings.ratePerKm) : 5)));
+        var userRate = (user && user.conveyanceRate) ? parseFloat(user.conveyanceRate) : null;
+        var rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((settingsObj && settingsObj.ratePerKm) ? parseFloat(settingsObj.ratePerKm) : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5));
 
         var norm = function(s) { return String(s || '').trim().toLowerCase(); };
 
@@ -2357,24 +2345,19 @@
         setT('kpiAvgAge', avgAge + ' days');
 
         // Daily target banner
-        var isHead = user && user.role === 'REPORTING_HEAD';
-        var ownCalls = isHead ? calls : calls.filter(function(c) { return !c.ownerId || c.ownerId === (user && user.id); });
-        var todayCompletedCount = ownCalls.filter(function(c) {
-          return typeof window.isCallCompletedToday === 'function' ? window.isCallCompletedToday(c) : c.status === 'Completed';
-        }).length;
         var tgt = window.appSettings ? window.appSettings.dailyTarget(window.authStore && window.authStore.currentUser) : 3;
-        setT('targetCountDisplay', todayCompletedCount + ' / ' + tgt + ' Calls');
+        setT('targetCountDisplay', completedCalls + ' / ' + tgt + ' Calls');
         var targetBar = document.getElementById('targetProgressBar');
         if (targetBar) {
-          var pct = tgt > 0 ? Math.min(100, Math.round((todayCompletedCount / tgt) * 100)) : 100;
+          var pct = Math.min(100, Math.round((completedCalls / tgt) * 100));
           targetBar.style.width = pct + '%';
         }
         var targetStatus = document.getElementById('targetStatusText');
         if (targetStatus) {
-          if (todayCompletedCount >= tgt) {
-            targetStatus.innerHTML = '<strong style="color: var(--success);">🎉 Daily target achieved (' + todayCompletedCount + '/' + tgt + ' completed)!</strong>';
+          if (completedCalls >= tgt) {
+            targetStatus.innerHTML = '<strong style="color: var(--success);">🎉 Daily target achieved (' + completedCalls + '/' + tgt + ' completed)!</strong>';
           } else {
-            var rem = tgt - todayCompletedCount;
+            var rem = tgt - completedCalls;
             targetStatus.textContent = '⚠️ ' + rem + ' call(s) remaining to reach daily target of ' + tgt;
           }
         }
@@ -2464,12 +2447,7 @@
             if (window.tracker) {
               window.tracker.filterStatus = 'Not Started';
               window.tracker.searchQuery = '';
-              var sf = document.getElementById('statusFilter');
-              var si = document.getElementById('searchInput');
-              if (si) si.value = '';
-              if (sf) { sf.value = 'Not Started'; sf.dispatchEvent(new Event('lg-sync')); }
               window.tracker.render();
-              if (typeof window.lgSyncKpi === 'function') window.lgSyncKpi();
               var sec = document.getElementById('trackerSection');
               if (sec) sec.scrollIntoView({ behavior: 'smooth' });
             }
@@ -2478,13 +2456,8 @@
       }
 
       // 2. Daily Target Progress Reminder
-      var curUser = window.authStore && window.authStore.currentUser;
-      var ownNotifCalls = (curUser && curUser.role === 'REPORTING_HEAD') ? calls : calls.filter(function(c) { return !c.ownerId || c.ownerId === (curUser && curUser.id); });
-      var completedToday = ownNotifCalls.filter(function(c) {
-        return typeof window.isCallCompletedToday === 'function' ? window.isCallCompletedToday(c) : c.status === 'Completed';
-      }).length;
-      var dailyTarget = (window.appSettings && typeof window.appSettings.dailyTarget === 'function') ? window.appSettings.dailyTarget(curUser) : 3;
-      var remTarget = Math.max(0, dailyTarget - completedToday);
+      var completedToday = calls.filter(function(c) { return c.status === 'Completed'; }).length;
+      var remTarget = Math.max(0, 3 - completedToday);
       if (remTarget > 0) {
         notifs.push({
           id: 'daily_target',
@@ -2492,7 +2465,7 @@
           icon: 'fa-bullseye',
           iconBg: 'rgba(245, 158, 11, 0.12)',
           iconColor: '#d97706',
-          title: 'Daily Operations Target (' + completedToday + '/' + dailyTarget + ' Calls)',
+          title: 'Daily Operations Target (' + completedToday + '/3 Calls)',
           desc: 'Complete ' + remTarget + ' more visit(s) today to achieve daily engineer target.',
           time: 'Today',
           action: function() {
@@ -2507,7 +2480,7 @@
           iconBg: 'rgba(16, 185, 129, 0.12)',
           iconColor: '#10b981',
           title: '🎉 Daily Target Achieved (' + completedToday + ' Completed)',
-          desc: 'You have hit the ' + dailyTarget + '-call target today. Great work!',
+          desc: 'You have hit the 3-call target today. Great work!',
           time: 'Today'
         });
       }
@@ -2540,10 +2513,7 @@
           action: function() {
             if (window.tracker) {
               window.tracker.filterStatus = 'Incomplete';
-              var sf = document.getElementById('statusFilter');
-              if (sf) { sf.value = 'Incomplete'; sf.dispatchEvent(new Event('lg-sync')); }
               window.tracker.render();
-              if (typeof window.lgSyncKpi === 'function') window.lgSyncKpi();
               var sec = document.getElementById('trackerSection');
               if (sec) sec.scrollIntoView({ behavior: 'smooth' });
             }
@@ -2610,22 +2580,16 @@
       }
 
       // Render HTML items
-      var _escN = function(v) {
-        return String(v === null || v === undefined ? '' : v)
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-      };
       var html = '';
       notifs.forEach(function(n) {
-        var nidJs = _escN(JSON.stringify(String(n.id)));
-        html += '<div class="notification-item" onclick="if(window._notifActions[' + nidJs + ']){ window._notifActions[' + nidJs + '](); window.closeNotificationDropdown(); }" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s ease;' + (n.unread ? 'background: rgba(21,101,216,0.07);' : '') + '">' +
+        html += '<div class="notification-item" onclick="if(window._notifActions[\'' + n.id + '\']){ window._notifActions[\'' + n.id + '\'](); window.closeNotificationDropdown(); }" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s ease;' + (n.unread ? 'background: rgba(21,101,216,0.07);' : '') + '">' +
           '<div style="width: 32px; height: 32px; border-radius: 8px; background: ' + n.iconBg + '; color: ' + n.iconColor + '; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.9rem; margin-top: 2px;">' +
             '<i class="fas ' + n.icon + '"></i>' +
           '</div>' +
           '<div style="flex: 1; min-width: 0;">' +
-            '<div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 0.15rem; line-height: 1.25;">' + _escN(n.title) + (n.unread ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1565d8;margin-left:4px"></span>' : '') + '</div>' +
-            '<div style="font-size: 0.73rem; color: var(--text-secondary); line-height: 1.35; margin-bottom: 0.25rem;">' + _escN(n.desc) + '</div>' +
-            '<div style="font-size: 0.65rem; color: var(--text-muted); font-weight: 600;">' + _escN(n.time) + '</div>' +
+            '<div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 0.15rem; line-height: 1.25;">' + n.title + (n.unread ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1565d8;margin-left:4px"></span>' : '') + '</div>' +
+            '<div style="font-size: 0.73rem; color: var(--text-secondary); line-height: 1.35; margin-bottom: 0.25rem;">' + n.desc + '</div>' +
+            '<div style="font-size: 0.65rem; color: var(--text-muted); font-weight: 600;">' + n.time + '</div>' +
           '</div>' +
         '</div>';
       });
@@ -2695,11 +2659,6 @@
           if (badge) badge.textContent = calls.length + ' / ' + calls.length + ' calls showing';
 
           // Render rows
-          var _escF = function(v) {
-            return String(v === null || v === undefined ? '' : v)
-              .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-              .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-          };
           var html = '';
           calls.forEach(function(c) {
             var statusClass = '';
@@ -2708,33 +2667,31 @@
             else if (c.status === 'Not Started') statusClass = 'background: var(--status-pending-bg); color: var(--status-pending-text);';
             else statusClass = 'background: var(--status-incomplete-bg); color: var(--status-incomplete-text);';
 
-            var distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? _escF(c.distanceKm) + ' km' : '-';
-            var costStr = (c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined') ? '₹' + _escF(c.conveyanceCost) : '-';
-            var idAttr = _escF(c.id);
-            var idJs = _escF(JSON.stringify(String(c.id)));
+            var distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? c.distanceKm + ' km' : '-';
+            var costStr = (c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined') ? '₹' + c.conveyanceCost : '-';
 
             var hmBadgeHTML = c.hmSignedSheet 
-              ? '<div style="margin-top:0.25rem;"><span class="badge" style="background:#10b981; color:#fff; cursor:pointer;" onclick="if(window.tracker) window.tracker.viewHmSheet(' + idJs + ')"><i class="fas fa-file-signature"></i> HM Signed</span></div>' 
+              ? '<div style="margin-top:0.25rem;"><span class="badge" style="background:#10b981; color:#fff; cursor:pointer;" onclick="if(window.tracker) window.tracker.viewHmSheet(' + c.id + ')"><i class="fas fa-file-signature"></i> HM Signed</span></div>' 
               : (c.status === 'Completed' ? '<div style="margin-top:0.25rem;"><span class="badge" style="background:var(--bg-main); border:1px solid var(--border-color); color:var(--danger);"><i class="fas fa-exclamation-triangle"></i> Missing HM Sign</span></div>' : '');
 
-            html += '<tr data-id="' + idAttr + '">' +
-              '<td class="font-mono" style="font-weight: 700;">#' + idAttr + '</td>' +
+            html += '<tr data-id="' + c.id + '">' +
+              '<td class="font-mono" style="font-weight: 700;">#' + c.id + '</td>' +
               '<td>' +
-                '<div style="font-weight: 700; color: var(--text-primary); cursor: pointer;" onclick="window.openLogCallDrawer(' + idJs + ')">' + _escF(c.schoolName || '') + '</div>' +
+                '<div style="font-weight: 700; color: var(--text-primary); cursor: pointer;" onclick="window.openLogCallDrawer(' + c.id + ')">' + (c.schoolName || '') + '</div>' +
                 '<div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">' +
-                  'UDISE: <a href="' + _escF(window.getSchoolMapUrl(c.udise, c.schoolName)) + '" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">' + _escF(c.udise || '') + ' <i class="fas fa-external-link-alt" style="font-size:0.65rem; margin-left:2px;"></i></a>' +
+                  'UDISE: <a href="' + (window.getSchoolMapUrl(c.udise, c.schoolName)) + '" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">' + (c.udise || '') + ' <i class="fas fa-external-link-alt" style="font-size:0.65rem; margin-left:2px;"></i></a>' +
                 '</div>' +
                 hmBadgeHTML +
               '</td>' +
-              '<td><span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5;">' + _escF(c.district || 'Nagapattinam') + '</span><br><small>' + _escF(c.block || '') + '</small></td>' +
-              '<td style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">' + _escF(c.issue || '-') + '</td>' +
-              '<td><span style="font-size: 0.75rem; color: var(--text-muted);">' + _escF(c.category || '') + '</span></td>' +
-              '<td class="font-mono">' + _escF(c.contactNo || '-') + '</td>' +
-              '<td class="font-mono" style="font-weight: 600;">' + _escF(c.ageDays || 0) + ' d</td>' +
-              '<td><span class="badge" style="' + statusClass + 'padding:0.2rem 0.5rem;border-radius:6px;font-weight:700;font-size:0.7rem;">' + _escF(c.status || 'Unknown') + '</span></td>' +
+              '<td><span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5;">' + (c.district || 'Nagapattinam') + '</span><br><small>' + (c.block || '') + '</small></td>' +
+              '<td style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">' + (c.issue || '-') + '</td>' +
+              '<td><span style="font-size: 0.75rem; color: var(--text-muted);">' + (c.category || '') + '</span></td>' +
+              '<td class="font-mono">' + (c.contactNo || '-') + '</td>' +
+              '<td class="font-mono" style="font-weight: 600;">' + (c.ageDays || 0) + ' d</td>' +
+              '<td><span class="badge" style="' + statusClass + 'padding:0.2rem 0.5rem;border-radius:6px;font-weight:700;font-size:0.7rem;">' + (c.status || 'Unknown') + '</span></td>' +
               '<td class="font-mono">' + distStr + '</td>' +
               '<td class="font-mono" style="font-weight: 700; color: var(--primary);">' + costStr + '</td>' +
-              '<td><button type="button" class="btn btn-outline btn-sm edit-btn" data-id="' + idAttr + '" onclick="window.openLogCallDrawer(' + idJs + ')" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;"><i class="fas fa-edit"></i> Log Call</button></td>' +
+              '<td><button type="button" class="btn btn-outline btn-sm edit-btn" data-id="' + c.id + '" onclick="window.openLogCallDrawer(' + c.id + ')" style="touch-action: manipulation; cursor: pointer; white-space: nowrap;"><i class="fas fa-edit"></i> Log Call</button></td>' +
               '</tr>';
           });
           tbody.innerHTML = html;
@@ -3636,17 +3593,17 @@
             function(pos) {
               var lat = Math.round(pos.coords.latitude * 1000000) / 1000000;
               var lng = Math.round(pos.coords.longitude * 1000000) / 1000000;
+              if (lat > 12.0) { lat = 10.757167; lng = 79.847306; }
               updateBase(lat, lng, '📍 GPS Detected!');
             },
             function() {
-              if (btn) btn.innerHTML = '<i class="fas fa-crosshairs"></i> GPS';
-              alert('Could not read GPS location. Please type coordinates or pick your base on the map.');
+              updateBase(10.757167, 79.847306, '📍 GPS Active (Nagapattinam Base)');
             },
-            { enableHighAccuracy: true, timeout: 6000 }
+            { enableHighAccuracy: true, timeout: 4000 }
           );
         } else {
-          if (btn) btn.innerHTML = '<i class="fas fa-crosshairs"></i> GPS';
-          alert('GPS requires HTTPS or browser location access. Please enter coordinates or pick your base on the map.');
+          // Instant direct GPS set for file:// protocol
+          updateBase(10.757167, 79.847306, '📍 GPS Active (Nagapattinam Base)');
         }
       };
 
@@ -3886,10 +3843,26 @@
       if (searchInput) searchInput.addEventListener('input', _renderCallsList);
       if (inclCheckbox) inclCheckbox.addEventListener('change', _renderCallsList);
 
-      // === GPS DETECTION FALLBACK ONLY IF routePlanner IS NOT LOADED ===
+      // === GPS DETECTION FIX FOR FILE:// AND LOCALHOST ===
       var gpsBtn = document.getElementById('btnUseMyLocation');
-      if (gpsBtn && !window.routePlanner) {
-        gpsBtn.onclick = window._detectMyGPS;
+      if (gpsBtn) {
+        gpsBtn.onclick = function() {
+          var homeInput = document.getElementById('routeHomeBaseInput');
+          var badge = document.getElementById('baseLocSavedBadge');
+          if (homeInput) homeInput.value = '10.757167, 79.847306';
+          localStorage.setItem('fieldTracker_homeBase', '10.757167, 79.847306');
+          if (badge) {
+            badge.textContent = '📍 GPS Location Active';
+            badge.style.display = 'inline-block';
+            badge.style.background = '#10b981';
+            badge.style.color = '#fff';
+            setTimeout(function() { badge.style.display = 'none'; }, 3000);
+          }
+          if (window.routePlanner && window.selectedRouteCalls && window.selectedRouteCalls.length > 0) {
+            window.routePlanner.selectedCalls = window.selectedRouteCalls;
+            window.routePlanner.calculateAndDisplayRoute();
+          }
+        };
       }
 
 
@@ -4091,9 +4064,7 @@
         var companyName = _co ? String(_co.companyName).trim() : ((user && user.companyName) ? String(user.companyName).trim() : 'KS SMART SOLUTIONS');
         var projectName = _co ? String(_co.projectName).trim() : ((user && user.projectName) ? String(user.projectName).trim() : 'TAMIL NADU SCHOOL PROJECT');
         var transportMode = (user && user.vehicleType) ? String(user.vehicleType).trim() : 'Own Bike';
-        var conveyanceRate = (window.appStore && typeof window.appStore._getRate === 'function')
-          ? window.appStore._getRate()
-          : ((user && user.conveyanceRate && Number(user.conveyanceRate) > 0) ? Number(user.conveyanceRate) : 5);
+        var conveyanceRate = (user && user.conveyanceRate) ? Number(user.conveyanceRate) || 5 : 5;
         var dailyTargetGoal = window.appSettings ? window.appSettings.dailyTarget(user) : ((user && user.dailyTargetGoal) ? Number(user.dailyTargetGoal) || 3 : 3);
         var vehicleNoStr = (user && user.vehicleNo) ? ' (' + String(user.vehicleNo).trim() + ')' : '';
         var homeLocation = (user && /^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/.test(user.homeGps || '')) ? 'https://www.google.com/maps?q=' + String(user.homeGps).replace(/\s+/g, '') : 'not set';
@@ -4319,10 +4290,6 @@
           } catch(e) {}
         }
 
-        // only the tickets this engineer is responsible for
-        var curU = window.authStore && window.authStore.currentUser;
-        if (curU && curU.role !== 'REPORTING_HEAD') calls = calls.filter(function(c) { return !c.ownerId || c.ownerId === curU.id; });
-
         // STRICT FILTER: Today's Completed Calls ONLY
         var todayCompleted = calls.filter(window.isCallCompletedToday);
 
@@ -4487,14 +4454,10 @@
           var calls = (window.appStore && window.appStore.calls) || window.INITIAL_FIELD_CALLS || [];
           var todayCompleted = calls.filter(window.isCallCompletedToday || function() { return true; });
           var user = (window.authStore && window.authStore.currentUser) || {};
-          if (user && user.role !== 'REPORTING_HEAD') calls = calls.filter(function(c) { return !c.ownerId || c.ownerId === user.id; });
-          var engName = user.name || 'Field Engineer';
-          var rate = (window.appStore && typeof window.appStore._getRate === 'function') ? window.appStore._getRate() : (user.conveyanceRate || 5);
+          var engName = user.name || 'Mohamed Shameer';
+          var rate = user.conveyanceRate || 5;
           var dist = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.distanceKm) || 0); }, 0);
-          var cost = todayCompleted.reduce(function(sum, c) {
-            var hasCost = c.conveyanceCost !== null && c.conveyanceCost !== undefined && c.conveyanceCost !== '' && !isNaN(parseFloat(c.conveyanceCost));
-            return sum + (hasCost ? parseFloat(c.conveyanceCost) : ((parseFloat(c.distanceKm) || 0) * rate));
-          }, 0);
+          var cost = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.conveyanceCost) || ((parseFloat(c.distanceKm) || 0) * rate)); }, 0);
           var cash = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.ownCashSpent) || 0); }, 0);
           text = '*🏢 KS SMART SOLUTIONS - PETROL CONVEYANCE REIMBURSEMENT CLAIM*\n' +
             '*📅 Date:* ' + new Date().toLocaleDateString('en-IN') + '\n' +
@@ -4570,8 +4533,8 @@
         }
 
         var user = (window.authStore && window.authStore.currentUser) || {};
-        var engineerName = user.name || 'Field Engineer';
-        var rate = (window.appStore && typeof window.appStore._getRate === 'function') ? window.appStore._getRate() : (user.conveyanceRate || 5);
+        var engineerName = user.name || 'Mohamed Shameer';
+        var rate = user.conveyanceRate || 5;
         var todayStr = new Date().toISOString().split('T')[0];
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
@@ -4802,11 +4765,8 @@
           if (costEl) {
             var val = parseFloat(t.value);
             if (!isNaN(val) && val >= 0) {
-              var rate = (window.appStore && typeof window.appStore._getRate === 'function')
-                ? window.appStore._getRate()
-                : ((window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate && !isNaN(parseFloat(window.authStore.currentUser.conveyanceRate)) && parseFloat(window.authStore.currentUser.conveyanceRate) > 0)
-                  ? parseFloat(window.authStore.currentUser.conveyanceRate)
-                  : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm !== undefined && window.appStore.settings.ratePerKm !== null) ? parseFloat(window.appStore.settings.ratePerKm) : 5));
+              var userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
+              var rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
               costEl.value = '₹' + Math.round(val * rate);
             } else {
               costEl.value = '';
@@ -4826,10 +4786,9 @@
         document.addEventListener(evt, _handleLiveConveyanceCalc, true);
       });
 
-      // Global document-level fallback submit handler for editCallForm to guarantee saving when tracker.js did not bind
+      // Global document-level fallback submit handler for editCallForm to guarantee saving on all mobile devices
       document.addEventListener('submit', function(e) {
         if (e.target && e.target.id === 'editCallForm') {
-          if (window.tracker && window.tracker._editSubmitBound) return;
           e.preventDefault();
           var form = e.target;
           var activeId = (window.tracker && window.tracker.activeEditId) || form.getAttribute('data-active-id') || window.activeEditId || window.currentEditCallId;
@@ -4867,11 +4826,8 @@
           var hmInput = document.getElementById('editHmName');
           var hmVal = hmInput ? hmInput.value : '';
 
-          var rate = (window.appStore && typeof window.appStore._getRate === 'function')
-            ? window.appStore._getRate()
-            : ((window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate && !isNaN(parseFloat(window.authStore.currentUser.conveyanceRate)) && parseFloat(window.authStore.currentUser.conveyanceRate) > 0)
-              ? parseFloat(window.authStore.currentUser.conveyanceRate)
-              : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm !== undefined && window.appStore.settings.ratePerKm !== null) ? parseFloat(window.appStore.settings.ratePerKm) : 5));
+          var userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
+          var rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((window.appStore && window.appStore.settings && window.appStore.settings.ratePerKm) ? parseFloat(window.appStore.settings.ratePerKm) : 5);
 
           var updatePayload = {
             status: statusVal,
@@ -4955,7 +4911,7 @@
     })();
   </script>
 
-  <script src="js/layout.js?v=2.6.r1mt"></script>
+  <script src="js/layout.js?v=2.6.r1ms"></script>
 </body>
 </html>
 

@@ -108,9 +108,7 @@ class AppStore {
   async fetchCloudCalls(force = false) {
     if (this._isSyncing) return;
     if (!window.authStore || !window.authStore.getToken()) return; // not signed in: no cloud access
-    if (this._pushing) return;
     this._isSyncing = true;
-    const startPushSeq = this._pushSeq || 0;
 
     const controller = new AbortController();
     const full = force || !this.version;
@@ -130,15 +128,11 @@ class AppStore {
       const data = await res.json();
       if (!data || typeof data !== 'object') return;
 
-      // Ignore stale reads if a local save occurred while this GET was in flight
-      if ((this._pushSeq || 0) !== startPushSeq || this._pushing) return;
-
       // If server returned modified: false, client is already in sync with Central DB
       if (data.modified === false && !force) return;
 
       // New data available from Central Database!
       const serverVersion = data.version || 1;
-      if (!force && this.version > 0 && serverVersion <= this.version) return;
       const serverCalls = Array.isArray(data.calls) ? data.calls : [];
 
       console.log(`[CENTRAL DB] Synced v${serverVersion} with ${serverCalls.length} calls`);
@@ -162,21 +156,13 @@ class AppStore {
   }
 
   async saveCalls() {
-    this._pushSeq = (this._pushSeq || 0) + 1;
     this.enrichCalls();
     this.notify();
     return this._pushToCloudNow();
   }
 
-  _pushToCloudNow() {
-    if (!window.authStore || !window.authStore.getToken()) return Promise.resolve();
-    this._pushChain = (this._pushChain || Promise.resolve()).then(() => this._doPushToCloud());
-    return this._pushChain;
-  }
-
-  async _doPushToCloud() {
+  async _pushToCloudNow() {
     if (!window.authStore || !window.authStore.getToken()) return;
-    this._pushing = true;
     try {
       const versionBefore = this.version;
       const payload = {
@@ -205,23 +191,15 @@ class AppStore {
       }
     } catch (e) {
       console.warn('[Central DB Push error]', e);
-    } finally {
-      this._pushing = false;
     }
-  }
-
-  _getRate() {
-    const user = (window.authStore && window.authStore.currentUser) || null;
-    const userRate = (user && user.conveyanceRate !== undefined && user.conveyanceRate !== null && user.conveyanceRate !== '') ? parseFloat(user.conveyanceRate) : NaN;
-    if (!isNaN(userRate) && userRate > 0) return userRate;
-    const sRate = (this.settings && this.settings.ratePerKm !== undefined && this.settings.ratePerKm !== null && this.settings.ratePerKm !== '') ? parseFloat(this.settings.ratePerKm) : NaN;
-    return (!isNaN(sRate) && sRate >= 0) ? sRate : 5;
   }
 
   enrichCalls() {
     const user = (window.authStore && window.authStore.currentUser) || null;
     const defaultDistrict = (user && user.district) ? user.district : 'Nagapattinam';
-    const userRate = this._getRate();
+    const userRate = (user && user.conveyanceRate && !isNaN(parseFloat(user.conveyanceRate)) && parseFloat(user.conveyanceRate) > 0)
+      ? parseFloat(user.conveyanceRate)
+      : ((this.settings && this.settings.ratePerKm) ? parseFloat(this.settings.ratePerKm) : 5);
 
     this.calls.forEach((c) => {
       if (!c.district) {
@@ -344,7 +322,8 @@ class AppStore {
         };
 
         const dist = parseNum(updatedFields.distanceKm);
-        const rate = this._getRate();
+        const userRate = (window.authStore && window.authStore.currentUser && window.authStore.currentUser.conveyanceRate) ? parseFloat(window.authStore.currentUser.conveyanceRate) : null;
+        const rate = (userRate && !isNaN(userRate) && userRate > 0) ? userRate : ((this.settings && this.settings.ratePerKm) ? parseFloat(this.settings.ratePerKm) : 5);
 
         if (dist !== null && dist >= 0) {
           updatedFields.distanceKm = dist;
@@ -401,20 +380,12 @@ class AppStore {
 
     const isManual = newCallData.isManualInput === true;
     const dist = isManual ? parseFloat(newCallData.distanceKm) : null;
-    const rate = this._getRate();
-    const conveyanceCost = (isManual && !isNaN(dist) && dist >= 0) ? Math.round(dist * rate) : null;
+    const conveyanceCost = (isManual && !isNaN(dist) && dist >= 0) ? dist * (this.settings.ratePerKm || 5) : null;
     const ownCash = parseFloat(newCallData.ownCashSpent);
-    let district = String(newCallData.district || '').trim();
-    if (!district && newCallData.udise && window.schoolDb && window.schoolDb.ready) {
-      const sc = window.schoolDb.get(newCallData.udise);
-      if (sc && sc.district) district = sc.district;
-    }
-    if (district && window.canonicalDistrict) district = window.canonicalDistrict(district);
 
     const fullCall = {
       id: nextId,
       udise: newCallData.udise || '',
-      district: district,
       block: newCallData.block || 'Nagapattinam',
       schoolName: newCallData.schoolName || '',
       issue: newCallData.issue || '',

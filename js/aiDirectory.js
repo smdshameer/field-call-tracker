@@ -4,11 +4,8 @@
  * district, the Reporting Head any district. Nothing is stored on the device; it is cleared on logout.
  */
 (function () {
-  const norm = (s) => {
-    if (typeof window !== 'undefined' && typeof window.districtKey === 'function') return window.districtKey(s).toUpperCase();
-    return String(s || '').toUpperCase().replace(/\([^)]*\)/g, '').replace(/[^A-Z]/g, '').replace(/^THE/, '')
-      .replace(/KKUDI/g, 'KUDI').replace(/KANCHEEPURAM/g, 'KANCHIPURAM').replace(/KANNIYAKUMARI/g, 'KANYAKUMARI').replace(/VILLUPURAM|VILUPPURAM/g, 'VILUPPURAM');
-  };
+  const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').replace(/^THE/, '')
+    .replace(/KKUDI/g, 'KUDI').replace(/KANCHEEPURAM/g, 'KANCHIPURAM').replace(/VILLUPURAM|VILUPPURAM/g, 'VILUPPURAM');
 
   class AiDirectory {
     constructor() {
@@ -233,9 +230,7 @@
       const wanted = new Set();
       const head = window.authStore && window.authStore.isReportingHead();
       const u = window.authStore && window.authStore.currentUser;
-      if (!head && u) {
-        [u.district].concat(Array.isArray(u.districts) ? u.districts : []).filter(Boolean).forEach(d => wanted.add(d));
-      }
+      if (!head && u && u.district) wanted.add(u.district);
       else if (head && window.schoolDb && window.schoolDb.ready) {
         for (const c of calls) { const s = window.schoolDb.get(c.udise); if (s) wanted.add(s.district); if (wanted.size >= 8) break; }
       }

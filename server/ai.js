@@ -5,26 +5,16 @@
  *  - loading data needs the SEED_SECRET (done by tools/upload-ai-directory.mjs)
  * KV keys: ai_dir:index  (list of {district, file, ais}),  ai_dir:<DISTRICT>  ({district, cols, data})
  */
-import { authenticate, json, timingSafeEqual, districtKey, extraDistrictsOf } from "./auth.js";
+import { authenticate, json, timingSafeEqual } from "./auth.js";
 import { getSettings } from "./settings.js";
 
-export const norm = (s) => String(s || "").toUpperCase().replace(/\([^)]*\)/g, "").replace(/[^A-Z]/g, "").replace(/^THE/, "").replace(/KKUDI/g, "KUDI").replace(/KANCHEEPURAM/g, "KANCHIPURAM").replace(/VILLUPURAM|VILUPPURAM/g, "VILUPPURAM");
+export const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z]/g, "").replace(/^THE/, "").replace(/KKUDI/g, "KUDI").replace(/KANCHEEPURAM/g, "KANCHIPURAM").replace(/VILLUPURAM|VILUPPURAM/g, "VILUPPURAM");
 
 export function pickDistrict(index, wanted) {
-  const dk = districtKey(wanted);
   const w = norm(wanted);
-  if (!w && !dk) return null;
-  return index.find((d) => districtKey(d.district) === dk || norm(d.district) === w) ||
+  if (!w) return null;
+  return index.find((d) => norm(d.district) === w) ||
          index.find((d) => norm(d.district).includes(w) || w.includes(norm(d.district))) || null;
-}
-
-export async function engineerDistrictHits(env, index, session, asked) {
-  const own = [session.district, ...(await extraDistrictsOf(env, session.uid))].map((d) => pickDistrict(index, d)).filter(Boolean);
-  if (asked) {
-    const reqHit = pickDistrict(index, asked);
-    if (reqHit && own.some((h) => h.district === reqHit.district)) return { hit: reqHit, own };
-  }
-  return { hit: own[0] || pickDistrict(index, session.district), own };
 }
 
 /** Returns a Response when the path is an AI-directory route, otherwise null. */
@@ -60,8 +50,7 @@ export async function handleAiRoutes(request, env, url) {
       // engineers: only if the Reporting Head allows it, and (unless allowed otherwise) only their own district
       const st = (await getSettings(env)).values;
       if (!isHead && (!st.contacts.engineersSeeAi || !st.features.aiContacts)) return J({ success: false, error: "AI contacts are switched off for engineers" }, 403);
-      const hit = isHead ? pickDistrict(index, asked)
-        : (st.contacts.engineersOtherDistricts && asked ? pickDistrict(index, asked) : (await engineerDistrictHits(env, index, session, asked)).hit);
+      const hit = pickDistrict(index, isHead ? asked : st.contacts.engineersOtherDistricts && asked ? asked : session.district);
       if (!hit) return J({ success: false, error: "No AI directory for this district" }, 404);
       const doc = await env.CALLS_KV.get("ai_dir:" + norm(hit.district), { type: "json" });
       if (!doc) return J({ success: false, error: "No AI directory for this district" }, 404);
@@ -91,7 +80,7 @@ export async function handleAiRoutes(request, env, url) {
         const index = (await env.CALLS_KV.get("ai_dir:index", { type: "json" })) || [];
         const hit = pickDistrict(index, b.district);
         if (!hit || !b.id || !b.hub) return J({ success: false, error: "Bad request" }, 400);
-        if (!isHead) { const { own } = await engineerDistrictHits(env, index, session); if (!own.some((h) => h.district === hit.district)) return J({ success: false, error: "You can change numbers of your own district only" }, 403); }
+        if (!isHead) { const own = pickDistrict(index, session.district); if (!own || own.district !== hit.district) return J({ success: false, error: "You can change numbers of your own district only" }, 403); }
         const phone = cleanPhone(b.phone);
         if (phone === null) return J({ success: false, error: "Phone must be a 10-digit mobile number" }, 400);
         const fkey = "ai_fix:" + norm(hit.district);

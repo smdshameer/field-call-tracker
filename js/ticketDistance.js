@@ -5,9 +5,7 @@
  * or the exact driving distance when the engineer presses the button (one request to a free routing service).
  */
 (function () {
-  const norm = (t) => (typeof window !== 'undefined' && typeof window.districtKey === 'function')
-    ? window.districtKey(t)
-    : String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, '');
+  const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z]/g, '').replace(/^the/, '');
   const parse = (v) => {
     const m = String(v || '').match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{2,3}(?:\.\d+)?)\s*$/);
     return m ? { lat: parseFloat(m[1]), lng: parseFloat(m[2]) } : null;
@@ -63,11 +61,7 @@
       if (!A || !A.currentUser) return null;
       if (A.isReportingHead()) {
         const d = norm(call && call.district);
-        const e = (A.users || []).find(u => u.role === 'FIELD_ENGINEER' && parse(u.homeGps) && d &&
-          [u.district].concat(Array.isArray(u.districts) ? u.districts : []).some(x => {
-            const nx = norm(x);
-            return nx && (nx === d || nx.includes(d) || d.includes(nx));
-          }));
+        const e = (A.users || []).find(u => u.role === 'FIELD_ENGINEER' && parse(u.homeGps) && d && (norm(u.district) === d || norm(u.district).includes(d) || d.includes(norm(u.district))));
         return e ? { ...parse(e.homeGps), label: e.name + "'s base" } : null;
       }
       const p = parse(A.currentUser.homeGps);
@@ -171,24 +165,22 @@
 
     /** Exact driving distance: one request to the free OSRM routing service (opt-in because it sends two map points). */
     async exact(auto) {
-      const call = this.call, kmId = this.kmId, hintId = this.hintId;
-      const hintEl = document.getElementById(hintId);
-      const keep = hintEl ? hintEl.innerHTML : '';
-      const sayHere = (html) => { const h = document.getElementById(hintId); if (h) h.innerHTML = html; };
+      const call = this.call;
+      const keep = document.getElementById('editDistanceHint') ? document.getElementById('editDistanceHint').innerHTML : '';
       const from = this.start(call), to = this.school(call);
-      if (!from || !to) { sayHere('<div class="form-hint" style="font-size:.78rem;color:#b45309">Save your base location (or use your phone\'s GPS) first.</div>'); return; }
-      sayHere('<div class="form-hint" style="font-size:.78rem">Getting the exact road distance...</div>');
+      if (!from || !to) { this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">Save your base location (or use your phone\'s GPS) first.</div>'); return; }
+      this.say('<div class="form-hint" style="font-size:.78rem">Getting the exact road distance...</div>');
       try {
         const url = 'https://router.project-osrm.org/route/v1/driving/' + from.lng.toFixed(6) + ',' + from.lat.toFixed(6) + ';' + to.lng.toFixed(6) + ',' + to.lat.toFixed(6) + '?overview=false';
         const data = await (await fetch(url)).json();
         if (data.code !== 'Ok' || !data.routes[0]) throw new Error(data.code || 'no route');
         const km = Math.round(data.routes[0].distance / 100) / 10;
-        if (this.call !== call || this.kmId !== kmId) return;   // the drawer moved on to another ticket
+        if (this.call !== call) return;   // the drawer moved on to another ticket
         this.put(km, 'exact');
-        sayHere('<div class="form-hint" style="font-size:.78rem;color:#047857">Exact road distance from ' + from.label + ': <strong>' + km + ' km</strong> (driving). It can differ from Google Maps by a few percent.</div>');
+        this.say('<div class="form-hint" style="font-size:.78rem;color:#047857">Exact road distance from ' + from.label + ': <strong>' + km + ' km</strong> (driving). It can differ from Google Maps by a few percent.</div>');
       } catch (e) {
-        if (this.call !== call || this.kmId !== kmId) return;
-        sayHere(auto && keep ? keep + '<div class="form-hint" style="font-size:.78rem;color:#b45309">Exact road distance not available now: this is the estimate.</div>' : '<div class="form-hint" style="font-size:.78rem;color:#b45309">Could not reach the road-distance service. The estimate stays.</div>');
+        if (this.call !== call) return;
+        this.say(auto && keep ? keep + '<div class="form-hint" style="font-size:.78rem;color:#b45309">Exact road distance not available now: this is the estimate.</div>' : '<div class="form-hint" style="font-size:.78rem;color:#b45309">Could not reach the road-distance service. The estimate stays.</div>');
       }
     }
 

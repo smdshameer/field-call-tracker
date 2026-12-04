@@ -102,12 +102,7 @@ class AuthStore {
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(SESSION_STORAGE_KEY);
       CALL_CACHE_KEYS.forEach(k => localStorage.removeItem(k));
-      localStorage.removeItem('KSSMART_DEFECTS_SHARED_V1');
-      localStorage.removeItem('KS_FIELD_TRACKER_ADMIN_STORE_V2');
     } catch (e) {}
-    if (window.adminStore && window.adminStore.state) {
-      window.adminStore.state.defectLogs = [];
-    }
     if (window.aiDirectory) window.aiDirectory.clear();   // contact numbers never outlive the session
     if (window.ticketDistance) window.ticketDistance.clear();
     if (window.hmDirectory) window.hmDirectory.clear();

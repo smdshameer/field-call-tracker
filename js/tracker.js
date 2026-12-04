@@ -1503,14 +1503,14 @@ class FieldCallTracker {
         <tr data-id="${c.id}" data-age="${ageBand}"${c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? ' class="lg-teammate"' : ''} ${rowStyle}>
           <td class="font-mono td-id" style="font-weight: 700;">#${c.id}</td>
           <td class="td-school">
-            <div style="font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-              <span style="cursor: pointer; color: var(--text-primary);" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
+            <div class="lg-school-name">
+              <span style="cursor: pointer;" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
+            </div>
+            <div class="lg-school-meta">
+              <span class="lg-udise">UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a></span>
               ${todayBadgeHTML}
               ${c.headNote ? '<span class="badge lg-note-tag"><i class="fas fa-comment-dots"></i> Note from Head</span>' : ''}
               ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
-            </div>
-            <div style="font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono);">
-              UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a>
             </div>
             ${window.aiDirectory ? window.aiDirectory.chip(c) : ''}
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.2rem;">

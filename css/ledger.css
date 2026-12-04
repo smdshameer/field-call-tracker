@@ -596,12 +596,22 @@ main.container { padding-bottom: 1.5rem !important; }
 .summary-table th, .summary-table td { padding: 0.3rem 0.5rem !important; }
 .dashboard-overview-grid .chart-container { height: 175px !important; min-height: 0 !important; }
 
+/* school cell: name on its own line, then UDISE with the tags beside it */
+.data-table td.td-school .lg-school-name { font-weight: 700; color: var(--text-primary); line-height: 1.35; }
+.data-table td.td-school .lg-school-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; margin-top: 0.2rem; }
+.data-table td.td-school .lg-udise { font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); white-space: nowrap; }
+
 /* ticket list on laptops: tighter rows */
 @media (min-width: 1200px) {
   .data-table tbody td { padding: 0.4rem 0.6rem !important; }
   .data-table thead th { padding: 0.5rem 0.6rem !important; }
-  .data-table td.td-school { min-width: 230px; line-height: 1.3; }
+  .data-table td.td-school { width: 30%; min-width: 280px; line-height: 1.3; }
   .data-table td.td-issue { line-height: 1.3; }
+  /* headings sit over their values: school and issue read from the left, every short column is centred */
+  .data-table.lg-calls thead th { text-align: center !important; white-space: nowrap; vertical-align: middle; }
+  .data-table.lg-calls thead th:nth-child(2), .data-table.lg-calls thead th:nth-child(4) { text-align: left !important; }
+  .data-table.lg-calls tbody td { text-align: center !important; vertical-align: middle; }
+  .data-table.lg-calls tbody td.td-school, .data-table.lg-calls tbody td.td-issue { text-align: left !important; }
   .table-header-bar { padding: 0.6rem 1rem !important; }
 }
 

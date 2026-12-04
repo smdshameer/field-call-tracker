@@ -525,6 +525,7 @@ class FieldCallTracker {
           distanceSource: window.ticketDistance ? window.ticketDistance.sourceFor('editDistanceKm', distVal, (window.appStore && window.appStore.calls || []).find(c => String(c.id) === String(activeId))) : null,
           dateClosed: getV('editDateClosed', ''),
           visitedBy: getV('editVisitedBy'),
+          ...(getV('editIssue').trim() ? { issue: getV('editIssue').trim() } : {}),   // a cleared box never wipes the ticket's issue
           actionTaken: getV('editActionTaken', ''),
           materialsUsed: getV('editMaterialsUsed', ''),
           remark: getV('editRemark', ''),
@@ -1013,6 +1014,7 @@ class FieldCallTracker {
       const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
       setV('editDateClosed', defaultDateClosed);
       setV('editVisitedBy', call.visitedBy || '');
+      setV('editIssue', call.issue || '');
       setV('editActionTaken', call.actionTaken || '');
       setV('editMaterialsUsed', call.materialsUsed || '');
       setV('editRemark', call.remark || (headMode ? '' : 'All equipments working fine'));

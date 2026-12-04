@@ -3,6 +3,9 @@
  * Supports Excel (.xlsx, .xls, .csv) & OCR Image Recognition (Screenshots / Scans)
  */
 
+// the phone's own date (the UTC date is still yesterday until 05:30 in India)
+const localToday = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+
 class WeeklyCallImporter {
   constructor() {
     this.parsedCalls = [];
@@ -343,7 +346,7 @@ class WeeklyCallImporter {
       }
 
       if (!finalTicketRaisedOn) {
-        finalTicketRaisedOn = new Date().toISOString().split('T')[0];
+        finalTicketRaisedOn = localToday();
       }
       if (finalAgeDays === null || isNaN(finalAgeDays)) {
         finalAgeDays = 1;
@@ -421,7 +424,7 @@ class WeeklyCallImporter {
           ticketId: ticketId || '',
           labType: labKind,
           dateClosed: closedIso,
-          ticketRaisedOn: finalTicketRaisedOn || new Date().toISOString().split('T')[0],
+          ticketRaisedOn: finalTicketRaisedOn || localToday(),
           ageDays: finalAgeDays !== null ? finalAgeDays : 1,
           distanceKm: null,
           visitedBy: visitedBy

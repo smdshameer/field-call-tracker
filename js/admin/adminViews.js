@@ -1413,7 +1413,7 @@
         return;
       }
 
-      this.dateRange = { start: start || '2020-01-01', end: end || new Date().toISOString().split('T')[0] };
+      this.dateRange = { start: start || '2020-01-01', end: end || window.appStore._today() };
       
       const store = window.adminStore;
       this.filteredCalls = store ? store.getFilteredCalls(this.dateRange.start, this.dateRange.end) : [];

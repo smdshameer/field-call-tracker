@@ -2058,7 +2058,7 @@
   </div>
 
   <!-- JavaScript Modules Execution Order -->
-  <script src="js/excelTemplate.js?v=20260815.1"></script>
+  <script src="js/excelReport.js?v=1"></script>
   <script src="js/schoolDb.js?v=1.1"></script>
   <script src="js/aiDirectory.js?v=1.2eadx"></script>
   <script src="js/hmDirectory.js?v=1.0.1dx"></script>
@@ -2069,13 +2069,13 @@
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=120.0r"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
-  <script src="js/admin/adminViews.js?v=120.0b"></script>
+  <script src="js/admin/adminViews.js?v=2.8.date"></script>
   <script src="js/app.js?v=121.0h"></script>
-  <script src="js/tracker.js?v=2.7.issue"></script>
+  <script src="js/tracker.js?v=2.8.date"></script>
   <script src="js/headReview.js?v=3"></script>
   <script src="js/dashboard.js?v=2.7.fuel"></script>
-  <script src="js/export.js?v=2.7.fuel2"></script>
-  <script src="js/import.js?v=111.1n"></script>
+  <script src="js/export.js?v=2.8.xlsx"></script>
+  <script src="js/import.js?v=2.8.date"></script>
   <script src="js/routePlanner.js?v=120.0p"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
@@ -2117,7 +2117,7 @@
         var distVal = (call.distanceKm !== undefined && call.distanceKm !== null && !isNaN(parseFloat(call.distanceKm))) ? parseFloat(call.distanceKm) : null;
         if (distEl) distEl.value = distVal !== null ? distVal : '';
         if (costEl) costEl.value = distVal !== null ? ('₹' + Math.round(distVal * rate)) : '';
-        if (dateEl) dateEl.value = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
+        if (dateEl) dateEl.value = (call.status === 'Completed' && !call.dateClosed) ? window.appStore._today() : (call.dateClosed || '');
         if (overlay) overlay.classList.add('active');
       }
     };
@@ -3896,19 +3896,17 @@
       return false;
     };
 
+    // the daily summary, 7-field messages and Fuel and Expense Report all list these calls
+    window.myCompletedToday = function() {
+      var me = window.authStore && window.authStore.currentUser;
+      var calls = (window.appStore && window.appStore.calls) || [];
+      if (me && me.role !== 'REPORTING_HEAD') calls = calls.filter(function(c) { return !c.ownerId || c.ownerId === me.id; });
+      return calls.filter(window.isCallCompletedToday);
+    };
+
     window.generateAndPopulateDailyReport = function() {
       try {
-        var calls = [];
-        if (window.appStore && Array.isArray(window.appStore.calls) && window.appStore.calls.length > 0) {
-          calls = window.appStore.calls;
-        } else if (Array.isArray(window.INITIAL_FIELD_CALLS) && window.INITIAL_FIELD_CALLS.length > 0) {
-          calls = window.INITIAL_FIELD_CALLS;
-        } else {
-          try {
-            var saved = localStorage.getItem('NAGAPATTINAM_FIELD_CALLS_V1');
-            if (saved) calls = JSON.parse(saved) || [];
-          } catch(e) {}
-        }
+        var calls = (window.appStore && window.appStore.calls) || [];
 
         var user = null;
         if (window.authStore && window.authStore.currentUser) {
@@ -4143,20 +4141,8 @@
         var container = document.getElementById('singleCallShareContainer');
         if (!container) return;
 
-        var calls = [];
-        if (window.appStore && Array.isArray(window.appStore.calls) && window.appStore.calls.length > 0) {
-          calls = window.appStore.calls;
-        } else if (Array.isArray(window.INITIAL_FIELD_CALLS) && window.INITIAL_FIELD_CALLS.length > 0) {
-          calls = window.INITIAL_FIELD_CALLS;
-        } else {
-          try {
-            var saved = localStorage.getItem('NAGAPATTINAM_FIELD_CALLS_V1');
-            if (saved) calls = JSON.parse(saved) || [];
-          } catch(e) {}
-        }
-
         // STRICT FILTER: Today's Completed Calls ONLY
-        var todayCompleted = calls.filter(window.isCallCompletedToday);
+        var todayCompleted = window.myCompletedToday();
 
         var tabSingleBtn = document.getElementById('shareTabSingleBtn');
         if (tabSingleBtn) {
@@ -4372,7 +4358,7 @@
 
       try {
         if (typeof ExcelJS === 'undefined' && window.loadLib) await window.loadLib('excel');
-        if (window.exporter && typeof window.exporter.exportToExcel === 'function' && typeof ExcelJS !== 'undefined' && typeof EXCEL_TEMPLATE_BASE64 !== 'undefined') {
+        if (window.exporter && typeof window.exporter.exportToExcel === 'function' && typeof ExcelJS !== 'undefined' && window.excelReport) {
           try {
             await window.exporter.exportToExcel();
             if (downloadBtn) {
@@ -4385,22 +4371,12 @@
           }
         }
 
-        var calls = [];
-        if (window.appStore && Array.isArray(window.appStore.calls) && window.appStore.calls.length > 0) {
-          calls = window.appStore.calls;
-        } else if (Array.isArray(window.INITIAL_FIELD_CALLS) && window.INITIAL_FIELD_CALLS.length > 0) {
-          calls = window.INITIAL_FIELD_CALLS;
-        } else {
-          try {
-            var saved = localStorage.getItem('NAGAPATTINAM_FIELD_CALLS_V1');
-            if (saved) calls = JSON.parse(saved) || [];
-          } catch(e) {}
-        }
+        var calls = (window.appStore && window.appStore.calls) || [];
 
         var user = (window.authStore && window.authStore.currentUser) || {};
         var engineerName = user.name || 'Field Engineer';
         var rate = user.conveyanceRate || 5;
-        var todayStr = new Date().toISOString().split('T')[0];
+        var todayStr = window.appStore._today();
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
@@ -4502,7 +4478,7 @@
 
         var user = (window.authStore && window.authStore.currentUser) || {};
         var engineerName = user.name || 'Field Engineer';
-        var todayStr = new Date().toISOString().split('T')[0];
+        var todayStr = window.appStore._today();
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
         if (typeof XLSX !== 'undefined') {
@@ -4642,7 +4618,7 @@
           if (t.value === 'Completed') {
             var dateEl = document.getElementById('editDateClosed');
             if (dateEl && !dateEl.value) {
-              dateEl.value = new Date().toISOString().split('T')[0];
+              dateEl.value = window.appStore._today();
             }
           }
         }

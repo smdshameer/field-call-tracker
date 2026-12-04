@@ -356,7 +356,7 @@ class FieldCallTracker {
       editStatusSelect.addEventListener('change', (e) => {
         if (e.target.value === 'Completed') {
           if (!editDateClosedInput.value) {
-            editDateClosedInput.value = new Date().toISOString().split('T')[0];
+            editDateClosedInput.value = window.appStore._today();
           }
         }
       });
@@ -927,7 +927,7 @@ class FieldCallTracker {
     }
     if (this.filterStatus !== 'ALL') {
       if (this.filterStatus === 'TODAY') {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = window.appStore._today();
         list = list.filter(c => c.ticketRaisedOn === todayStr || c.category === 'CCC PORTAL COMPLAINT');
       } else {
         list = list.filter(c => c.status === this.filterStatus);
@@ -1011,7 +1011,7 @@ class FieldCallTracker {
       if (window.ticketDistance && !headMode) window.ticketDistance.fill(call, distNum);   // prefill from the engineer's base and the school's GPS
       if (headMode) { const dh = document.getElementById('editDistanceHint'); if (dh) dh.innerHTML = ''; }
 
-      const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? new Date().toISOString().split('T')[0] : (call.dateClosed || '');
+      const defaultDateClosed = (call.status === 'Completed' && !call.dateClosed) ? window.appStore._today() : (call.dateClosed || '');
       setV('editDateClosed', defaultDateClosed);
       setV('editVisitedBy', call.visitedBy || '');
       setV('editIssue', call.issue || '');
@@ -1454,7 +1454,7 @@ class FieldCallTracker {
       return;
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = window.appStore._today();
 
     // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
     const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, this.filterLabMode].join('|');

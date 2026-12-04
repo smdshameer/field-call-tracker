@@ -15,20 +15,7 @@ class FieldCallExporter {
   }
 
   getCallsData() {
-    if (window.appStore && Array.isArray(window.appStore.calls) && window.appStore.calls.length > 0) {
-      return window.appStore.calls;
-    }
-    if (Array.isArray(window.INITIAL_FIELD_CALLS) && window.INITIAL_FIELD_CALLS.length > 0) {
-      return window.INITIAL_FIELD_CALLS;
-    }
-    try {
-      const saved = localStorage.getItem('NAGAPATTINAM_FIELD_CALLS_V1');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch(e) {}
-    return [];
+    return (window.appStore && Array.isArray(window.appStore.calls)) ? window.appStore.calls : [];
   }
 
   openShareModal() {
@@ -46,24 +33,6 @@ class FieldCallExporter {
   }
 
   bindEvents() {
-    const exportExcelBtn = document.getElementById('exportExcelBtn');
-    if (exportExcelBtn && !exportExcelBtn._hasExporterListener) {
-      exportExcelBtn._hasExporterListener = true;
-      exportExcelBtn.addEventListener('click', () => this.exportToExcel());
-    }
-
-    const downloadExcelReportBtn = document.getElementById('downloadExcelReportBtn');
-    if (downloadExcelReportBtn && !downloadExcelReportBtn._hasExporterListener) {
-      downloadExcelReportBtn._hasExporterListener = true;
-      downloadExcelReportBtn.addEventListener('click', () => this.exportToExcel());
-    }
-
-    const downloadWeeklyEscalationsExcelBtn = document.getElementById('downloadWeeklyEscalationsExcelBtn');
-    if (downloadWeeklyEscalationsExcelBtn && !downloadWeeklyEscalationsExcelBtn._hasExporterListener) {
-      downloadWeeklyEscalationsExcelBtn._hasExporterListener = true;
-      downloadWeeklyEscalationsExcelBtn.addEventListener('click', () => this.exportWeeklyMissingMaterialsExcel());
-    }
-
     // Daily Report Modal Trigger
     const shareReportBtn = document.getElementById('shareReportBtn');
     const shareModalOverlay = document.getElementById('shareModalOverlay');
@@ -316,8 +285,7 @@ ${completedLogText}
   }
 
   generateConveyanceClaimText() {
-    const calls = this.getCallsData();
-    const todayCompleted = calls.filter(c => this.isCallCompletedToday(c));
+    const todayCompleted = window.myCompletedToday();
     const user = window.authStore ? window.authStore.currentUser : null;
     const companyName = user ? (user.companyName || 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS';
     const engineerName = user ? (user.name || 'Field Engineer') : 'Field Engineer';
@@ -545,184 +513,14 @@ ${routeSequenceText}
         downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating Excel...';
       }
 
-      // Load workbook from embedded Base64 string
-      const workbook = new ExcelJS.Workbook();
-      const binaryString = window.atob(EXCEL_TEMPLATE_BASE64);
-      const len = binaryString.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
-      await workbook.xlsx.load(bytes.buffer);
-
       const calls = this.getCallsData();
-      
-      // 1. Update Dashboard sheet
-      const wsDash = workbook.getWorksheet('Dashboard');
-      if (wsDash) {
-        const total = calls.length;
-        const completed = calls.filter(c => c.status === 'Completed').length;
-        const inProgress = calls.filter(c => c.status === 'In Progress').length;
-        const notStarted = calls.filter(c => c.status === 'Not Started').length;
-        const incomplete = calls.filter(c => c.status === 'Incomplete').length;
-        const totalDistance = calls.reduce((sum, c) => sum + (parseFloat(c.distanceKm) || 0), 0);
-        const totalConveyance = calls.reduce((sum, c) => sum + (parseFloat(c.conveyanceCost) || 0), 0);
-
-        // Update single metrics (Overview section)
-        wsDash.getCell('B12').value = total;
-        wsDash.getCell('F12').value = completed;
-        wsDash.getCell('J12').value = incomplete;
-        wsDash.getCell('B16').value = notStarted;
-        wsDash.getCell('F16').value = totalDistance;
-        wsDash.getCell('J15').value = 'FUEL + SPENT (₹)';
-        wsDash.getCell('J16').value = totalConveyance + calls.reduce((sum, c) => sum + (parseFloat(c.ownCashSpent) || 0), 0);
-
-        // Set report date (today)
-        wsDash.getCell('D8').value = new Date();
-
-        // Update Block Breakdown table (rows 24 to 29)
-        // six rows: the busiest districts when the tickets cover several districts (Reporting Head), else the busiest blocks
-        const field = (window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()) ? 'district' : 'block';   // Reporting Head: districts; engineers: always blocks
-        const counts = {};
-        calls.forEach(c => { const k = String(c[field] || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
-        const blocks = Object.keys(counts).sort((x, y) => counts[y] - counts[x] || x.localeCompare(y)).slice(0, 6);
-        const hdr = wsDash.getCell('B23');
-        if (field === 'district' && /block/i.test(String(hdr.value || ''))) hdr.value = 'District';
-        for (let r = 24 + blocks.length; r < 30; r++) ['B', 'C', 'D', 'E'].forEach(col => { wsDash.getCell(col + r).value = null; });
-        blocks.forEach((b, idx) => {
-          const rowNum = 24 + idx;
-          const bCalls = calls.filter(c => String(c[field] || '').trim() === b);
-          const bComp = bCalls.filter(c => c.status === 'Completed').length;
-          
-          wsDash.getCell(`B${rowNum}`).value = b;
-          wsDash.getCell(`C${rowNum}`).value = bCalls.length;
-          wsDash.getCell(`D${rowNum}`).value = bComp;
-          wsDash.getCell(`E${rowNum}`).value = bCalls.length > 0 ? bComp / bCalls.length : 0;
-        });
-
-        // Update Category Breakdown table (rows 24 to 28)
-        const categories = ['GOOGLE FORM - AI', 'TICKETING TOOL TICKET', 'HELPLINE TICKET', 'KS SMART', 'Ticketing Tool'];
-        categories.forEach((cat, idx) => {
-          const rowNum = 24 + idx;
-          const catCalls = calls.filter(c => c.category === cat);
-          const catComp = catCalls.filter(c => c.status === 'Completed').length;
-          const catIncomp = catCalls.filter(c => c.status === 'Incomplete').length;
-          const catPend = catCalls.filter(c => c.status === 'Not Started' || c.status === 'In Progress').length;
-
-          wsDash.getCell(`G${rowNum}`).value = cat;
-          wsDash.getCell(`H${rowNum}`).value = catCalls.length;
-          wsDash.getCell(`I${rowNum}`).value = catComp;
-          wsDash.getCell(`J${rowNum}`).value = catIncomp;
-          wsDash.getCell(`K${rowNum}`).value = catPend;
-        });
-      }
-
-      // 2. Update Call Tracker sheet (Preserve exact original template layout from Field_Call_Tracker.xlsx)
-      const wsLedger = workbook.getWorksheet('Call Tracker');
-      if (wsLedger) {
-        calls.forEach((c, idx) => {
-          const rNum = 3 + idx;
-          const row = wsLedger.getRow(rNum);
-          row.hidden = false;
-
-          row.getCell(1).value = c.id;
-          row.getCell(2).value = c.udise || '';
-          row.getCell(3).value = c.block || '';
-          row.getCell(4).value = c.schoolName || '';
-          row.getCell(5).value = c.issue || '';
-          row.getCell(6).value = c.category || '';
-          
-          // Column 7 (Ai Name in legacy template - replace Ranjitha with On-Site Issues or leave blank)
-          row.getCell(7).value = c.addlIssues && c.addlIssues !== 'None' ? c.addlIssues : '';
-          
-          row.getCell(8).value = c.contactNo || '';
-          row.getCell(9).value = c.zone611001 || 'NO';
-
-          // Ticket Raised On Date
-          if (c.ticketRaisedOn) {
-            row.getCell(10).value = new Date(c.ticketRaisedOn);
-          } else {
-            row.getCell(10).value = '';
-          }
-
-          row.getCell(11).value = c.ageDays || 0;
-          row.getCell(12).value = c.status || 'Not Started';
-          row.getCell(13).value = c.distanceKm !== null && c.distanceKm !== undefined ? c.distanceKm : '';
-          // how the km was worked out (exact road / estimate / typed), as a note so the template's columns stay the same
-          if (c.distanceSource && window.ticketDistance) row.getCell(13).note = window.ticketDistance.describe(c.distanceSource);
-          
-          // Conveyance cost
-          row.getCell(14).value = c.conveyanceCost !== null && c.conveyanceCost !== undefined ? c.conveyanceCost : '';
-
-          // Date Closed
-          if (c.dateClosed) {
-            row.getCell(15).value = new Date(c.dateClosed);
-          } else {
-            row.getCell(15).value = '';
-          }
-
-          // Reason Incomplete with Manager Escalation Flag
-          let reasonText = c.reasonIncomplete || '';
-          if (c.escalationFlag && c.escalationFlag !== 'NONE') {
-            const flagMap = {
-              'INSTALLATION_PENDING': 'Installation Pending',
-              'MATERIAL_REQUIRED': 'Material Dispatch Required',
-              'VENDOR_REPLACEMENT': 'Vendor Replacement Required',
-              'NEW_TICKET_LOG': 'New Ticket Required'
-            };
-            const fLabel = flagMap[c.escalationFlag] || c.escalationFlag;
-            reasonText += (reasonText ? ' | ' : '') + 'Escalation: ' + fLabel;
-          }
-          row.getCell(16).value = reasonText;
-          
-          // Action Taken with On-Site Discoveries & Remark
-          let actionText = c.actionTaken || '';
-          if (c.addlIssues && c.addlIssues.trim() && c.addlIssues.trim() !== 'None') {
-            actionText += (actionText ? ' | ' : '') + 'New On-Site Issue: ' + c.addlIssues.trim();
-          }
-          if (c.remark && c.remark.trim() && c.remark.trim() !== 'All equipments working fine') {
-            actionText += (actionText ? ' | ' : '') + 'Remark: ' + c.remark.trim();
-          }
-          row.getCell(17).value = actionText;
-
-          // Materials Used with Missing Materials & Own Cash Spent
-          let materialsText = c.materialsUsed || '';
-          if (c.missingMaterials && c.missingMaterials.trim() && c.missingMaterials.trim() !== 'None') {
-            materialsText += (materialsText ? ' | ' : '') + 'Missing Materials: ' + c.missingMaterials.trim();
-          }
-          if (c.ownCashSpent && parseFloat(c.ownCashSpent) > 0) {
-            materialsText += (materialsText ? ' | ' : '') + 'Amount Spent: ₹' + c.ownCashSpent + (c.ownCashReason ? ' (' + c.ownCashReason + ')' : '');
-          }
-          row.getCell(18).value = materialsText;
-
-          row.getCell(19).value = c.visitedBy || '';
-
-          // Explicitly clear leftover template strings in columns 20 to 30 (including hardcoded Cell U7 'Ranjitha'!)
-          for (let col = 20; col <= 30; col++) {
-            row.getCell(col).value = null;
-          }
-
-          row.commit();
-        });
-
-        // Clear unused rows & leftover template strings in columns 20 to 30 across all rows
-        for (let r = 3; r <= 100; r++) {
-          const row = wsLedger.getRow(r);
-          if (row) {
-            for (let col = 20; col <= 30; col++) {
-              const cell = row.getCell(col);
-              if (cell) cell.value = null;
-            }
-            if (r >= 3 + calls.length) {
-              for (let col = 1; col <= 30; col++) {
-                const cell = row.getCell(col);
-                if (cell) cell.value = null;
-              }
-            }
-            row.commit();
-          }
-        }
-      }
+      if (!calls.length) throw new Error('NO_CALLS');
+      const user = window.authStore ? window.authStore.currentUser : null;
+      const workbook = window.excelReport.build(ExcelJS, calls, {
+        who: user ? user.name : '',
+        byDistrict: !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead()),
+        describeDistance: window.ticketDistance ? (s) => window.ticketDistance.describe(s) : null
+      });
 
       // Generate binary buffer and download
       const buffer = await workbook.xlsx.writeBuffer();
@@ -731,8 +529,9 @@ ${routeSequenceText}
       
       const link = document.createElement('a');
       link.href = url;
-      const todayStr = new Date().toISOString().split('T')[0];
-      link.download = `Field_Call_Tracker_Report_${todayStr}.xlsx`;
+      // date and time in the name, so a new download is never mistaken for an older one
+      const now = new Date();
+      link.download = `Field_Calls_${window.appStore._today()}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}.xlsx`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -744,7 +543,7 @@ ${routeSequenceText}
       }
     } catch (error) {
       console.error('Error generating Excel file:', error);
-      alert('Error generating Excel file. Please ensure template.xlsx exists in the folder and is valid.');
+      alert(error.message === 'NO_CALLS' ? 'The calls have not loaded yet. Wait a few seconds and try again.' : 'The Excel file could not be made. Please try again.');
       
       const downloadBtn = document.getElementById('downloadExcelReportBtn');
       if (downloadBtn) {
@@ -777,9 +576,15 @@ ${routeSequenceText}
       // Filter calls with missing materials, additional issues, or escalation flags
       const escalatedCalls = calls.filter(c => 
         (c.missingMaterials && c.missingMaterials.trim()) || 
-        (c.addlIssues && c.addlIssues.trim()) || 
+        (c.addlIssues && c.addlIssues.trim() && c.addlIssues.trim() !== 'None') || 
         (c.escalationFlag && c.escalationFlag !== 'NONE')
       );
+
+      if (!escalatedCalls.length) {
+        alert('No call has missing materials or an escalation, so there is nothing to export.');
+        if (btn) { btn.disabled = false; btn.innerHTML = origText; }
+        return;
+      }
 
       const workbook = new ExcelJS.Workbook();
       workbook.creator = 'KS Smart Solutions';
@@ -841,7 +646,7 @@ ${routeSequenceText}
       };
 
       // Populate Data Rows
-      const rowsToUse = escalatedCalls.length > 0 ? escalatedCalls : calls;
+      const rowsToUse = escalatedCalls;
       rowsToUse.forEach((c, idx) => {
         const row = sheet.addRow([
           idx + 1,
@@ -890,7 +695,7 @@ ${routeSequenceText}
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `HiTechLab_Weekly_Missing_Materials_${engineerDistrict}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.download = `HiTechLab_Weekly_Missing_Materials_${engineerDistrict}_${window.appStore._today()}.xlsx`;
       a.click();
       window.URL.revokeObjectURL(url);
 

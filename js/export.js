@@ -574,7 +574,8 @@ ${routeSequenceText}
         wsDash.getCell('J12').value = incomplete;
         wsDash.getCell('B16').value = notStarted;
         wsDash.getCell('F16').value = totalDistance;
-        wsDash.getCell('J16').value = totalConveyance;
+        wsDash.getCell('J15').value = 'FUEL + SPENT (₹)';
+        wsDash.getCell('J16').value = totalConveyance + calls.reduce((sum, c) => sum + (parseFloat(c.ownCashSpent) || 0), 0);
 
         // Set report date (today)
         wsDash.getCell('D8').value = new Date();
@@ -690,7 +691,7 @@ ${routeSequenceText}
             materialsText += (materialsText ? ' | ' : '') + 'Missing Materials: ' + c.missingMaterials.trim();
           }
           if (c.ownCashSpent && parseFloat(c.ownCashSpent) > 0) {
-            materialsText += (materialsText ? ' | ' : '') + 'Own Cash Spent: ₹' + c.ownCashSpent;
+            materialsText += (materialsText ? ' | ' : '') + 'Amount Spent: ₹' + c.ownCashSpent + (c.ownCashReason ? ' (' + c.ownCashReason + ')' : '');
           }
           row.getCell(18).value = materialsText;
 

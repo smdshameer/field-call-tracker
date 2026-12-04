@@ -87,8 +87,9 @@ class FieldCallDashboard {
     this.setElementText('kpiNotStarted', notStartedCalls);
     this.setElementText('kpiIncomplete', incompleteCalls);
 
-    this.setElementText('kpiConveyance', `₹${totalConveyance.toLocaleString('en-IN')}`);
-    this.setElementText('kpiConveyanceSubtext', `${totalDistance.toLocaleString('en-IN')} km travelled`);
+    const totalSpent = calls.reduce((sum, c) => sum + (parseNum(c.ownCashSpent) || 0), 0);
+    this.setElementText('kpiConveyance', `₹${(totalConveyance + totalSpent).toLocaleString('en-IN')}`);
+    this.setElementText('kpiConveyanceSubtext', `${totalDistance.toLocaleString('en-IN')} km · ₹${totalSpent.toLocaleString('en-IN')} spent`);
 
     this.setElementText('kpiAvgAge', `${avgAge} days`);
     if (window.lgSyncKpi) window.lgSyncKpi();

@@ -1076,7 +1076,7 @@
       <div class="stat-card purple" id="kpiCardConveyance">
         <div class="stat-card-body">
           <div class="flex items-center justify-between w-full" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <span class="stat-label">Conveyance</span>
+            <span class="stat-label">Fuel and expense</span>
             <div class="stat-icon purple"><i class="fas fa-indian-rupee-sign"></i></div>
           </div>
           <span class="stat-value" id="kpiConveyance">₹0</span>
@@ -2073,8 +2073,8 @@
   <script src="js/app.js?v=121.0h"></script>
   <script src="js/tracker.js?v=2.7.issue"></script>
   <script src="js/headReview.js?v=3"></script>
-  <script src="js/dashboard.js?v=112.1.r1hrs"></script>
-  <script src="js/export.js?v=2.7.fuel"></script>
+  <script src="js/dashboard.js?v=2.7.fuel"></script>
+  <script src="js/export.js?v=2.7.fuel2"></script>
   <script src="js/import.js?v=111.1n"></script>
   <script src="js/routePlanner.js?v=120.0p"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
@@ -2201,8 +2201,9 @@
         setT('kpiInProgress', inProgressCalls);
         setT('kpiNotStarted', notStartedCalls);
         setT('kpiIncomplete', incompleteCalls);
-        setT('kpiConveyance', '₹' + totalConveyance.toLocaleString('en-IN'));
-        setT('kpiConveyanceSubtext', totalDistance.toLocaleString('en-IN') + ' km total traveled');
+        var totalSpent = calls.reduce(function(sum, c) { return sum + (parseNum(c.ownCashSpent) || 0); }, 0);
+        setT('kpiConveyance', '₹' + (totalConveyance + totalSpent).toLocaleString('en-IN'));
+        setT('kpiConveyanceSubtext', totalDistance.toLocaleString('en-IN') + ' km · ₹' + totalSpent.toLocaleString('en-IN') + ' spent');
         setT('kpiAvgAge', avgAge + ' days');
 
         // Daily target banner

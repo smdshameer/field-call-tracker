@@ -19,7 +19,7 @@ import { moveToDrive } from "./server/photos.js";
 let GLOBAL_CALLS_STORE = null;
 let GLOBAL_USERS_STORE = null;
 
-const BUILD_AT = 1796400993115;   // set by build_worker.mjs: when the page was built (used for Last-Modified)
+const BUILD_AT = 1796401013280;   // set by build_worker.mjs: when the page was built (used for Last-Modified)
 let APP_HTML = null;
 let APP_ETAG = null;
 function getAppHtml() {

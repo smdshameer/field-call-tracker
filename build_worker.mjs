@@ -20,4 +20,7 @@ if (!re.test(worker)) throw new Error("HTML_B64 not found in worker.js");
 writeFileSync("worker.js", worker.replace(re, () => `const HTML_B64 = "${b64}";`).replace(/const BUILD_AT = [0-9]+;/, () => `const BUILD_AT = ${Date.now()};`));
 console.log(`worker.js updated: ${(html.length / 1024).toFixed(0)} KB html -> ${(b64.length / 1024).toFixed(0)} KB base64`);
 // the live site only serves files from public/: without this copy the home-screen install gets the app page instead
-writeFileSync("public/manifest.json", readFileSync("manifest.json", "utf8"));
+const manifest = readFileSync("manifest.json", "utf8");
+let current = "";
+try { current = readFileSync("public/manifest.json", "utf8"); } catch (e) {}
+if (current !== manifest) writeFileSync("public/manifest.json", manifest);   // writing it every time made the dev server rebuild for ever

@@ -82,7 +82,7 @@
       if (!h) return '';
       const btn = 'display:inline-flex;align-items:center;justify-content:center;min-width:' + (big ? '38px' : '28px') + ';height:' + (big ? '38px' : '28px') + ';border-radius:8px;text-decoration:none;font-size:' + (big ? '1rem' : '.8rem') + ';';
       const stop = 'event.stopPropagation()';
-      return '<div class="hm-chip" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:.25rem;font-size:' + (big ? '.9rem' : '.75rem') + ';color:#7c3aed;font-weight:700">' +
+      return '<div class="hm-chip" style="display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;margin-top:.25rem;font-size:' + (big ? '.9rem' : '.75rem') + ';color:#7c3aed;font-weight:700">' +
         '<span><i class="fas fa-user-graduate" style="margin-right:.35rem"></i>HM: ' + (h.name || 'Headmaster') + '</span>' +
         '<span style="display:inline-flex;gap:.4rem;flex-wrap:nowrap"><a href="' + this.telUrl(h.phone) + '" onclick="' + stop + '" title="Call the headmaster" style="' + btn + 'background:#7c3aed;color:#fff"><i class="fas fa-phone"></i></a>' +
         '<a href="' + this.whatsappUrl(h.phone, this.visitMessage(call)) + '" target="_blank" rel="noopener" onclick="' + stop + '" title="WhatsApp the headmaster that you are coming" style="' + btn + 'background:#16a34a;color:#fff"><i class="fab fa-whatsapp"></i></a></span></div>';

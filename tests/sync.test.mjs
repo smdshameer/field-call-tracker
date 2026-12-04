@@ -234,3 +234,22 @@ test("a full browser storage drops the cached list, not the unsent change", asyn
   await wait();
   assert.ok([...store.keys()].some((k) => k.startsWith("KSSMART_PENDING")));
 });
+
+test("a list too big for browser storage (many site photos) still shows on screen", async () => {
+  const srv = await server([ticket(1, "Salem"), ticket(2, "Salem")]);
+  const store = new Map(), set = store.set.bind(store);
+  store.set = (k, v) => { if (k === "KSSMART_CENTRAL_CACHED_CALLS" || k === "NAGAPATTINAM_FIELD_CALLS_V1") throw new Error("quota"); return set(k, v); };
+  const head = await phone(srv, "h", store);
+  let shown = 0;
+  head.app.subscribe((calls) => { shown = calls.length; });
+  await head.app.fetchCloudCalls(true);
+  assert.equal(shown, 2);
+});
+
+test("a version stored by the old page without its list is not trusted", async () => {
+  const srv = await server([ticket(1, "Salem"), ticket(2, "Salem")]);
+  const { token, user } = await srv.login("h");
+  const store = new Map([["KSSMART_CENTRAL_DB_VERSION", "1"]]);
+  const head = await phone(srv, "h", store);
+  assert.equal(head.app.calls.length, 2);
+});

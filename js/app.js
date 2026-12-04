@@ -4,7 +4,7 @@
 
 const STORAGE_KEY = 'NAGAPATTINAM_FIELD_CALLS_V1';
 const SETTINGS_KEY = 'NAGAPATTINAM_TRACKER_SETTINGS_V1';
-const DB_VERSION_KEY = 'KSSMART_CENTRAL_DB_VERSION';
+const DB_VERSION_KEY = 'KSSMART_CENTRAL_DB_VERSION_2';   // renamed: the old key could hold a version whose list never fitted in storage
 const CACHE_CALLS_KEY = 'KSSMART_CENTRAL_CACHED_CALLS';
 const PENDING_KEY = 'KSSMART_PENDING_CHANGES_';   // + user id: changes not yet accepted by the server. Kept through sign-out.
 const NOT_COMPARED = ['warnings', 'isDuplicate', 'ipAddress', 'ownerId', 'ownerName', 'clientKey'];

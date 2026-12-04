@@ -310,7 +310,12 @@ class FieldCallTracker {
           const MAX = 4;
           const files = picked.slice(0, Math.max(0, MAX - list.length));
           if (files.length < picked.length) alert('Only ' + MAX + ' site photos per school (plus the HM report). ' + (files.length ? 'Adding the first ' + files.length + '.' : 'Remove one first to add another.'));
-          files.reduce((chain, file) => chain.then(() => window.photos.shrink(file, 1600, 0.7)).then((data) => {
+          files.reduce((chain, file) => chain.then(() => window.photos.shrink(file, 1600, 0.7)).then(async (data) => {
+            const ref = await window.photos.refOf(data);
+            if ((await Promise.all(list.map(window.photos.refOf))).includes(ref)) {
+              alert('This photo is already added: ' + file.name + '. Please choose a different one.');
+              return;
+            }
             if (list.length < MAX) list.push(data);   // photos picked again while the first ones were still being read
             this.renderSitePhotosGrid();
           }).catch(() => alert('Could not read ' + file.name + '. Please add it again.')), Promise.resolve())

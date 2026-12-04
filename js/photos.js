@@ -60,6 +60,13 @@
     });
   }
 
+  /** The reference the server gives a picture, so a newly picked one can be compared with saved ones. */
+  async function refOf(value) {
+    if (!value.startsWith('data:') || !root.crypto || !root.crypto.subtle) return value;
+    const digest = await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+    return 'photo:' + Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
   if (typeof MutationObserver !== 'undefined' && root.document) {
     new MutationObserver((list) => list.forEach((m) => {
       if (m.type === 'attributes') fill(m.target);
@@ -67,5 +74,5 @@
     })).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'href'] });
   }
 
-  root.photos = { url, shrink, fill, clear: () => loaded.clear() };
+  root.photos = { url, shrink, refOf, fill, clear: () => loaded.clear() };
 })(typeof window !== 'undefined' ? window : globalThis);

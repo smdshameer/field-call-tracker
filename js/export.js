@@ -168,7 +168,7 @@ class FieldCallExporter {
     const calls = this.getCallsData() || [];
     const todayFormatted = new Date().toLocaleDateString('en-IN', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
     const user = window.authStore ? window.authStore.currentUser : null;
-    const engineerName = user ? S(user.name, 'Mohamed Shameer') : 'Mohamed Shameer';
+    const engineerName = user ? S(user.name, 'Field Engineer') : 'Field Engineer';
     const engineerEmpId = user ? S(user.empId, '569') : '569';
     const engineerEmail = user ? S(user.email, 'smssiddiq2011@gmail.com') : 'smssiddiq2011@gmail.com';
     const engineerDistrict = user ? S(user.district, 'Nagapattinam') : 'Nagapattinam';
@@ -319,7 +319,7 @@ ${completedLogText}
     const todayCompleted = calls.filter(c => this.isCallCompletedToday(c));
     const user = window.authStore ? window.authStore.currentUser : null;
     const companyName = user ? (user.companyName || 'KS SMART SOLUTIONS') : 'KS SMART SOLUTIONS';
-    const engineerName = user ? (user.name || 'Mohamed Shameer') : 'Mohamed Shameer';
+    const engineerName = user ? (user.name || 'Field Engineer') : 'Field Engineer';
     const engineerEmpId = user ? (user.empId || '569') : '569';
     const engineerDistrict = user ? (user.district || 'Nagapattinam') : 'Nagapattinam';
     const transportMode = user ? (user.vehicleType || 'Own Bike') : 'Own Bike';
@@ -469,7 +469,7 @@ ${routeSequenceText}
               <div style="font-size: 0.74rem; font-weight: 700; color: #10b981;"><i class="fas fa-file-signature"></i> School HM Signed Sheet Photo Attached</div>
               <div style="font-size: 0.68rem; color: var(--text-muted);">${c.hmName ? 'HM: ' + c.hmName : 'Signed & Stamped O&M Sheet'}</div>
             </div>
-            <a href="${c.hmSignedSheet}" download="HM_Signed_Sheet_${c.udise}.png" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.25rem 0.5rem; background: var(--bg-card); color: var(--primary); border-color: var(--primary);" title="Download signed sheet photo to attach in WhatsApp">
+            <a href="${c.hmSignedSheet}" download="HM_Signed_Sheet_${c.udise}.jpg" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.25rem 0.5rem; background: var(--bg-card); color: var(--primary); border-color: var(--primary);" title="Download signed sheet photo to attach in WhatsApp">
               <i class="fas fa-download"></i> Save Photo
             </a>
            </div>` 

@@ -27,7 +27,7 @@
     };
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KS Smart Solutions - Chennai Field Call Tracker</title>
+  <title>KS Smart Solutions - Field Call Tracker</title>
   <!-- KS Smart Solutions Favicon -->
   <link rel="icon" type="image/png" sizes="32x32" href="https://kssmart.co/wp-content/uploads/2023/01/cropped-KS-Smart-Logo-Mark-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="https://kssmart.co/wp-content/uploads/2023/01/cropped-KS-Smart-Logo-Mark-180x180.png">
@@ -390,9 +390,10 @@
           </form>
 
           <div style="margin-top: 14px;">
-            <a href="javascript:void(0)" onclick="window.openFbResetModal()" style="color: #1877f2; font-size: 13px; font-weight: 700; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+            <a href="javascript:void(0)" onclick="var n=document.getElementById('forgotNote'); n.hidden=!n.hidden;" style="color: #1877f2; font-size: 13px; font-weight: 700; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
               Forgot password?
             </a>
+            <div id="forgotNote" hidden style="margin-top: 8px; font-size: 13px; line-height: 1.45; color: #475569;">Please ask your Reporting Head to set a new password for you.</div>
           </div>
 
           <div style="align-items: center; border-bottom: 1px solid #e2e8f0; display: flex; margin: 18px 0;"></div>
@@ -435,7 +436,7 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
           <div>
             <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Full Name *</label>
-            <input type="text" id="fbRegName" required placeholder="e.g. Mohamed Shameer" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
+            <input type="text" id="fbRegName" required placeholder="e.g. A. Kumar" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
           </div>
           <div>
             <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Employee ID *</label>
@@ -491,12 +492,12 @@
 
         <div style="margin-bottom: 12px;">
           <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Mobile Phone Number (WhatsApp) *</label>
-          <input type="tel" id="fbRegContact" required placeholder="e.g. 9042489993" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
+          <input type="tel" id="fbRegContact" required placeholder="e.g. 9876543210" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
         </div>
 
         <div style="margin-bottom: 12px;">
           <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">Company Email Address *</label>
-          <input type="email" id="fbRegEmail" required placeholder="e.g. mohamadshameer@kssmart.co or Gmail" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
+          <input type="email" id="fbRegEmail" required placeholder="e.g. name@kssmart.co or Gmail" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
         </div>
 
         <div style="margin-bottom: 12px;">
@@ -505,7 +506,7 @@
         </div>
 
         <div style="margin-bottom: 18px;">
-          <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">New Password (min 3 chars) *</label>
+          <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">New password (at least 8 characters) *</label>
           <input type="password" id="fbRegPassword" required placeholder="Create password" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
         </div>
 
@@ -545,14 +546,14 @@
             <label style="font-size: 12.5px; font-weight: 700; color: #0f172a; display: block; margin-bottom: 5px;">
               <i class="fas fa-id-badge" style="color: #1877f2;"></i> Employee ID or Username *
             </label>
-            <input type="text" id="fbResetId" required placeholder="e.g. 569 or Mohamed Shameer" style="width: 100%; height: 44px; font-size: 14px; font-family: inherit; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
+            <input type="text" id="fbResetId" required placeholder="e.g. 1001 or A. Kumar" style="width: 100%; height: 44px; font-size: 14px; font-family: inherit; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
           </div>
 
           <div style="margin-bottom: 14px;">
             <label style="font-size: 12.5px; font-weight: 700; color: #0f172a; display: block; margin-bottom: 5px;">
               <i class="fas fa-phone" style="color: #10b981;"></i> Registered Mobile / WhatsApp Number *
             </label>
-            <input type="tel" id="fbResetPhone" placeholder="e.g. 9042489993" style="width: 100%; height: 44px; font-size: 14px; font-family: inherit; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
+            <input type="tel" id="fbResetPhone" placeholder="e.g. 9876543210" style="width: 100%; height: 44px; font-size: 14px; font-family: inherit; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box; outline: none;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
           </div>
 
           <div style="margin-bottom: 18px;">
@@ -624,7 +625,7 @@
         <div style="background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;">
           <div style="font-size: 13px; font-weight: 800; color: #065f46; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
             <span style="display: flex; align-items: center; gap: 6px;">
-              <i class="fas fa-shield-check" style="color: #10b981;"></i> Identity Confirmed: <span id="fbOtpRecipientName">Mohamed Shameer</span>
+              <i class="fas fa-shield-check" style="color: #10b981;"></i> Identity Confirmed: <span id="fbOtpRecipientName"></span>
             </span>
             <span id="fbOtpDistrictBadge" style="background: #d1fae5; color: #065f46; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 10px;">Nagapattinam</span>
           </div>
@@ -642,7 +643,7 @@
           </div>
 
           <div style="margin-bottom: 12px;">
-            <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">New Password (min 4 chars) *</label>
+            <label style="font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">New password (at least 8 characters) *</label>
             <input type="password" id="fbResetNewPass" required placeholder="Enter new password" style="width: 100%; height: 42px; font-size: 14px; font-family: inherit; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #f8fafc; box-sizing: border-box;" onfocus="this.style.borderColor='#1877f2'; this.style.background='#ffffff'" onblur="this.style.borderColor='#e2e8f0'; this.style.background='#f8fafc'">
           </div>
 
@@ -898,7 +899,7 @@
           <i class="fas fa-user-tie"></i>
         </div>
         <div style="display: flex; flex-direction: column; line-height: 1.2; padding-right: 0.25rem;">
-          <span id="userNameDisplay" style="font-weight: 700; font-size: 0.8rem; color: var(--text-primary); white-space: nowrap;">Mohamed Shameer</span>
+          <span id="userNameDisplay" style="font-weight: 700; font-size: 0.8rem; color: var(--text-primary); white-space: nowrap;"></span>
           <span id="userRoleDisplay" style="font-size: 0.66rem; color: var(--text-muted); white-space: nowrap;">Field Engineer (Emp ID: 569)</span>
         </div>
         <button id="appLogoutBtn" type="button" onclick="window.authStore.logout()" class="btn-logout-icon" style="width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(239,68,68,0.2); background: rgba(239,68,68,0.06); color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; cursor: pointer; transition: all 0.2s;" title="Log Out of KS Smart Solutions">
@@ -920,7 +921,7 @@
             <i class="fas fa-user-circle"></i>
           </div>
           <div class="sidebar-user-details">
-            <div id="sidebarUserName" class="sidebar-user-name">Mohamed Shameer</div>
+            <div id="sidebarUserName" class="sidebar-user-name"></div>
             <div id="sidebarUserRole" class="sidebar-user-role">Field Engineer (Emp ID: 569)</div>
           </div>
           <button id="sidebarThemeToggleBtn" class="sidebar-theme-btn" title="Toggle Theme" onclick="window._toggleAppTheme()">
@@ -1796,7 +1797,7 @@
                   <label class="form-label" style="font-weight: 700; font-size: 0.76rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.35rem;">
                     <i class="fas fa-phone" style="color: var(--primary); font-size: 0.72rem;"></i> WhatsApp / Phone *
                   </label>
-                  <input type="tel" id="settingEngineerContact" class="form-control" placeholder="6382800142" required style="font-size: 0.83rem; height: 40px; box-sizing: border-box;">
+                  <input type="tel" id="settingEngineerContact" class="form-control" placeholder="9876543210" required style="font-size: 0.83rem; height: 40px; box-sizing: border-box;">
                 </div>
               </div>
 
@@ -2021,9 +2022,6 @@
                   <i class="fas fa-save"></i> Save
                 </button>
                 
-                <button type="button" onclick="var el=document.getElementById('gmapsKeyRow'); el.style.display = (el.style.display==='none'?'flex':'none');" class="btn btn-sm btn-outline" style="font-size: 0.72rem; padding: 0.3rem 0.5rem; color: var(--text-muted); border-color: var(--border-color); height: 34px;" title="Configure Google Maps API key (Optional)">
-                  <i class="fas fa-cog"></i>
-                </button>
               </div>
             </div>
           </div>
@@ -2048,12 +2046,12 @@
         <div class="route-planner-filters-grid" style="display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.6rem; margin-bottom: 0.85rem; width: 100%;">
           <div>
             <select id="routeDistrictFilter" class="form-control" style="width: 100%; box-sizing: border-box; display: block; font-size: 0.8rem; padding: 0.35rem 0.5rem; height: 36px; border-radius: var(--radius-sm); font-weight: 600;">
-              <option value="ALL">ALL Districts</option>
+              <option value="ALL">All districts</option>
             </select>
           </div>
           <div>
             <select id="routeBlockFilter" class="form-control" style="width: 100%; box-sizing: border-box; display: block; font-size: 0.8rem; padding: 0.35rem 0.5rem; height: 36px; border-radius: var(--radius-sm); font-weight: 600;">
-              <option value="ALL">ALL Blocks</option>
+              <option value="ALL">All blocks</option>
             </select>
           </div>
           <div style="position: relative;">
@@ -2164,9 +2162,9 @@
   <script src="js/app.js?v=114.0.delta"></script>
   <script src="js/tracker.js?v=113.3.r1hp4d"></script>
   <script src="js/dashboard.js?v=112.1.r1hrs"></script>
-  <script src="js/export.js?v=112.3.r1xzb6r"></script>
+  <script src="js/export.js?v=120.0p"></script>
   <script src="js/import.js?v=111.1n"></script>
-  <script src="js/routePlanner.js?v=112.0.r1"></script>
+  <script src="js/routePlanner.js?v=120.0p"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
 
@@ -3210,6 +3208,7 @@
       };
 
       window.showAuthPageAndHideDashboard = function(showExpiredNotice) {
+        if (window.closeAllModals) window.closeAllModals();   // nothing from the signed-in app may stay over the login page
         var authPage = document.getElementById('fullAuthPage');
         if (authPage) authPage.style.display = 'flex';
         document.documentElement.classList.add('auth-active');
@@ -3486,7 +3485,7 @@
             if (districts.indexOf(d) === -1) districts.push(d);
           });
           districts.sort();
-          var dHtml = '<option value="ALL">ALL Districts</option>';
+          var dHtml = '<option value="ALL">All districts</option>';
           districts.forEach(function(d) { dHtml += '<option value="' + d + '">' + d + '</option>'; });
           distSelect.innerHTML = dHtml;
         }
@@ -3507,7 +3506,7 @@
           if (c.block && blocks.indexOf(c.block) === -1) blocks.push(c.block);
         });
         blocks.sort();
-        var bHtml = '<option value="ALL">ALL Blocks (' + blocks.length + ')</option>';
+        var bHtml = '<option value="ALL">All blocks (' + blocks.length + ')</option>';
         blocks.forEach(function(b) { bHtml += '<option value="' + b + '">' + b + '</option>'; });
         blockSelect.innerHTML = bHtml;
       }
@@ -4272,7 +4271,7 @@
                   '<div style="font-size: 0.74rem; font-weight: 700; color: #10b981;"><i class="fas fa-file-signature"></i> School HM Signed Sheet Photo Attached</div>' +
                   '<div style="font-size: 0.68rem; color: var(--text-muted);">' + (c.hmName ? 'HM: ' + c.hmName : 'Signed & Stamped O&M Sheet') + '</div>' +
                 '</div>' +
-                '<a href="' + c.hmSignedSheet + '" download="HM_Signed_Sheet_' + (c.udise || 'School') + '.png" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.25rem 0.5rem; background: var(--bg-card); color: var(--primary); border-color: var(--primary);" title="Download signed sheet photo to attach in WhatsApp">' +
+                '<a href="' + c.hmSignedSheet + '" download="HM_Signed_Sheet_' + (c.udise || 'School') + '.jpg" class="btn btn-sm btn-outline" style="font-size: 0.7rem; padding: 0.25rem 0.5rem; background: var(--bg-card); color: var(--primary); border-color: var(--primary);" title="Download signed sheet photo to attach in WhatsApp">' +
                   '<i class="fas fa-download"></i> Save Photo' +
                 '</a>' +
               '</div>'
@@ -4405,7 +4404,7 @@
           var calls = (window.appStore && window.appStore.calls) || window.INITIAL_FIELD_CALLS || [];
           var todayCompleted = calls.filter(window.isCallCompletedToday || function() { return true; });
           var user = (window.authStore && window.authStore.currentUser) || {};
-          var engName = user.name || 'Mohamed Shameer';
+          var engName = user.name || 'Field Engineer';
           var rate = user.conveyanceRate || 5;
           var dist = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.distanceKm) || 0); }, 0);
           var cost = todayCompleted.reduce(function(sum, c) { return sum + (parseFloat(c.conveyanceCost) || ((parseFloat(c.distanceKm) || 0) * rate)); }, 0);
@@ -4484,7 +4483,7 @@
         }
 
         var user = (window.authStore && window.authStore.currentUser) || {};
-        var engineerName = user.name || 'Mohamed Shameer';
+        var engineerName = user.name || 'Field Engineer';
         var rate = user.conveyanceRate || 5;
         var todayStr = new Date().toISOString().split('T')[0];
 
@@ -4587,7 +4586,7 @@
         });
 
         var user = (window.authStore && window.authStore.currentUser) || {};
-        var engineerName = user.name || 'Mohamed Shameer';
+        var engineerName = user.name || 'Field Engineer';
         var todayStr = new Date().toISOString().split('T')[0];
 
         if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');

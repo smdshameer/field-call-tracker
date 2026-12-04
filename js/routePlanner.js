@@ -285,7 +285,7 @@ class RoutePlanner {
       const districts = Array.from(new Set(calls.map(c => c.district || 'Nagapattinam'))).filter(Boolean).sort();
       if (distSelect) {
         const currentDist = this.filterDistrict || 'ALL';
-        let distHTML = '<option value="ALL">ALL Districts</option>';
+        let distHTML = '<option value="ALL">All districts</option>';
         districts.forEach(d => {
           distHTML += `<option value="${d}" ${currentDist === d ? 'selected' : ''}>${d}</option>`;
         });
@@ -301,7 +301,7 @@ class RoutePlanner {
       if (blockSelect) {
         const blocks = Array.from(new Set(filteredCalls.map(c => c.block))).filter(Boolean).sort();
         const currentBlock = this.filterBlock || 'ALL';
-        let blockHTML = `<option value="ALL">ALL Blocks (${blocks.length})</option>`;
+        let blockHTML = `<option value="ALL">All blocks (${blocks.length})</option>`;
         blocks.forEach(b => {
           blockHTML += `<option value="${b}" ${currentBlock === b ? 'selected' : ''}>${b}</option>`;
         });

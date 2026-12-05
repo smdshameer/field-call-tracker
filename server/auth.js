@@ -498,6 +498,8 @@ export async function handleAuthRoutes(request, env, url) {
       if (m === "POST") {
         const body = await request.json();
         const incoming = Array.isArray(body) ? body : body.users || [];
+        // a saved base only changes when the head sets that engineer's base: an older copy of the list must not move or clear it
+        const setBaseOf = new Set((Array.isArray(body.setBaseOf) ? body.setBaseOf : []).map(String));
         const byId = new Map(users.map((u) => [u.id, u]));
         const next = [];
         const minLen = (await getSettings(env)).values.accounts.minPasswordLength;
@@ -510,6 +512,7 @@ export async function handleAuthRoutes(request, env, url) {
           }
           if (rest.districts !== undefined) rest.districts = cleanDistricts(rest.districts);
           const prev = byId.get(rest.id);
+          if (prev && !setBaseOf.has(String(rest.empId))) rest.homeGps = prev.homeGps || "";
           let hash = prev && prev.passHash;
           if (password) {
             if (String(password).length < minLen) return J({ success: false, error: "Password must be at least " + minLen + " characters" }, 400);

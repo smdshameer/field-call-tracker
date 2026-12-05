@@ -253,7 +253,7 @@ class AuthStore {
     const res = await this.authFetch('/api/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ users: list })
+      body: JSON.stringify({ users: list, setBaseOf: patch.homeGps !== undefined ? [String(empId)] : [] })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.success === false) throw new Error(data.error || 'Could not save users.');

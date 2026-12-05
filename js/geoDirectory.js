@@ -341,27 +341,6 @@
 
     setBaseEngineer(id) { this.headEngineerId = id || null; this.origin = null; this.sortBy = 'near'; this.renderModal(); }
 
-    /** Older versions kept the saved location in this browser only: move it to the profile once. */
-    async migrateLocalBase() {
-      try {
-        const v = localStorage.getItem('ksfc_start_point');
-        if (v === null) return;
-        const u = window.authStore && window.authStore.currentUser;
-        if (u && !window.authStore.isReportingHead() && !this.parseGpsText(u.homeGps) && this.parseGpsText(v)) await window.authStore.updateProfile({ homeGps: v });
-        localStorage.removeItem('ksfc_start_point'); localStorage.removeItem('ksfc_base_district');
-      } catch (e) { /* try again next time */ }
-    }
-
-    straightKm(schoolLat, schoolLng) {
-      const o = this.getOrigin();
-      if (!o.set) return null;
-      const R = 6371;
-      const dLat = (schoolLat - o.lat) * Math.PI / 180;
-      const dLon = (schoolLng - o.lng) * Math.PI / 180;
-      const x = Math.sin(dLat / 2) ** 2 + Math.cos(o.lat * Math.PI / 180) * Math.cos(schoolLat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
-    }
-
     /** Road-distance factor (set by the Reporting Head in Settings; default 1.35). */
     roadFactor() { return window.appSettings ? window.appSettings.roadFactor() : 1.35; }
 
@@ -610,7 +589,6 @@
 
     openModal(prefillSearch = '') {
       if (window.schoolDb && !window.schoolDb.ready) window.schoolDb.load().then((ok) => { if (ok) { this.useSchoolDb(); this.renderModal(); } });   // opened before the list arrived
-      this.migrateLocalBase();
       if (prefillSearch) {
         this.searchQuery = prefillSearch;
       }

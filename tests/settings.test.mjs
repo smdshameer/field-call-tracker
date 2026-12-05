@@ -140,9 +140,12 @@ test("base location (homeGps): engineers save their own, the head sets anyone's,
   assert.equal((await me({ homeGps: "" }, eng)).data.user.homeGps, "");                                               // cleared
   // head sets an engineer's base through the user list
   const users = (await call("GET", "/api/users", null, head)).data.users;
-  const set = await call("POST", "/api/users", { users: users.map((u) => (u.empId === "2" ? { ...u, homeGps: "11.5,79.5" } : u)) }, head);
+  const set = await call("POST", "/api/users", { users: users.map((u) => (u.empId === "2" ? { ...u, homeGps: "11.5,79.5" } : u)), setBaseOf: ["2"] }, head);
   assert.equal(set.status, 200);
   assert.equal((await call("GET", "/api/users", null, head)).data.users.find((u) => u.empId === "2").homeGps, "11.5,79.5");
   assert.equal((await call("POST", "/api/users", { users: users.map((u) => (u.empId === "2" ? { ...u, homeGps: "0,0" } : u)) }, head)).status, 400);
   assert.equal((await call("GET", "/api/me", null, eng)).data.user.homeGps, "11.5,79.5");                             // the engineer sees it
+  // an older copy of the list (saved for some other reason) must not move or clear a saved base
+  assert.equal((await call("POST", "/api/users", { users }, head)).status, 200);
+  assert.equal((await call("GET", "/api/me", null, eng)).data.user.homeGps, "11.5,79.5");
 });

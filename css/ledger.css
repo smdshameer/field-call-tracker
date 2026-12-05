@@ -1505,3 +1505,13 @@ details.lg-sec[open] > summary { margin-bottom: 0.7rem; }
 .lg-school-hit { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 0.4rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 .lg-school-hit span { font-size: 0.8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
 @media (max-width: 767px) { #lgSchool > div { height: 100%; border-radius: 0; } }
+
+/* phones: the KS Smart logo and name sit in the middle of the top bar, menu on the left, bell on the right */
+@media (max-width: 767px) {
+  html:not(.auth-active) .navbar { gap: 0 !important; }
+  html:not(.auth-active) .navbar .brand-wrapper { flex: 1 1 auto !important; max-width: none !important; width: auto !important; min-width: 0; gap: 0.5rem !important; }
+  html:not(.auth-active) .navbar #mobileMenuToggleBtn { flex: 0 0 44px; width: 44px !important; margin-right: auto !important; }
+  html:not(.auth-active) .navbar .brand-text-container { margin-right: auto; min-width: 0; }
+  html:not(.auth-active) .navbar .brand-title { align-items: center !important; }
+  html:not(.auth-active) .navbar .nav-actions { flex: 0 0 44px !important; width: 44px; justify-content: flex-end; }
+}

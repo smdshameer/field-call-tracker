@@ -668,21 +668,21 @@
       const card = (title, intro, body) => '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; overflow: hidden; margin-bottom: 1rem;">' +
         '<div style="padding: 0.9rem 1.25rem; background: var(--bg-main, #f8fafc); border-bottom: 1px solid var(--border-color, #e2e8f0);"><div style="font-weight: 800;">' + title + '</div><div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-top: 0.15rem;">' + intro + '</div></div>' +
         '<div style="padding: 0.4rem 1.25rem;">' + body + '</div></div>';
-      const row = (label, help, control) => '<div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.8rem 0; border-bottom: 1px solid var(--border-color, #f1f5f9);">' +
-        '<div style="flex: 1 1 260px;"><div style="font-weight: 700; font-size: 0.88rem;">' + label + '</div><div style="font-size: 0.75rem; color: var(--text-muted, #64748b); line-height: 1.4;">' + help + '</div></div>' + control + '</div>';
+      const row = (label, help, control) => '<div class="lg-set-row">' +
+        '<div><div style="font-weight: 700; font-size: 0.88rem;">' + label + '</div><div style="font-size: 0.75rem; color: var(--text-muted, #64748b); line-height: 1.4;">' + help + '</div></div>' + control + '</div>';
       const num = (id, val, min, max, step) => '<input type="number" id="' + id + '" value="' + val + '" min="' + min + '" max="' + max + '" step="' + step + '" style="width: 110px; height: 38px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.6rem; font-size: 0.9rem; font-weight: 700;">';
       const sw = (id, on) => '<label style="display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 700; font-size: 0.85rem; cursor: pointer;"><input type="checkbox" id="' + id + '" ' + (on ? 'checked' : '') + ' style="width: 20px; height: 20px; cursor: pointer;"> <span>On</span></label>';
       const aiOn = v.features.aiContacts && v.contacts.engineersSeeAi;
       const hmOn = v.features.hmContacts && v.contacts.engineersSeeHm;
-      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersCanEdit': 'Engineers can add or edit HM and AI numbers', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'allocation.auto': 'Automatic allocation', 'company.companyName': 'Company name', 'company.projectName': 'Project name', 'features.engineerImport': 'Import calls for engineers', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts' };
+      const labels = { 'distance.roadFactor': 'Road-distance factor', 'distance.ratePerKm': 'Rate per km', 'distance.dailyTarget': 'Daily call target', 'contacts.engineersSeeAi': 'AI contacts (data)', 'contacts.engineersSeeHm': 'HM contacts (data)', 'contacts.engineersCanReport': 'Engineers can report', 'contacts.engineersCanEdit': 'Engineers can add or edit HM and AI numbers', 'contacts.engineersOtherDistricts': 'Other districts for engineers', 'accounts.allowSignup': 'Self-signup', 'accounts.sessionMinutes': 'Idle sign-out (min)', 'accounts.tokenHours': 'Login lifetime (h)', 'accounts.minPasswordLength': 'Shortest password', 'accounts.maxFailedLogins': 'Wrong passwords allowed', 'allocation.auto': 'Automatic allocation', 'company.companyName': 'Company name', 'company.projectName': 'Project name', 'features.engineerImport': 'Import calls for engineers', 'features.routePlanner': 'Route planner', 'features.distanceFinder': 'Distance finder', 'features.aiContacts': 'AI contacts', 'features.hmContacts': 'HM contacts', 'oem.rules': 'Who handles each OEM', 'oem.upsBasic': 'UPS basic checks only', 'oem.upsSteps': 'UPS test list', 'oem.steps': 'Basic test lists' };
       const show = (x) => (x === true ? 'on' : x === false ? 'off' : x === '' ? '(own district)' : x);
       const hist = (S.meta.history || []).slice(0, 5).map(h => '<div style="font-size: 0.78rem; padding: 0.35rem 0; border-top: 1px solid var(--border-color, #f1f5f9);"><strong>' + h.byName + '</strong> &middot; ' + new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.reset ? ' &middot; <em>reset to standard values</em>' : '') +
-        '<div style="color: var(--text-muted, #64748b);">' + h.diff.map(d => (labels[d.key] || d.key) + ': ' + show(d.from) + ' to ' + show(d.to)).join(' &middot; ') + '</div></div>').join('');
+        '<div style="color: var(--text-muted, #64748b);">' + h.diff.map(d => (labels[d.key] || d.key) + (typeof d.from === 'object' || typeof d.to === 'object' || String(d.key).startsWith('oem.') && d.key !== 'oem.upsBasic' ? ': changed' : ': ' + show(d.from) + ' to ' + show(d.to))).join(' &middot; ') + '</div></div>').join('');
 
       const page = '<div style="max-width: 860px;">' +
         card('Distance and travel', 'Used for every distance, conveyance amount and the daily target.',
           row('Road-distance factor', 'Estimated road km = straight-line km times this number. Raise it if estimates run low. Exact road distances (the button in the finder) ignore it.', num('setRoadFactor', v.distance.roadFactor, 1, 2.5, 0.05)) +
-          row('Conveyance rate per km (Rs)', 'Used for engineers who have not set their own rate in their profile. Distances themselves are always measured from each engineer\'s base location on the map (see Engineer accounts below).', num('setRate', v.distance.ratePerKm, 0, 100, 0.5)) +
+          row('Conveyance rate per km (Rs)', 'Used for engineers who have not set their own rate in their profile. Distances themselves are always measured from each engineer\'s base location on the map (see Engineers and passwords).', num('setRate', v.distance.ratePerKm, 0, 100, 0.5)) +
           row('Daily call target', 'Calls an engineer should complete per day (shown on the dashboard and in reports). An engineer\'s own target in their profile still wins.', num('setTarget', v.distance.dailyTarget, 1, 50, 1))) +
         card('Contacts and data', 'Who can see and correct phone numbers. You, the Reporting Head, always can. Switching a contact list off also stops the server from giving it to engineers.',
           row('AI contacts for engineers', 'Show the AI name and Call / WhatsApp buttons on tickets, routes and the finder.', sw('setAi', aiOn)) +
@@ -727,8 +727,8 @@
           '<button type="button" class="btn btn-primary" style="font-weight: 800;" onclick="window.adminViews.saveSettings()"><i class="fas fa-floppy-disk"></i> Save changes</button>' +
           '<button type="button" class="btn btn-outline" onclick="window.adminViews.resetSettings()">Reset to standard values</button>' +
           '<span id="adminSettingsStatus" style="font-size: 0.82rem; font-weight: 700;"></span></div>' +
-        '<div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">' + (S.meta.updatedAt ? 'Last changed by <strong>' + S.meta.updatedBy + '</strong> on ' + new Date(S.meta.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'No changes yet: standard values are in use.') + ' Engineers get new settings when they next open the app or return to it.</div>' +
-        (hist ? '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.75rem 1.25rem;"><div style="font-weight: 800; font-size: 0.85rem; margin-bottom: 0.25rem;">Recent changes</div>' + hist + '</div>' : '') +
+        card('Recent changes', (S.meta.updatedAt ? 'Last changed by <strong>' + S.meta.updatedBy + '</strong> on ' + new Date(S.meta.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '.' : 'No changes yet: standard values are in use.') + ' Engineers get new settings when they next open the app or return to it.',
+          hist || '<div style="padding: 0.8rem 0; font-size: 0.85rem;">Nothing has been changed yet.</div>') +
         '</div>';
       return window.settingsLayout ? window.settingsLayout(page) : page;   // categories like Windows Settings
     }
@@ -878,11 +878,11 @@
       const idOf = u => 'allocIn_' + String(u.empId).replace(/\W/g, '_');
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       body.innerHTML = '<div style="margin-bottom: 0.4rem; font-weight: 700; color: ' + (have === rows.length ? '#047857' : '#b45309') + ';">' + have + ' of ' + rows.length + ' engineers have a base saved.</div>' +
-        '<div style="overflow-x: auto;"><table style="width: 100%; border-collapse: collapse; text-align: left;"><tbody>' + rows.map(r => {
+        '<div><table class="lg-set-alloc" style="width: 100%; border-collapse: collapse; text-align: left;"><tbody>' + rows.map(r => {
           const emp = String(r.u.empId).replace(/'/g, "\\'");
           return '<tr style="border-top: 1px solid var(--border-color, #f1f5f9);"><td style="padding: 0.5rem 0.6rem 0.5rem 0; font-weight: 700; color: var(--text-primary, #0f172a);">' + esc(r.u.name) + '<div style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b);">' + esc(r.districts.join(', ')) + '</div></td>' +
             '<td style="padding: 0.5rem 0.6rem; font-size: 0.8rem; white-space: nowrap;">' + (r.u.homeGps ? '<span style="font-family: monospace; color: #047857;">' + esc(r.u.homeGps) + '</span>' : '<span style="color: #b45309; font-weight: 700;">not set</span>') + '</td>' +
-            '<td style="padding: 0.5rem 0; white-space: nowrap;"><input type="text" id="' + idOf(r.u) + '" placeholder="Pincode or 13.08, 80.27" style="width: 150px; height: 34px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.5rem; font-size: 0.82rem;"> ' +
+            '<td style="padding: 0.5rem 0;"><input type="text" id="' + idOf(r.u) + '" placeholder="Pincode or 13.08, 80.27" style="width: 150px; height: 34px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.5rem; font-size: 0.82rem;"> ' +
             '<button type="button" class="btn btn-primary btn-sm" onclick="window.adminViews.setBaseFor(\'' + emp + '\', \'text\')">Save</button> ' +
             '<button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.setBaseFor(\'' + emp + '\', \'map\')">Map</button></td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -926,28 +926,26 @@
 
     /** Reporting Head: save an engineer's base location on the map (paste coordinates or a Google Maps link; empty clears it). */
     async setAccountBase(empId) {
-      const s = document.getElementById('adminSettingsStatus');
       if (window.mapPicker) {   // pick the engineer's spot on a map
         const u = (window.authStore.users || []).find(x => String(x.empId) === String(empId)) || {};
         const cur = String(u.homeGps || '').split(',').map(parseFloat);
         const p = await window.mapPicker.pick({ district: u.district || '', lat: cur[0], lng: cur[1], title: 'Base location of ' + (u.name || 'this engineer') });
         if (!p) return;
-        try { await window.authStore.adminUpsertUser(empId, { homeGps: p.lat + ',' + p.lng }); await this.loadAccountsTable(); if (s) { s.textContent = 'Base location saved.'; s.style.color = '#047857'; } }
-        catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+        try { await window.authStore.adminUpsertUser(empId, { homeGps: p.lat + ',' + p.lng }); await this.loadAccountsTable(); this._toast('Base location saved.', true); }
+        catch (e) { this._toast(e.message, false); }
         return;
       }
       const text = window.prompt('Paste this engineer\'s base location from Google Maps (right-click the spot, click the numbers to copy), for example 10.8658, 79.7966. Leave empty to clear it.');
       if (text === null) return;
       const m = String(text).match(/(-?\d{1,2}\.\d{3,})\s*[,/ ]\s*(-?\d{2,3}\.\d{3,})/);
-      if (text.trim() !== '' && !m) { if (s) { s.textContent = 'Could not read that location.'; s.style.color = '#b91c1c'; } return; }
-      try { await window.authStore.adminUpsertUser(empId, { homeGps: m ? m[1] + ',' + m[2] : '' }); await this.loadAccountsTable(); if (s) { s.textContent = m ? 'Base location saved.' : 'Base location cleared.'; s.style.color = '#047857'; } }
-      catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+      if (text.trim() !== '' && !m) { this._toast('Could not read that location.', false); return; }
+      try { await window.authStore.adminUpsertUser(empId, { homeGps: m ? m[1] + ',' + m[2] : '' }); await this.loadAccountsTable(); this._toast(m ? 'Base location saved.' : 'Base location cleared.', true); }
+      catch (e) { this._toast(e.message, false); }
     }
 
     async toggleAccount(empId, disabled) {
-      const s = document.getElementById('adminSettingsStatus');
-      try { await window.authStore.adminUpsertUser(empId, { disabled }); await this.loadAccountsTable(); if (s) { s.textContent = disabled ? 'Account switched off.' : 'Account switched on.'; s.style.color = '#047857'; } }
-      catch (e) { if (s) { s.textContent = e.message; s.style.color = '#b91c1c'; } }
+      try { await window.authStore.adminUpsertUser(empId, { disabled }); await this.loadAccountsTable(); this._toast(disabled ? 'Account switched off.' : 'Account switched on.', true); }
+      catch (e) { this._toast(e.message, false); }
     }
 
     /** In-page message (browser pop-ups are blocked inside some app windows). */

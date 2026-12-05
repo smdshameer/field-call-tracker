@@ -1,6 +1,6 @@
 /**
- * App settings as a home page of cards, each showing how it is set now; a card opens its page full width,
- * with a link back to the cards. It only rearranges the cards that
+ * App settings as a grouped list, each row showing how it is set now. Wide screens keep the list beside the
+ * open page; phones show the list, then one page with a link back. It only rearranges the cards that
  * adminViews.renderSettingsTab() builds; every field stays in the page, so Save still reads them all.
  */
 (function () {
@@ -9,14 +9,17 @@
     ['accounts', 'fa-users-gear', 'Engineers and passwords', 'Add, switch off, new password', 'Engineer accounts', false],
     ['signin', 'fa-shield-halved', 'Sign-in security', 'Self-signup, time-out, password length', 'Accounts and login', true],
     ['distance', 'fa-route', 'Distance and travel', 'Rate per km, daily target', 'Distance and travel', true],
-    ['contacts', 'fa-address-book', 'Contacts and data', 'Who sees AI and HM numbers', 'Contacts and data', true],
-    ['features', 'fa-toggle-on', 'Features for engineers', 'Import, route planner, distances', 'Features for engineers', true],
     ['allocation', 'fa-people-arrows', 'Ticket allocation', 'Shared districts and base locations', 'Ticket allocation', true],
+    ['features', 'fa-toggle-on', 'Features for engineers', 'Import, route planner, distances', 'Features for engineers', true],
+    ['contacts', 'fa-address-book', 'Contacts and data', 'Who sees AI and HM numbers', 'Contacts and data', true],
+    ['oem', 'fa-industry', 'OEM handling', 'Our team or the vendor, basic test lists', null, false],
     ['report', 'fa-heading', 'Report heading', 'Company and project name', 'Report heading', true],
     ['photos', 'fa-images', 'Photo storage', 'Where photos are kept', 'Photo storage', false],
     ['backups', 'fa-clock-rotate-left', 'Backups', 'Back up now, restore tickets', 'Backups', false],
     ['history', 'fa-list', 'Recent changes', 'Who changed which setting', 'Recent changes', false],
   ];
+  const GROUPS = [['People', ['accounts', 'signin']], ['Daily work', ['distance', 'allocation', 'features', 'contacts', 'oem']], ['System', ['report', 'photos', 'backups', 'history']]];
+  const wide = window.matchMedia('(min-width: 900px)');
 
   window.settingsCategory = window.settingsCategory || '';
 
@@ -24,14 +27,19 @@
     window.settingsCategory = key;
     const root = document.querySelector('.lg-settings');
     if (!root) return;
+    const shown = key || (wide.matches ? 'accounts' : '');   // on a wide screen the right-hand side is never empty
     root.classList.toggle('is-open', !!key);
-    root.querySelectorAll('.lg-set-pane').forEach((p) => { p.hidden = p.dataset.cat !== key; });
+    root.querySelectorAll('.lg-set-pane').forEach((p) => { p.hidden = p.dataset.cat !== shown; });
+    root.querySelectorAll('.lg-set-nav [data-cat]').forEach((b) => { if (b.dataset.cat === shown) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     const save = root.querySelector('.lg-set-save');
-    const cat = CATS.find((c) => c[0] === key);
+    const cat = CATS.find((c) => c[0] === shown);
     if (save) save.hidden = !(cat && cat[5]);
+    const oem = shown === 'oem' && root.querySelector('.lg-set-oem');
+    if (oem && !oem.firstChild && window.oemRules) oem.appendChild(window.oemRules.form({ done: describe }));
     window.scrollTo(0, 0);
     describe();
   };
+  wide.addEventListener('change', () => window.pickSetting(window.settingsCategory));
 
   /** The second line of each card: how it is set now. Set with textContent (names come from users). */
   const describe = () => {
@@ -76,6 +84,7 @@
       const pane = root.querySelector('.lg-set-pane[data-cat="' + b.dataset.cat + '"]');
       b.hidden = !!q && !(b.textContent + ' ' + (pane ? pane.textContent : '')).toLowerCase().includes(q);
     });
+    root.querySelectorAll('.lg-set-group').forEach((g) => { g.hidden = !g.querySelector('[data-cat]:not([hidden])'); });
   };
 
   window.findEngineer = (text) => {
@@ -123,22 +132,38 @@
       root.insertAdjacentHTML('beforeend', '<div class="lg-set-alert" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span><strong>Anyone with the link can create an account.</strong> Turn self-signup off if your engineers already have accounts.</span><button type="button" class="btn btn-sm btn-primary" onclick="window.turnSignupOff()">Turn off</button></div>');
     }
     const used = new Set();
-    const item = (key, icon, title, line, onclick) => '<button type="button" data-cat="' + key + '" onclick="' + onclick + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span><strong>' + title + '</strong><small>' + line + '</small></span></button>';
-    const oemItem = () => nav.insertAdjacentHTML('beforeend', item('oem', 'fa-industry', 'OEM handling', 'Our team or the vendor, basic test lists', 'window.openOemRules()'));
-    for (const [key, icon, title, line, head] of CATS) {
-      const card = cards.find((c) => !used.has(c) && heading(c).startsWith(head));
-      if (!card) continue;
-      used.add(card);
-      if (key === 'photos') oemItem();
-      nav.insertAdjacentHTML('beforeend', item(key, icon, title, line, "window.pickSetting('" + key + "')"));
-      const pane = document.createElement('section');
-      pane.className = 'lg-set-pane';
-      pane.dataset.cat = key;
-      pane.innerHTML = '<h3>' + title + '</h3>' + (key === 'accounts' ? '<button type="button" class="btn btn-primary btn-sm" style="margin-bottom:0.75rem;" onclick="window.adminViews.openAddEngineerModal()"><i class="fas fa-user-plus"></i> Add engineer</button><input type="search" class="form-control lg-set-find" placeholder="Search engineers by name, ID or district" aria-label="Search engineers" oninput="window.findEngineer(this.value)">' : '');
-      pane.appendChild(card);
-      main.appendChild(pane);
+    const item = (key, icon, title, line) => '<button type="button" data-cat="' + key + '" onclick="window.pickSetting(\'' + key + '\')"><i class="fas ' + icon + '" aria-hidden="true"></i><span><strong>' + title + '</strong><small>' + line + '</small></span><i class="fas fa-chevron-right lg-set-chev" aria-hidden="true"></i></button>';
+    for (const [group, keys] of GROUPS) {
+      let rows = '';
+      for (const key of keys) {
+        const [, icon, title, line, head] = CATS.find((c) => c[0] === key);
+        const card = head && cards.find((c) => !used.has(c) && heading(c).startsWith(head));
+        if (head && !card) continue;
+        rows += item(key, icon, title, line);
+        const pane = document.createElement('section');
+        pane.className = 'lg-set-pane';
+        pane.dataset.cat = key;
+        pane.innerHTML = '<header class="lg-set-head"><h3>' + title + '</h3></header>';
+        if (!card) {
+          pane.insertAdjacentHTML('beforeend', '<div class="lg-set-card lg-set-oem"></div>');
+        } else {
+          used.add(card);
+          // the card's own heading becomes the page heading: its explanation under the title, its buttons below
+          const top = card.firstElementChild;
+          const [, intro, extra] = top.children;
+          if (intro) pane.firstElementChild.appendChild(intro);
+          top.remove();
+          card.classList.add('lg-set-card');
+          if (key === 'accounts') {
+            pane.insertAdjacentHTML('beforeend', '<div class="lg-set-tools"><input type="search" class="form-control lg-set-find" placeholder="Search name, ID or district" aria-label="Search engineers" oninput="window.findEngineer(this.value)"><button type="button" class="btn btn-primary btn-sm" onclick="window.adminViews.openAddEngineerModal()"><i class="fas fa-user-plus"></i> Add engineer</button></div>');
+          }
+          pane.appendChild(card);
+          if (extra) { extra.className = 'lg-set-extra'; extra.removeAttribute('style'); pane.appendChild(extra); }
+        }
+        main.appendChild(pane);
+      }
+      if (rows) nav.insertAdjacentHTML('beforeend', '<div class="lg-set-group"><h4>' + group + '</h4><div>' + rows + '</div></div>');
     }
-    if (!nav.querySelector('[data-cat="oem"]')) oemItem();
 
     // the Save bar, the "last changed" line and anything not recognised
     const rest = cards.filter((c) => !used.has(c));

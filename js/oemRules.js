@@ -137,15 +137,11 @@
     box.append(card);
   };
 
-  /** Reporting Head: choose who handles each OEM. */
-  const open = () => {
-    if (!isHead()) return;
-    document.getElementById('oemOverlay')?.remove();
+  /** Reporting Head: choose who handles each OEM. The editor is a page in App settings and a pop-up from the side menu. */
+  const form = ({ done, cancelled } = {}) => {
     const { rules, upsBasic, upsSteps, steps: saved } = config();
-    const overlay = el('div', 'position:fixed;inset:0;z-index:10050;background:rgba(14,19,27,.55);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;');
-    overlay.id = 'oemOverlay';
-    const box = el('div', 'background:var(--bg-card);color:var(--text-primary);border-radius:12px;width:min(560px,100%);padding:16px;margin-top:24px;');
-    box.append(el('h2', 'margin:0 0 4px;font-size:1.15rem;', 'Who handles each OEM'), el('p', 'margin:0 0 10px;color:var(--text-secondary);', 'Applies to all tickets, old and new. Engineers do not see "Vendor" tickets. Nothing is deleted.'));
+    const box = el('div');
+    box.append(el('p', 'margin:0 0 10px;color:var(--text-secondary);', 'Applies to all tickets, old and new. Engineers do not see "Vendor" tickets. Nothing is deleted.'));
     const names = [...new Set([...(window.appStore ? window.appStore.calls.map(name) : []), ...Object.keys(rules || {})])].filter(Boolean).sort();
     const picks = names.map((oem) => {
       const row = el('div', 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--border-color);');
@@ -183,7 +179,7 @@
     const status = el('div', 'margin-top:6px;color:#b42318;');
     const bar = el('div', 'display:flex;gap:8px;justify-content:flex-end;margin-top:12px;');
     const cancel = el('button', '', 'Cancel');
-    cancel.type = 'button'; cancel.className = 'btn btn-outline'; cancel.onclick = () => overlay.remove();
+    cancel.type = 'button'; cancel.className = 'btn btn-outline'; cancel.onclick = () => cancelled();
     const ok = el('button', '', 'Save');
     ok.type = 'button'; ok.className = 'btn btn-primary';
     ok.onclick = async () => {
@@ -191,16 +187,30 @@
       try {
         const chosen = Object.fromEntries(picks.filter(([, s]) => s.value !== 'team').map(([oem, s]) => [oem, s.value]));
         await window.appSettings.save({ oem: { rules: chosen, upsBasic: ups.checked, upsSteps: '', steps: own } });
-        overlay.remove();
         redraw();
-      } catch (e) { status.textContent = e.message; ok.disabled = false; }
+        ok.disabled = false; status.style.color = '#047857'; status.textContent = 'Saved.';
+        if (done) done();
+      } catch (e) { status.style.color = '#b42318'; status.textContent = e.message; ok.disabled = false; }
     };
-    bar.append(cancel, ok);
+    if (cancelled) bar.append(cancel);
+    bar.append(ok);
     box.append(label, el('div', 'font-weight:700;margin-top:10px;', 'Basic test lists (drafts: change them to your company\'s steps)'), which, steps, status, bar);
+    return box;
+  };
+
+  const open = () => {
+    if (!isHead()) return;
+    if (document.querySelector('.lg-settings')?.offsetParent) { window.pickSetting('oem'); return; }
+    document.getElementById('oemOverlay')?.remove();
+    const overlay = el('div', 'position:fixed;inset:0;z-index:10050;background:rgba(14,19,27,.55);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;');
+    overlay.id = 'oemOverlay';
+    const box = el('div', 'background:var(--bg-card);color:var(--text-primary);border-radius:12px;width:min(560px,100%);padding:16px;margin-top:24px;');
+    const close = () => overlay.remove();
+    box.append(el('h2', 'margin:0 0 4px;font-size:1.15rem;', 'Who handles each OEM'), form({ done: close, cancelled: close }));
     overlay.append(box);
     document.body.append(overlay);
   };
 
   window.openOemRules = open;
-  window.oemRules = { stepsFor, typeOf, handling, visible, tag, panel, redraw };
+  window.oemRules = { form, stepsFor, typeOf, handling, visible, tag, panel, redraw };
 })();

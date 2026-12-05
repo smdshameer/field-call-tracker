@@ -9,6 +9,7 @@
     contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersCanEdit: true, engineersOtherDistricts: false },
     features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },
     accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
+    oem: { rules: {}, upsBasic: false, upsSteps: '' },
     allocation: { auto: true },
     company: { companyName: 'KS Smart Solutions', projectName: 'Tamil Nadu School Project' },
   };
@@ -106,6 +107,7 @@
       this.loaded = true;
       this._lastLoad = Date.now();
       this.apply();
+      if (window.oemRules) window.oemRules.redraw();
     }
 
     /** Reporting Head: save a partial change, e.g. { distance: { roadFactor: 1.5 } }. */

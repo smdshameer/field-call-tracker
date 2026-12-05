@@ -1,0 +1,173 @@
+/**
+ * Who handles each ticket, set by the Reporting Head (settings group "oem"). With no rules everything is "Our team"
+ * and nothing on screen changes.
+ *   rules[OEM] = 'vendor' (the maker attends) | 'basic' (basic checks, then vendor); anything else = our team
+ *   upsBasic   = our team only does basic checks on UPS faults
+ * A ticket passed on keeps ticket.vendor = { sentOn, ref, note, checks, by }. Nothing is ever deleted or left out.
+ */
+(function () {
+  const config = () => (window.appSettings && window.appSettings.values && window.appSettings.values.oem) || { rules: {}, upsBasic: false, upsSteps: '' };
+  const name = (c) => String((c && c.oem) || '').trim().toUpperCase();
+  const isHead = () => !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
+  const LABELS = { vendor: 'Vendor handles', basic: 'Basic checks only', sent: 'With vendor' };
+
+  const handling = (c) => {
+    if (c && c.vendor && c.vendor.sentOn) return 'sent';
+    const { rules, upsBasic } = config();
+    const rule = (rules || {})[name(c)] || 'team';
+    return rule === 'team' && upsBasic && /\bups\b/i.test(String(c.issue || '')) ? 'basic' : rule;
+  };
+
+  const active = () => {
+    const { rules, upsBasic } = config();
+    return upsBasic || Object.values(rules || {}).some((v) => v !== 'team') || !!(window.appStore && window.appStore.calls.some((c) => c.vendor && c.vendor.sentOn));
+  };
+
+  /** Engineers do not see tickets the maker attends; the head chooses with the switch. */
+  const visible = (c) => {
+    if (!isHead()) return handling(c) !== 'vendor';
+    const f = window.handlingFilter || 'ALL';
+    if (f === 'ALL') return true;
+    return f === 'VENDOR' ? ['vendor', 'sent'].includes(handling(c)) : ['team', 'basic'].includes(handling(c));
+  };
+
+  const el = (tag, style, text) => {
+    const n = document.createElement(tag);
+    if (style) n.style.cssText = style;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+
+  const redraw = () => {
+    const bar = document.getElementById('handlingSwitch');
+    if (bar) {
+      bar.hidden = !(isHead() && active());
+      if (bar.hidden) window.handlingFilter = 'ALL';
+      bar.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.who === (window.handlingFilter || 'ALL'))));
+    }
+    if (!window.appStore) return;
+    if (window.dashboard) window.dashboard.updateDashboard(window.appStore.calls, window.appStore.settings);
+    if (window.tracker) window.tracker.render();
+  };
+
+  const tag = (c) => {
+    const h = handling(c);
+    return LABELS[h] ? '<span class="badge lg-vendor-tag">' + LABELS[h] + '</span>' : '';
+  };
+
+  /** The box at the top of an opened ticket: basic steps and "Send to vendor". */
+  const panel = (call) => {
+    const anchor = document.getElementById('headNoteBox');
+    if (!anchor) return;
+    let box = document.getElementById('oemPanel');
+    if (!box) { box = el('div'); box.id = 'oemPanel'; anchor.parentNode.insertBefore(box, anchor); }
+    box.replaceChildren();
+    const h = handling(call);
+    if (h === 'team') return;
+
+    const card = el('div', 'border:1px solid #e8a317;border-radius:10px;padding:0.75rem;margin-bottom:0.75rem;');
+    card.append(el('div', 'font-weight:800;', LABELS[h] + (name(call) ? ' · ' + name(call) : '')));
+    const save = (vendor) => { window.appStore.updateCall(call.id, { vendor }); const now = window.appStore.getCallById(call.id); if (now) panel(now); redraw(); };
+    const button = (text, primary, onclick) => {
+      const b = el('button', 'margin-top:0.5rem;min-height:40px;', text);
+      b.type = 'button'; b.className = 'btn ' + (primary ? 'btn-primary' : 'btn-outline'); b.onclick = onclick;
+      return b;
+    };
+
+    if (h === 'sent') {
+      const v = call.vendor;
+      const days = Math.max(0, Math.round((new Date(window.appStore._today()) - new Date(v.sentOn)) / 86400000));
+      card.append(el('div', '', 'Sent on ' + v.sentOn + ' (' + days + ' day(s) ago)' + (v.by ? ' by ' + v.by : '')));
+      if (v.ref) card.append(el('div', '', 'Vendor reference: ' + v.ref));
+      if (v.note) card.append(el('div', 'overflow-wrap:anywhere;', 'Note: ' + v.note));
+      if ((v.checks || []).length) card.append(el('div', '', 'Checked: ' + v.checks.join('; ')));
+      card.append(button('Take back from vendor', false, () => save(null)));
+    } else {
+      const checks = [];
+      if (h === 'basic') {
+        const steps = String(config().upsSteps || '').split('\n').map((s) => s.trim()).filter(Boolean);
+        card.append(el('div', 'margin:0.35rem 0;color:var(--text-secondary);', steps.length ? 'Basic checks only, no board-level work. Tick what you did:' : 'Basic checks only, no board-level work. The approved steps have not been entered yet.'));
+        steps.forEach((step) => {
+          const label = el('label', 'display:flex;gap:0.5rem;align-items:center;min-height:34px;');
+          const tick = el('input');
+          tick.type = 'checkbox';
+          label.append(tick, el('span', '', step));
+          card.append(label);
+          checks.push([tick, step]);
+        });
+      }
+      const field = (label, placeholder) => {
+        const input = el('input', 'margin-top:0.4rem;width:100%;');
+        input.className = 'form-control'; input.placeholder = placeholder; input.maxLength = 200;
+        input.setAttribute('aria-label', label);
+        card.append(input);
+        return input;
+      };
+      const ref = field('Vendor reference number', 'Vendor reference number, if any');
+      const note = field('Note for the vendor', 'Note: serial number, what is wrong');
+      card.append(button('Send to vendor', true, () => save({
+        sentOn: window.appStore._today(), ref: ref.value.trim(), note: note.value.trim(),
+        checks: checks.filter(([t]) => t.checked).map(([, s]) => s),
+        by: (window.authStore.currentUser && window.authStore.currentUser.name) || '',
+      })));
+    }
+    box.append(card);
+  };
+
+  /** Reporting Head: choose who handles each OEM. */
+  const open = () => {
+    if (!isHead()) return;
+    document.getElementById('oemOverlay')?.remove();
+    const { rules, upsBasic, upsSteps } = config();
+    const overlay = el('div', 'position:fixed;inset:0;z-index:10050;background:rgba(14,19,27,.55);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;');
+    overlay.id = 'oemOverlay';
+    const box = el('div', 'background:var(--bg-card);color:var(--text-primary);border-radius:12px;width:min(560px,100%);padding:16px;margin-top:24px;');
+    box.append(el('h2', 'margin:0 0 4px;font-size:1.15rem;', 'Who handles each OEM'), el('p', 'margin:0 0 10px;color:var(--text-secondary);', 'Applies to all tickets, old and new. Engineers do not see "Vendor" tickets. Nothing is deleted.'));
+    const names = [...new Set([...(window.appStore ? window.appStore.calls.map(name) : []), ...Object.keys(rules || {})])].filter(Boolean).sort();
+    const picks = names.map((oem) => {
+      const row = el('div', 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--border-color);');
+      const select = el('select', 'flex:0 1 240px;max-width:100%;');
+      select.className = 'form-control';
+      select.setAttribute('aria-label', 'Who handles ' + oem);
+      [['team', 'Our team'], ['vendor', 'Vendor'], ['basic', 'Basic checks, then vendor']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; select.append(o); });
+      select.value = (rules || {})[oem] || 'team';
+      row.append(el('strong', '', oem), select);
+      box.append(row);
+      return [oem, select];
+    });
+    if (!names.length) box.append(el('p', '', 'No tickets with an OEM yet.'));
+
+    const label = el('label', 'display:flex;gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--border-color);margin-top:6px;');
+    const ups = el('input');
+    ups.type = 'checkbox'; ups.checked = !!upsBasic;
+    label.append(ups, el('span', 'font-weight:700;', 'UPS faults: our team does basic checks only'));
+    const steps = el('textarea', 'width:100%;margin-top:4px;');
+    steps.className = 'form-control'; steps.rows = 5; steps.maxLength = 1500; steps.value = upsSteps || '';
+    steps.placeholder = 'The company\'s approved basic steps, one on each line';
+    steps.setAttribute('aria-label', 'Approved basic steps');
+    const status = el('div', 'margin-top:6px;color:#b42318;');
+    const bar = el('div', 'display:flex;gap:8px;justify-content:flex-end;margin-top:12px;');
+    const cancel = el('button', '', 'Cancel');
+    cancel.type = 'button'; cancel.className = 'btn btn-outline'; cancel.onclick = () => overlay.remove();
+    const ok = el('button', '', 'Save');
+    ok.type = 'button'; ok.className = 'btn btn-primary';
+    ok.onclick = async () => {
+      ok.disabled = true; status.textContent = '';
+      try {
+        const chosen = Object.fromEntries(picks.filter(([, s]) => s.value !== 'team').map(([oem, s]) => [oem, s.value]));
+        await window.appSettings.save({ oem: { rules: chosen, upsBasic: ups.checked, upsSteps: steps.value } });
+        overlay.remove();
+        redraw();
+      } catch (e) { status.textContent = e.message; ok.disabled = false; }
+    };
+    bar.append(cancel, ok);
+    box.append(label, steps, status, bar);
+    overlay.append(box);
+    document.body.append(overlay);
+  };
+
+  window.handlingFilter = 'ALL';
+  window.setHandlingFilter = (value) => { window.handlingFilter = value; redraw(); };
+  window.openOemRules = open;
+  window.oemRules = { handling, active, visible, tag, panel, redraw };
+})();

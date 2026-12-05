@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=123.8">
+  <link rel="stylesheet" href="css/ledger.css?v=123.9">
 </head>
 <body class="auth-active">
 
@@ -1025,6 +1025,12 @@
       <button type="button" data-lab="ALL" aria-pressed="true" onclick="window.setLabFilter('ALL')">All</button>
       <button type="button" data-lab="Smart Class" aria-pressed="false" onclick="window.setLabFilter('Smart Class')">Smart Class</button>
       <button type="button" data-lab="Hi-Tech Lab" aria-pressed="false" onclick="window.setLabFilter('Hi-Tech Lab')">Hi-Tech Lab</button>
+    </div>
+
+    <div id="handlingSwitch" class="lg-lab-switch" role="group" aria-label="Who handles" hidden>
+      <button type="button" data-who="ALL" aria-pressed="true" onclick="window.setHandlingFilter('ALL')">Everyone's</button>
+      <button type="button" data-who="OURS" aria-pressed="false" onclick="window.setHandlingFilter('OURS')">Our team</button>
+      <button type="button" data-who="VENDOR" aria-pressed="false" onclick="window.setHandlingFilter('VENDOR')">With vendor</button>
     </div>
 
     <!-- KPI Summary Grid -->
@@ -2076,7 +2082,7 @@
   <script src="js/schoolDb.js?v=1.1"></script>
   <script src="js/aiDirectory.js?v=1.5"></script>
   <script src="js/hmDirectory.js?v=1.3"></script>
-  <script src="js/appSettings.js?v=1.3"></script>
+  <script src="js/appSettings.js?v=1.3v"></script>
   <script src="js/offlineMap.js?v=1.2"></script>
   <script src="js/mapPicker.js?v=1.13"></script>
   <script src="js/ticketDistance.js?v=1.4"></script>
@@ -2086,9 +2092,10 @@
   <script src="js/admin/adminViews.js?v=3.0"></script>
   <script src="js/app.js?v=121.1t"></script>
   <script src="js/ticketText.js?v=1.0"></script>
-  <script src="js/tracker.js?v=2.9stg"></script>
+  <script src="js/oemRules.js?v=1.0"></script>
+  <script src="js/tracker.js?v=2.9stgv"></script>
   <script src="js/headReview.js?v=3"></script>
-  <script src="js/dashboard.js?v=2.7.fuelos"></script>
+  <script src="js/dashboard.js?v=2.7.fuelosv"></script>
   <script src="js/export.js?v=3.0"></script>
   <script src="js/columnMap.js?v=1.1"></script>
   <script src="js/import.js?v=3.5"></script>
@@ -2796,6 +2803,7 @@
             head('Data and settings') +
             item('import', 'fa-file-import', 'Import calls', 'Excel, CSV or photo; district found from the school', "var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); window.closeAppSidebar();") +
             item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); window.closeAppSidebar();") +
+            item('oemrules', 'fa-industry', 'OEM handling', 'Our team or the vendor', "window.openOemRules(); window.closeAppSidebar();") +
             item('settings', 'fa-sliders', 'App settings', 'Distance, contacts and features', go('settings'));
         } else {
           sidebarList.innerHTML =

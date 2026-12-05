@@ -8,6 +8,7 @@ export const DEFAULTS = {
   contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersCanEdit: true, engineersOtherDistricts: false },
   features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },   // engineerImport: Import calls for engineers (the Reporting Head always has it)
   accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
+  oem: { rules: {}, upsBasic: false, upsSteps: "" },   // who handles each equipment maker's tickets (none set = our team)
   allocation: { auto: true },   // new tickets of districts shared by several engineers go to the nearest base
   company: { companyName: "KS Smart Solutions", projectName: "Tamil Nadu School Project" },   // heading of the daily report (engineers used to type their own)
 };
@@ -30,6 +31,12 @@ const RULES = {
     tokenHours: int(1, 72),            // longest a login stays valid, however active
     minPasswordLength: int(8, 20),
     maxFailedLogins: int(3, 30),       // wrong passwords allowed per account per 15 minutes
+  },
+  oem: {
+    // { "ACER": "vendor" | "basic" | "team" }
+    rules: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 60 && Object.entries(v).every(([k, x]) => k.length <= 40 && !/[<>]/.test(k) && ["team", "vendor", "basic"].includes(x)) && v,
+    upsBasic: bool,
+    upsSteps: (v) => typeof v === "string" && v.length <= 1500 && v,
   },
   allocation: { auto: bool },
   company: { companyName: text(80), projectName: text(80) },

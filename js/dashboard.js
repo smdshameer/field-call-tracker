@@ -1,6 +1,9 @@
 // The All / Smart Class / Hi-Tech Lab switch: numbers, charts and the ticket list all use it.
 window.labFilter = 'ALL';
-window.labCalls = (calls) => (window.labFilter === 'ALL' ? calls : calls.filter((c) => c.labType === window.labFilter));
+window.labCalls = (calls) => {
+  const byLab = window.labFilter === 'ALL' ? calls : calls.filter((c) => c.labType === window.labFilter);
+  return window.oemRules ? byLab.filter(window.oemRules.visible) : byLab;   // vendor tickets (js/oemRules.js)
+};
 window.setLabFilter = (value) => {
   window.labFilter = value;
   document.querySelectorAll('#labSwitch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lab === value)));

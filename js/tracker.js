@@ -977,6 +977,7 @@ class FieldCallTracker {
       this.activeEditId = call.id;
       window.activeEditId = call.id;
       window.currentEditCallId = call.id;
+      if (window.oemRules) window.oemRules.panel(call);
       const form = document.getElementById('editCallForm');
       if (form) form.setAttribute('data-active-id', String(call.id));
 
@@ -1469,7 +1470,7 @@ class FieldCallTracker {
     const todayStr = window.appStore._today();
 
     // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
-    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, window.labFilter].join('|');
+    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, window.labFilter, window.handlingFilter].join('|');
     if (limitKey !== this._limitKey) {
       this._limitKey = limitKey; this._limit = 40;
       const scroller = this.tableBody.closest('.table-responsive');   // a new filter or sort starts from the top
@@ -1547,6 +1548,7 @@ class FieldCallTracker {
               <span class="lg-udise">UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a></span>
               ${todayBadgeHTML}
               ${c.labType === 'Smart Class' ? '<span class="badge lg-lab-tag is-smart">Smart Class</span>' : c.labType === 'Hi-Tech Lab' ? '<span class="badge lg-lab-tag is-hitech">Hi-Tech Lab</span>' : ''}
+              ${window.oemRules ? window.oemRules.tag(c) : ''}
               ${c.headNote ? '<span class="badge lg-note-tag"><i class="fas fa-comment-dots"></i> Note from Head</span>' : ''}
               ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
             </div>

@@ -160,8 +160,8 @@ button, input, select, textarea { font-family: inherit !important; }
 .drawer { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg) !important; }
 .drawer-header { background: var(--bg-card) !important; }
 /* Smart Class / Hi-Tech Lab: the switch above the numbers and the tag on each ticket */
-.lg-lab-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 0.9rem; width: 100%; box-sizing: border-box; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; }
-.lg-lab-switch button { flex: 1; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 700; font-size: 0.85rem; padding: 0.45rem 1rem; min-height: 40px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.lg-lab-switch { display: flex; gap: 4px; padding: 3px; margin-bottom: 0.9rem; width: 100%; box-sizing: border-box; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; }
+.lg-lab-switch button { flex: 1; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 700; font-size: 0.85rem; padding: 0.2rem 1rem; min-height: 30px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .lg-lab-switch button[aria-pressed="true"] { background: #1565d8; color: #fff; }
 .lg-lab-tag { font-weight: 700; font-size: 0.68rem; border: 1px solid currentColor !important; background: transparent !important; }
 .lg-lab-tag.is-smart { color: #8a5a00 !important; }
@@ -170,7 +170,7 @@ button, input, select, textarea { font-family: inherit !important; }
 [data-theme="dark"] .lg-lab-tag.is-hitech { color: #7fb0f5 !important; }
 @media (max-width: 767px) {
   .lg-lab-switch { width: 100%; }
-  .lg-lab-switch button { flex: 1; padding: 0.45rem 0.3rem; }
+  .lg-lab-switch button { flex: 1; padding: 0.3rem; min-height: 34px; }
 }
 /* ticket list: the fault on its own, numbers as buttons, one school's tickets joined */
 .data-table td.td-issue { color: var(--text-primary) !important; overflow-wrap: anywhere; }
@@ -255,11 +255,11 @@ button, input, select, textarea { font-family: inherit !important; }
 }
 /* PC: a slim top bar */
 @media (min-width: 1200px) {
-  html:not(.auth-active) .navbar { padding: 0.3rem 1rem !important; min-height: 0 !important; }
-  .navbar .brand-icon { width: 34px !important; height: 34px !important; }
-  .navbar .brand-title { font-size: 1.02rem !important; }
-  .navbar .brand-subtitle { font-size: 0.72rem !important; margin: 0 !important; }
-  .navbar .nav-actions .btn { min-height: 32px !important; height: 32px; }
+  html:not(.auth-active) .navbar { padding: 0.55rem 1rem !important; min-height: 0 !important; }
+  .navbar .brand-icon { width: 40px !important; height: 40px !important; }
+  .navbar .brand-title { font-size: 1.14rem !important; }
+  .navbar .brand-subtitle { font-size: 0.76rem !important; margin: 0 !important; }
+  .navbar .nav-actions .btn { min-height: 34px !important; height: 34px; }
 }
 
 /* App settings: full window; grouped list beside one page on wide screens, list then page on phones (js/settingsLayout.js) */

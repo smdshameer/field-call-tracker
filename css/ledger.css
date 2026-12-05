@@ -159,6 +159,19 @@ button, input, select, textarea { font-family: inherit !important; }
 .drawer-overlay.active, .sidebar-overlay.active { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(14, 19, 27, 0.55) !important; }
 .drawer { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg) !important; }
 .drawer-header { background: var(--bg-card) !important; }
+/* Smart Class / Hi-Tech Lab: the switch above the numbers and the tag on each ticket */
+.lg-lab-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 0.9rem; width: fit-content; max-width: 100%; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; }
+.lg-lab-switch button { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 700; font-size: 0.85rem; padding: 0.45rem 1rem; min-height: 40px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.lg-lab-switch button[aria-pressed="true"] { background: #1565d8; color: #fff; }
+.lg-lab-tag { font-weight: 700; font-size: 0.68rem; border: 1px solid currentColor !important; background: transparent !important; }
+.lg-lab-tag.is-smart { color: #8a5a00 !important; }
+.lg-lab-tag.is-hitech { color: #1565d8 !important; }
+[data-theme="dark"] .lg-lab-tag.is-smart { color: #f2bd4b !important; }
+[data-theme="dark"] .lg-lab-tag.is-hitech { color: #7fb0f5 !important; }
+@media (max-width: 767px) {
+  .lg-lab-switch { width: 100%; }
+  .lg-lab-switch button { flex: 1; padding: 0.45rem 0.3rem; }
+}
 /* import preview: the global fixed last column painted over the pop-up's buttons */
 #importPreviewContainer { position: relative; isolation: isolate; }
 #importPreviewContainer .data-table td:last-child { position: static !important; box-shadow: none !important; }
@@ -192,6 +205,7 @@ button, input, select, textarea { font-family: inherit !important; }
   #fieldEngineerMainView > .filter-card { order: 2; }
   #fieldEngineerMainView > .table-card { order: 3; }
   #fieldEngineerMainView > .dashboard-overview-grid { order: 4; }
+  #fieldEngineerMainView > .lg-lab-switch { order: 0; }
 
 
   /* filters stack, full width */

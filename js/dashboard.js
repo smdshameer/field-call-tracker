@@ -1,3 +1,14 @@
+// The All / Smart Class / Hi-Tech Lab switch: numbers, charts and the ticket list all use it.
+window.labFilter = 'ALL';
+window.labCalls = (calls) => (window.labFilter === 'ALL' ? calls : calls.filter((c) => c.labType === window.labFilter));
+window.setLabFilter = (value) => {
+  window.labFilter = value;
+  document.querySelectorAll('#labSwitch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lab === value)));
+  if (!window.appStore) return;
+  if (window.dashboard) window.dashboard.updateDashboard(window.appStore.calls, window.appStore.settings);
+  if (window.tracker) window.tracker.render();
+};
+
 /**
  * Field Call Tracker - KPI Aggregations & Dashboard Summary Engine
  */
@@ -31,6 +42,7 @@ class FieldCallDashboard {
 
   updateDashboard(calls, settings) {
     if (!calls || !Array.isArray(calls)) return;
+    calls = window.labCalls(calls);
     
     try {
       if (typeof window.updateGlobalKpiCards === 'function') {

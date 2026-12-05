@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=123.3">
+  <link rel="stylesheet" href="css/ledger.css?v=123.4">
 </head>
 <body class="auth-active">
 
@@ -1020,6 +1020,12 @@
 
     <!-- ═══ 1. FIELD ENGINEER DASHBOARD VIEW ═══ -->
     <div id="fieldEngineerMainView">
+
+    <div id="labSwitch" class="lg-lab-switch" role="group" aria-label="Lab type">
+      <button type="button" data-lab="ALL" aria-pressed="true" onclick="window.setLabFilter('ALL')">All</button>
+      <button type="button" data-lab="Smart Class" aria-pressed="false" onclick="window.setLabFilter('Smart Class')">Smart Class</button>
+      <button type="button" data-lab="Hi-Tech Lab" aria-pressed="false" onclick="window.setLabFilter('Hi-Tech Lab')">Hi-Tech Lab</button>
+    </div>
 
     <!-- KPI Summary Grid -->
     <section class="kpi-grid">
@@ -2072,9 +2078,9 @@
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/admin/adminViews.js?v=3.0"></script>
   <script src="js/app.js?v=121.1"></script>
-  <script src="js/tracker.js?v=2.9"></script>
+  <script src="js/tracker.js?v=2.9s"></script>
   <script src="js/headReview.js?v=3"></script>
-  <script src="js/dashboard.js?v=2.7.fuelo"></script>
+  <script src="js/dashboard.js?v=2.7.fuelos"></script>
   <script src="js/export.js?v=3.0"></script>
   <script src="js/import.js?v=3.3"></script>
   <script src="js/routePlanner.js?v=120.0p"></script>
@@ -2132,6 +2138,7 @@
               ? window.appStore.calls 
               : []);
         if (!Array.isArray(calls)) calls = [];
+        if (window.labCalls) calls = window.labCalls(calls);
 
         var user = (window.authStore && window.authStore.currentUser) || null;
         var userRate = (user && user.conveyanceRate) ? parseFloat(user.conveyanceRate) : null;

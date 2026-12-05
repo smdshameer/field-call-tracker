@@ -1512,6 +1512,8 @@ details.lg-sec[open] > summary { margin-bottom: 0.7rem; }
   html:not(.auth-active) .navbar .brand-wrapper { flex: 1 1 auto !important; max-width: none !important; width: auto !important; min-width: 0; gap: 0.5rem !important; }
   html:not(.auth-active) .navbar #mobileMenuToggleBtn { flex: 0 0 44px; width: 44px !important; margin-right: auto !important; }
   html:not(.auth-active) .navbar .brand-text-container { margin-right: auto; min-width: 0; }
+  /* as wide as the logo, so the name (not logo plus name) is in the middle; it gives way on very narrow phones */
+  html:not(.auth-active) .navbar .brand-wrapper::after { content: ""; flex: 0 1 42px; }
   html:not(.auth-active) .navbar .brand-title { align-items: center !important; }
   html:not(.auth-active) .navbar .nav-actions { flex: 0 0 44px !important; width: 44px; justify-content: flex-end; }
 }

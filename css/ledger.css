@@ -206,7 +206,7 @@ button, input, select, textarea { font-family: inherit !important; }
   .data-table tr.lg-follow .lg-lab-tag.is-repeat { display: none !important; }
 }
 @media (min-width: 1200px) {
-  .data-table.lg-calls tbody tr:not(.lg-follow):not(.lg-more-row) > td { border-top: 3px solid var(--border-color) !important; }
+  .data-table.lg-calls tbody tr:not(.lg-follow):not(.lg-more-row):not(.lg-school-toggle) > td { border-top: 10px solid var(--bg-main) !important; }
   .data-table.lg-calls tbody tr.lg-has-next > td { border-bottom: 0 !important; }
   .data-table.lg-calls tbody tr.lg-follow > td { border-top: 1px dashed var(--border-color) !important; padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
   .data-table.lg-calls tbody tr.lg-follow .td-action .btn { min-height: 28px !important; padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
@@ -216,6 +216,26 @@ button, input, select, textarea { font-family: inherit !important; }
   .data-table tbody tr.lg-follow { grid-template-areas: "school status" "issue issue" "meta action"; padding-top: 0.55rem; padding-bottom: 0.55rem; align-items: center; }
   .data-table tbody tr.lg-follow td.td-place { display: none !important; }
   .data-table tbody tr.lg-follow td.td-action .btn { width: auto; padding-left: 1rem; padding-right: 1rem; }
+}
+
+/* the other calls of a school: folded behind one button, tinted so they read as the same school */
+.data-table tbody tr.lg-collapsed { display: none !important; }
+.data-table tbody tr.lg-follow, .data-table tbody tr.lg-school-toggle { background: rgba(21, 101, 216, 0.06) !important; }
+.data-table tbody tr.lg-school-toggle > td.lg-toggle-cell { text-align: left !important; padding: 0 !important; box-shadow: inset 4px 0 0 var(--lg-age, transparent) !important; }
+.lg-toggle-cell button { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 40px; padding: 0.35rem 0.9rem; border: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
+.lg-toggle-cell button strong { color: #1565d8; }
+[data-theme="dark"] .lg-toggle-cell button strong { color: #7fb0f5; }
+.lg-toggle-cell button:focus-visible { outline: 3px solid #e8a317; outline-offset: -3px; }
+@media (max-width: 767px) {
+  .data-table tbody tr:not(.lg-has-next):not(.lg-more-row) { margin-bottom: 1.1rem !important; }
+  .data-table tbody tr.lg-school-toggle { padding: 0 !important; border-top: 1px dashed var(--border-color) !important; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+  .data-table tbody tr.lg-school-toggle.lg-has-next { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; margin-bottom: 0 !important; }
+  .data-table tbody tr.lg-school-toggle > td.lg-toggle-cell { grid-column: 1 / -1; box-shadow: none !important; }
+  .lg-toggle-cell button { min-height: var(--lg-tap); }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .data-table tbody tr.lg-multi { grid-column: 1 / -1; }
+  .data-table tbody tr.lg-school-toggle { display: block !important; padding: 0 !important; margin-top: -0.7rem !important; }
 }
 
 /* who handles a ticket (js/oemRules.js) */

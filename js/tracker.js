@@ -1377,6 +1377,18 @@ class FieldCallTracker {
     }
   }
 
+  /** Show or fold the other calls of one school, without drawing the list again. */
+  toggleSchool(key, button) {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    if (open) this._openSchools.add(key); else this._openSchools.delete(key);
+    const toggleRow = button.closest('tr');
+    for (let row = toggleRow.nextElementSibling; row && row.classList.contains('lg-follow'); row = row.nextElementSibling) row.classList.toggle('lg-collapsed', !open);
+    toggleRow.classList.toggle('lg-has-next', open);
+    button.setAttribute('aria-expanded', String(open));
+    button.querySelector('i').className = 'fas ' + (open ? 'fa-chevron-up' : 'fa-chevron-down');
+    button.querySelector('strong').textContent = open ? 'Hide' : 'Show';
+  }
+
   showMore() {
     const all = this._filtered, build = this._buildRow;
     if (!all || !build || !this.tableBody || this._shown >= all.length) return;
@@ -1416,8 +1428,8 @@ class FieldCallTracker {
       (schools.get(key) || schools.set(key, []).get(key)).push(c);
     }
     const filteredCalls = [], inSchool = new Map();
-    for (const list of schools.values()) {
-      list.forEach((c, i) => { inSchool.set(c, { list, i }); filteredCalls.push(c); });
+    for (const [key, list] of schools) {
+      list.forEach((c, i) => { inSchool.set(c, { list, i, key }); filteredCalls.push(c); });
     }
     const safe = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const parse = (c) => (window.parseTicketText ? window.parseTicketText(c.issue, c.schoolName) : { fault: c.issue || '', phones: [] });
@@ -1479,6 +1491,10 @@ class FieldCallTracker {
     const shownCalls = filteredCalls.slice(0, this._limit || 40);
     const hiddenCount = filteredCalls.length - shownCalls.length;
 
+    // a school's later calls stay folded until asked for; a search opens them so a match is never hidden
+    this._openSchools = this._openSchools || new Set();
+    const isOpen = (key) => !!this.searchQuery || this._openSchools.has(key);
+
     const buildRow = (c) => {
       const distStr = (c.distanceKm !== null && c.distanceKm !== undefined && c.distanceKm !== '' && String(c.distanceKm) !== 'undefined') ? `${c.distanceKm} km` + (window.ticketDistance ? window.ticketDistance.badge(c) : '') : '-';
       const costStr = c.conveyanceCost !== null && c.conveyanceCost !== '' && String(c.conveyanceCost) !== 'undefined' ? `₹${c.conveyanceCost}` : '-';
@@ -1533,7 +1549,31 @@ class FieldCallTracker {
         c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? 'lg-teammate' : '',
         follow ? 'lg-follow' : '',
         group.i < group.list.length - 1 ? 'lg-has-next' : '',
+        group.list.length > 1 ? 'lg-multi' : '',
+        follow && !isOpen(group.key) ? 'lg-collapsed' : '',
       ].filter(Boolean).join(' ');
+
+      // under the first call of a school: how many more there are, and a button to show them
+      let moreRow = '';
+      if (!follow && group.list.length > 1) {
+        const rest = group.list.slice(1);
+        const open = isOpen(group.key);
+        const unresolved = rest.filter((x) => !/^complet/i.test(x.status || '')).length;
+        const noun = rest.length === 1 ? 'call' : 'calls';
+        const label = unresolved === rest.length ? rest.length + ' more unresolved ' + noun + ' at this school'
+          : unresolved === 0 ? rest.length + ' more completed ' + noun + ' at this school'
+          : rest.length + ' more ' + noun + ' at this school (' + unresolved + ' unresolved)';
+        moreRow = `
+        <tr class="lg-school-toggle lg-multi${open ? ' lg-has-next' : ''}" data-age="${ageBand}">
+          <td colspan="12" class="lg-toggle-cell">
+            <button type="button" aria-expanded="${open}" onclick="window.tracker.toggleSchool('${group.key}', this)">
+              <i class="fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'}" aria-hidden="true"></i>
+              <span>${label}</span>
+              <strong>${open ? 'Hide' : 'Show'}</strong>
+            </button>
+          </td>
+        </tr>`;
+      }
 
       return `
         <tr data-id="${c.id}" data-age="${ageBand}"${classes ? ' class="' + classes + '"' : ''} ${rowStyle}>
@@ -1576,7 +1616,7 @@ class FieldCallTracker {
               <i class="fas ${isHead ? 'fa-clipboard-check' : 'fa-edit'}"></i> ${isHead ? 'Review' : 'Log Call'}
             </button>
           </td>
-        </tr>
+        </tr>${moreRow}
       `;
     };
     const rowsHTML = shownCalls.map(buildRow).join('');

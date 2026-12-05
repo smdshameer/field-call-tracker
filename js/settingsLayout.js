@@ -80,21 +80,6 @@
     nav.className = 'lg-set-nav';
     nav.setAttribute('aria-label', 'Settings');
     nav.innerHTML = '<input type="search" class="form-control" placeholder="Find a setting" aria-label="Find a setting" oninput="window.findSetting(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault(); const b=[...this.parentNode.querySelectorAll(\'[data-cat]\')].find(x=>!x.hidden); if(b) b.click();}">';
-    const user = (window.authStore && window.authStore.currentUser) || null;
-    if (user) {
-      const me = document.createElement('div');
-      me.className = 'lg-set-me';
-      const face = document.createElement('span');
-      face.textContent = String(user.name || '?').replace(/[^A-Za-z ]/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
-      const text = document.createElement('div');
-      const name = document.createElement('strong');
-      name.textContent = user.name || '';
-      const role = document.createElement('small');
-      role.textContent = user.role === 'REPORTING_HEAD' ? 'Reporting Head' : 'Field engineer';
-      text.append(name, role);
-      me.append(face, text);
-      nav.insertBefore(me, nav.firstChild);
-    }
     const main = document.createElement('div');
     main.className = 'lg-set-main';
     main.innerHTML = '<button type="button" class="btn btn-outline btn-sm lg-set-back" onclick="window.pickSetting(\'\')"><i class="fas fa-arrow-left"></i> All settings</button>';
@@ -142,6 +127,26 @@
     const sync = () => document.documentElement.classList.toggle('lg-settings-full', view.style.display !== 'none' && !!view.querySelector('.lg-settings'));
     new MutationObserver(sync).observe(view, { attributes: true, attributeFilter: ['style'], childList: true });
     sync();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+})();
+
+// Top bar on PCs: the avatar with the first word of the name ("Admin", not "Admin (Reporting Head)"); the full name on hover.
+(function () {
+  const shorten = () => {
+    const name = document.getElementById('userNameDisplay');
+    if (!name) return;
+    const full = name.textContent.trim();
+    const short = full.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || full;
+    if (name.dataset.short !== short) name.dataset.short = short;
+    const bar = document.getElementById('userProfileBar');
+    if (bar && bar.title !== full) bar.title = full;
+  };
+  const watch = () => {
+    const name = document.getElementById('userNameDisplay');
+    if (!name) return;
+    new MutationObserver(shorten).observe(name, { childList: true, characterData: true, subtree: true });
+    shorten();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
 })();

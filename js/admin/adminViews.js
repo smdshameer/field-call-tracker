@@ -119,7 +119,7 @@
           },
           'settings': {
             title: 'App Settings',
-            icon: 'fa-sliders',
+            icon: 'fa-gear',
             sub: 'Distance and travel, contact access and which features engineers can use',
             actionBtn: ''
           },

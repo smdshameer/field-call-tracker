@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=124.4">
+  <link rel="stylesheet" href="css/ledger.css?v=124.5">
 </head>
 <body class="auth-active">
 
@@ -2083,8 +2083,8 @@
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=120.0r"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
-  <script src="js/settingsLayout.js?v=1.4"></script>
-  <script src="js/admin/adminViews.js?v=3.0w"></script>
+  <script src="js/settingsLayout.js?v=1.5"></script>
+  <script src="js/admin/adminViews.js?v=3.0wg"></script>
   <script src="js/app.js?v=121.1t"></script>
   <script src="js/ticketText.js?v=1.0"></script>
   <script src="js/checklists.js?v=1.0"></script>
@@ -2800,7 +2800,7 @@
             item('import', 'fa-file-import', 'Import calls', 'Excel, CSV or photo; district found from the school', "var m=document.getElementById('importModalOverlay'); if(m) m.classList.add('active'); window.closeAppSidebar();") +
             item('export', 'fa-file-excel', 'Download Excel', 'All call records (.xlsx)', "if(window.exporter && typeof window.exporter.exportToExcel==='function') window.exporter.exportToExcel(); window.closeAppSidebar();") +
             item('oemrules', 'fa-industry', 'OEM handling', 'Our team or the vendor', "window.openOemRules(); window.closeAppSidebar();") +
-            item('settings', 'fa-sliders', 'App settings', 'Distance, contacts and features', go('settings'));
+            item('settings', 'fa-gear', 'App settings', 'Distance, contacts and features', go('settings'));
         } else {
           sidebarList.innerHTML =
             head('Daily work') +

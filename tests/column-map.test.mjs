@@ -27,3 +27,11 @@ test("chosen columns are renamed, other columns of the same field give way, unwa
   assert.ok(!("Title" in map.apply(rows, headers, choices)[0]));
   assert.ok(!("Title" in map.apply(rows, headers, { title: "" })[0]));
 });
+
+test("unfamiliar headings are matched from their names and values", () => {
+  const heads = ["Sl No", "Campus", "Code No", "Area", "Complaint Details", "Make", "Ref Number", "Logged On", "Room", "State", "Password"];
+  const data = [1, 2, 3].map((n) => ({ "Sl No": n, Campus: "PUMS SCHOOL " + n, "Code No": "3319010010" + n, Area: "Salem", "Complaint Details": "UPS not working " + n, Make: "AVO", "Ref Number": 500 + n, "Logged On": "0" + n + "/12/2026", Room: "HT", State: "New", Password: "x" }));
+  assert.deepEqual(plain(map.guess(heads, data)), { codeno: "udise", room: "labtype", area: "district", make: "oem", state: "status", loggedon: "opened", campus: "school", refnumber: "ticket", complaintdetails: "issue" });
+  assert.deepEqual(plain(map.guess(["School Name", "UDISE Code", "Description"], [{ "School Name": "A", "UDISE Code": "33190100101", Description: "x" }])), {});
+});
+

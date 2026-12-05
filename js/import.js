@@ -100,7 +100,7 @@ class WeeklyCallImporter {
   previewSheets() {
     const used = (this._sheets || []).filter(s => s.use);
     this._skipped = 0;
-    const parts = used.map(s => ({ name: s.name, calls: this.extractCallsFromRows(window.columnMap ? window.columnMap.apply(s.rows, s.headers, this._choices) : s.rows) }));
+    const parts = used.map(s => ({ name: s.name, calls: this.extractCallsFromRows(window.columnMap ? window.columnMap.apply(s.rows, s.headers, { ...s.guess, ...this._choices }) : s.rows) }));
     this._sheetSummary = parts.length > 1 ? parts.map(p => p.name + ' ' + p.calls.length).join(', ') : '';
     this._leftOut = (this._sheets || []).filter(s => !s.use && s.unticked).map(s => s.name + ' (' + s.rows.length + ' rows)').join(', ');
     this.applyParsedCalls(parts.reduce((all, p) => all.concat(p.calls), []));
@@ -165,7 +165,8 @@ class WeeklyCallImporter {
         // which sheets are ticked to begin with
         const choices = window.columnMap ? window.columnMap.saved() : {};
         const looked = sheetResults.map(sheet => {
-          const rows = window.columnMap ? window.columnMap.apply(sheet.rows, sheet.headers, choices) : sheet.rows;
+          sheet.guess = window.columnMap ? window.columnMap.guess(sheet.headers, sheet.rows) : {};
+          const rows = window.columnMap ? window.columnMap.apply(sheet.rows, sheet.headers, { ...sheet.guess, ...choices }) : sheet.rows;
           const calls = this.extractCallsFromRows(rows);
           // Score sheet by count of valid 11-digit UDISE codes starting with 33
           const valid = calls.filter(c => c.udise && String(c.udise).match(/^33\d{9}$/)).length;
@@ -312,7 +313,7 @@ class WeeklyCallImporter {
       const visitedBy = getVal(['visitedby', 'engineername', 'fieldengineer', 'technician', 'engineer', 'assigned_to']) || '';
       const rawCategory = getVal(['category', 'callcategory', 'ticketcategory', 'categorytype', 'category_type', 'call_category']);
       const rawAge = getVal(['ageindays', 'age', 'agedays', 'ticketage', 'days', 'age_days', 'duration']);
-      const rawClosed = getVal(['closeddate', 'closedon', 'dateclosed', 'resolveddate', 'resolvedon']);
+      const rawClosed = getVal(['closeddate', 'closingdate', 'closedon', 'dateclosed', 'resolveddate', 'resolvedon']);
       const rawDate = getVal(['ticketraisedon', 'opened', 'openedon', 'opendate', 'openeddate', 'openingdate', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
 
       let finalAgeDays = null;

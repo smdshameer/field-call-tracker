@@ -742,6 +742,7 @@ class AppStore {
       reasonIncomplete: newCallData.reasonIncomplete || '',
       actionTaken: newCallData.actionTaken || '',
       materialsUsed: newCallData.materialsUsed || '',
+      labType: newCallData.labType || '',
       ownCashSpent: (!isNaN(ownCash) && ownCash >= 0) ? ownCash : 0,
       ownCashReason: newCallData.ownCashReason || '',
       hmName: newCallData.hmName || '',

@@ -572,6 +572,7 @@ class FieldCallTracker {
           block: getV('addBlock'),
           issue: getV('addIssue'),
           category: getV('addCategory'),
+          labType: getV('addLabType'),
           contactNo: getV('addContactNo'),
           zone611001: getV('addZone'),
           status: getV('addStatus', 'PENDING'),

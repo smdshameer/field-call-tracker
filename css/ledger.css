@@ -172,6 +172,26 @@ button, input, select, textarea { font-family: inherit !important; }
   .lg-lab-switch { width: 100%; }
   .lg-lab-switch button { flex: 1; padding: 0.45rem 0.3rem; }
 }
+/* ticket list: the fault on its own, numbers as buttons, one school's tickets joined */
+.data-table td.td-issue { color: var(--text-primary) !important; overflow-wrap: anywhere; }
+@media (min-width: 1200px) { .data-table td.td-issue { min-width: 250px; max-width: 380px; } }
+.lg-ticket-no { color: var(--text-muted); font-weight: 700; white-space: nowrap; }
+.lg-count-tag { margin-left: 0.4rem; font-size: 0.68rem; font-weight: 700; background: var(--text-primary) !important; color: var(--bg-card) !important; }
+.lg-phones { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.lg-phones a { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 32px; padding: 0.2rem 0.6rem; border: 1px solid var(--border-color); border-radius: 8px; font-size: 0.75rem; font-weight: 700; color: #1565d8; text-decoration: none; white-space: nowrap; }
+[data-theme="dark"] .lg-phones a { color: #7fb0f5; }
+.lg-same { display: none; font-size: 0.75rem; color: var(--text-muted); font-weight: 700; }
+/* joined rows: not on two-column tablets, where a school's tickets can sit side by side */
+@media (max-width: 767px), (min-width: 1200px) {
+  .data-table tr.lg-follow .lg-school-name, .data-table tr.lg-follow .lg-udise { display: none !important; }
+  .data-table tr.lg-follow .lg-same { display: block; }
+  .data-table tr.lg-follow td.td-place > * { display: none !important; }
+}
+@media (max-width: 767px) {
+  .data-table tbody tr.lg-has-next { margin-bottom: 0 !important; border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+  .data-table tbody tr.lg-follow { border-top: 1px dashed var(--border-color) !important; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+  .lg-phones a { min-height: var(--lg-tap); font-size: 0.85rem; }
+}
 /* import preview: the global fixed last column painted over the pop-up's buttons */
 #importPreviewContainer { position: relative; isolation: isolate; }
 #importPreviewContainer .data-table td:last-child { position: static !important; box-shadow: none !important; }

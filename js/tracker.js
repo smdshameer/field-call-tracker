@@ -1408,8 +1408,19 @@ class FieldCallTracker {
       userRoleEl.textContent = isHead ? '👑 Reporting Head (Statewide Admin)' : `Field Engineer (${user.district || 'Nagapattinam'})`;
     }
 
-    const filteredCalls = this.getFilteredAndSortedCalls();
-    
+    // one school's tickets stand together, in the place of the first of them
+    const schools = new Map();
+    for (const c of this.getFilteredAndSortedCalls()) {
+      const key = /^33\d{9}$/.test(String(c.udise)) && c.udise !== '33190000000' ? String(c.udise) : 'id' + c.id;
+      (schools.get(key) || schools.set(key, []).get(key)).push(c);
+    }
+    const filteredCalls = [], inSchool = new Map();
+    for (const list of schools.values()) {
+      list.forEach((c, i) => { inSchool.set(c, { list, i }); filteredCalls.push(c); });
+    }
+    const safe = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const parse = (c) => (window.parseTicketText ? window.parseTicketText(c.issue, c.schoolName) : { fault: c.issue || '', phones: [] });
+
     // Update Counter Element
     const totalCountEl = document.getElementById('totalCountBadge');
     if (totalCountEl) {
@@ -1500,13 +1511,38 @@ class FieldCallTracker {
       const ageN = parseInt(c.ageDays, 10) || 0;
       const ageBand = /complet/i.test(c.status || '') ? 'done' : ageN >= 30 ? 'month' : ageN >= 7 ? 'week' : 'fresh';
 
+      const group = inSchool.get(c);
+      const follow = group.i > 0;
+      const text = parse(c);
+      let phoneHTML = '';
+      if (!follow) {
+        // every number typed into any of this school's tickets, once
+        const numbers = new Map();
+        group.list.forEach((x) => {
+          parse(x).phones.forEach((p) => { if (!numbers.has(p.number)) numbers.set(p.number, p.who); });
+          const own = String(x.contactNo || '').replace(/\D/g, '').slice(-10);
+          if (own.length === 10 && !numbers.has(own)) numbers.set(own, 'School');
+        });
+        if (numbers.size) {
+          phoneHTML = '<div class="lg-phones">' + [...numbers].slice(0, 4).map(([number, who]) =>
+            '<a href="tel:' + number + '" onclick="event.stopPropagation()" title="Call ' + number + '"><i class="fas fa-phone" aria-hidden="true"></i> ' + who + ' \u2026' + number.slice(-4) + '</a>').join('') + '</div>';
+        }
+      }
+      const classes = [
+        c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? 'lg-teammate' : '',
+        follow ? 'lg-follow' : '',
+        group.i < group.list.length - 1 ? 'lg-has-next' : '',
+      ].filter(Boolean).join(' ');
+
       return `
-        <tr data-id="${c.id}" data-age="${ageBand}"${c.ownerId && !isHead && c.ownerId !== (user && user.id) && ageBand !== 'done' ? ' class="lg-teammate"' : ''} ${rowStyle}>
+        <tr data-id="${c.id}" data-age="${ageBand}"${classes ? ' class="' + classes + '"' : ''} ${rowStyle}>
           <td class="font-mono td-id" style="font-weight: 700;">#${c.id}</td>
           <td class="td-school">
             <div class="lg-school-name">
               <span style="cursor: pointer;" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
+              ${!follow && group.list.length > 1 ? '<span class="badge lg-count-tag">' + group.list.length + ' calls</span>' : ''}
             </div>
+            ${follow ? '<div class="lg-same">Same school</div>' : ''}
             <div class="lg-school-meta">
               <span class="lg-udise">UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a></span>
               ${todayBadgeHTML}
@@ -1514,7 +1550,8 @@ class FieldCallTracker {
               ${c.headNote ? '<span class="badge lg-note-tag"><i class="fas fa-comment-dots"></i> Note from Head</span>' : ''}
               ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
             </div>
-            ${window.aiDirectory ? window.aiDirectory.chip(c) : ''}
+            ${!follow && window.aiDirectory ? window.aiDirectory.chip(c) : ''}
+            ${phoneHTML}
             <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.2rem;">
               ${hmBadgeHTML}
               ${sitePhotoBadgeHTML}
@@ -1525,7 +1562,7 @@ class FieldCallTracker {
             <span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.2); font-weight: 800;">${c.district || 'Nagapattinam'}</span>
             <div style="margin-top: 0.2rem;"><span class="badge" style="background: var(--bg-main); border: 1px solid var(--border-color);">${c.block}</span></div>
           </td>
-          <td class="td-issue" style="max-width: 220px; font-size: 0.82rem; color: var(--text-secondary);">${c.issue || '-'}</td>
+          <td class="td-issue" style="max-width: 220px; font-size: 0.82rem;" title="${safe(c.issue || '')}">${c.ticketId ? '<span class="lg-ticket-no">#' + safe(c.ticketId) + '</span> ' : ''}${safe(text.fault || c.issue || '-')}</td>
           <td class="td-cat"><span style="font-size: 0.75rem; color: var(--text-muted);">${c.category}</span></td>
           <td class="font-mono td-contact">${c.contactNo || '-'}</td>
           <td class="font-mono td-age" style="font-weight: 600;">${c.ageDays} d</td>

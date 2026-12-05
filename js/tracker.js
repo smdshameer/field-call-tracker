@@ -1470,7 +1470,7 @@ class FieldCallTracker {
     const todayStr = window.appStore._today();
 
     // only the first 60 tickets are drawn; more are added as you scroll to the end (keeps scrolling smooth with hundreds of tickets)
-    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, window.labFilter, window.handlingFilter].join('|');
+    const limitKey = [this.searchQuery, this.filterDistrict, this.filterBlock, this.filterStatus, this.filterCategory, this.filterZone, this.filterOwner, this.sortColumn, this.sortDirection, window.labFilter].join('|');
     if (limitKey !== this._limitKey) {
       this._limitKey = limitKey; this._limit = 40;
       const scroller = this.tableBody.closest('.table-responsive');   // a new filter or sort starts from the top

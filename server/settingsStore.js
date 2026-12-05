@@ -8,7 +8,7 @@ export const DEFAULTS = {
   contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersCanEdit: true, engineersOtherDistricts: false },
   features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },   // engineerImport: Import calls for engineers (the Reporting Head always has it)
   accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
-  oem: { rules: {}, upsBasic: false, upsSteps: "" },   // who handles each equipment maker's tickets (none set = our team)
+  oem: { rules: {}, upsBasic: false, upsSteps: "", steps: {} },   // who handles each equipment maker's tickets (none set = our team)
   allocation: { auto: true },   // new tickets of districts shared by several engineers go to the nearest base
   company: { companyName: "KS Smart Solutions", projectName: "Tamil Nadu School Project" },   // heading of the daily report (engineers used to type their own)
 };
@@ -37,6 +37,8 @@ const RULES = {
     rules: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 60 && Object.entries(v).every(([k, x]) => k.length <= 40 && !/[<>]/.test(k) && ["team", "vendor", "basic"].includes(x)) && v,
     upsBasic: bool,
     upsSteps: (v) => typeof v === "string" && v.length <= 1500 && v,
+    // the company's basic tests per equipment type, one step on each line
+    steps: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= 20 && Object.entries(v).every(([k, x]) => /^[a-z]{2,20}$/.test(k) && typeof x === "string" && x.length <= 1500) && v,
   },
   allocation: { auto: bool },
   company: { companyName: text(80), projectName: text(80) },

@@ -9,7 +9,7 @@
     contacts: { engineersSeeAi: true, engineersSeeHm: true, engineersCanReport: true, engineersCanEdit: true, engineersOtherDistricts: false },
     features: { routePlanner: true, distanceFinder: true, aiContacts: true, hmContacts: true, engineerImport: false },
     accounts: { allowSignup: false, sessionMinutes: 30, tokenHours: 8, minPasswordLength: 8, maxFailedLogins: 10 },
-    oem: { rules: {}, upsBasic: false, upsSteps: '' },
+    oem: { rules: {}, upsBasic: false, upsSteps: '', steps: {} },
     allocation: { auto: true },
     company: { companyName: 'KS Smart Solutions', projectName: 'Tamil Nadu School Project' },
   };

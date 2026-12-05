@@ -199,7 +199,6 @@ button, input, select, textarea { font-family: inherit !important; }
   .lg-phones a { min-height: var(--lg-tap); font-size: 0.85rem; }
 }
 /* who handles a ticket (js/oemRules.js) */
-.lg-lab-switch[hidden] { display: none !important; }
 .lg-vendor-tag { font-weight: 700; font-size: 0.68rem; background: #e8a317 !important; color: #1c2430 !important; }
 /* import preview: the global fixed last column painted over the pop-up's buttons */
 #importPreviewContainer { position: relative; isolation: isolate; }

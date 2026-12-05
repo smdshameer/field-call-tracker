@@ -67,32 +67,41 @@ class RoutePlanner {
   }
 
   /**
-   * Load saved home base from localStorage and populate the input field.
-   * Auto-purges accidental Chennai IP-geolocation coordinates (13.04°, 80.09°).
+   * The start point of a route is the saved base location, shown here and set nowhere else
+   * (engineers: Settings > Base Location). The Reporting Head has none: they start from an engineer's base.
    */
   loadSavedHomeBase() {
-    let saved = localStorage.getItem('fieldTracker_homeBase');
-    // the engineer's saved base location (profile, stored on the server) is the start point for every distance
-    const me = window.authStore && window.authStore.currentUser;
-    if (me && me.homeGps && /^-?[0-9.]+,-?[0-9.]+$/.test(me.homeGps)) {
-      saved = me.homeGps.replace(',', ', ');
-      localStorage.setItem('fieldTracker_homeBase', saved);
-    }
-    
-    // Purge accidental Chennai coordinates saved by desktop browser IP geolocation (never the engineer's own saved base)
-    if (saved && !(me && me.homeGps)) {
-      const parts = saved.split(',');
-      const lat = parseFloat(parts[0]);
-      if (!isNaN(lat) && lat > 12.0) {
-        localStorage.removeItem('fieldTracker_homeBase');
-        saved = null;
-      }
+    const input = document.getElementById('routeHomeBaseInput');
+    const text = document.getElementById('routeBaseText');
+    if (!input || !text) return;
+    const auth = window.authStore;
+    const head = !!(auth && auth.isReportingHead && auth.isReportingHead());
+    const valid = (g) => /^-?[0-9.]+,\s*-?[0-9.]+$/.test(String(g || ''));
+    const fallback = '10.757167, 79.847306';   // Nagapattinam town, until a base is saved
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    localStorage.removeItem('fieldTracker_homeBase');   // older copies typed into this box
+
+    if (head) {
+      const list = (auth.users || []).filter((u) => u.role === 'FIELD_ENGINEER' && !u.disabled && valid(u.homeGps));
+      const chosen = list.find((u) => String(u.id) === String(this.headEngineerId)) || null;
+      input.value = chosen ? chosen.homeGps.replace(/,\s*/, ', ') : fallback;
+      text.innerHTML = list.length
+        ? '<select class="form-control" aria-label="Start from the base of" style="font-weight:700"><option value="">Nagapattinam town (choose an engineer)</option>' + list.map((u) => '<option value="' + esc(u.id) + '"' + (u === chosen ? ' selected' : '') + '>' + esc(u.name) + "'s base" + '</option>').join('') + '</select>'
+        : 'No engineer has a base saved yet.';
+      const select = text.querySelector('select');
+      if (select) select.onchange = () => { this.headEngineerId = select.value; this.loadSavedHomeBase(); if (this.selectedCalls && this.selectedCalls.length) this.calculateAndDisplayRoute(); };
+      if (!this._askedUsers && auth.refreshUsers) { this._askedUsers = true; auth.refreshUsers().then(() => this.loadSavedHomeBase()).catch(() => { this._askedUsers = false; }); }
+      return;
     }
 
-    const homeInput = document.getElementById('routeHomeBaseInput');
-    if (homeInput) {
-      homeInput.value = saved || '10.757167, 79.847306';
-    }
+    const me = auth && auth.currentUser;
+    const saved = me && valid(me.homeGps) ? me.homeGps.replace(/,\s*/, ', ') : '';
+    input.value = saved || fallback;
+    text.innerHTML = saved
+      ? 'Your base <span style="font-family:monospace">(' + esc(saved) + ')</span>'
+      : '<span style="color:#b45309">Your base is not set: distances start from Nagapattinam town.</span> <button type="button" class="btn btn-sm btn-primary">Set it in Settings</button>';
+    const button = text.querySelector('button');
+    if (button) button.onclick = () => { document.getElementById('routePlannerOverlay')?.classList.remove('active'); window.openMyBaseSettings(); };
   }
 
   /**
@@ -149,26 +158,6 @@ class RoutePlanner {
     );
   }
 
-  /**
-   * Save the current home base input to localStorage as default
-   */
-  saveDefaultHome() {
-    const homeInput = document.getElementById('routeHomeBaseInput');
-    const val = homeInput ? homeInput.value.trim() : '';
-    if (!val) {
-      alert('Please enter a home base location first.');
-      return;
-    }
-    localStorage.setItem('fieldTracker_homeBase', val);
-
-    const badge = document.getElementById('baseLocSavedBadge');
-    if (badge) {
-      badge.innerHTML = '<i class="fas fa-check-circle"></i> Saved as Default!';
-      badge.style.display = 'inline-block';
-      setTimeout(() => { badge.style.display = 'none'; }, 2500);
-    }
-  }
-
   openModal() {
     const overlay = document.getElementById('routePlannerOverlay');
     if (!overlay) return;
@@ -196,18 +185,8 @@ class RoutePlanner {
       if (keyInput) keyInput.value = savedKey;
       if (savedKey) this.loadGoogleMapsScript(savedKey);
 
-      if (!homeInput._hasRouteListener) {
-        homeInput._hasRouteListener = true;
-        homeInput.addEventListener('change', () => {
-          const val = homeInput.value.trim();
-          if (val) localStorage.setItem('fieldTracker_homeBase', val);
-          if (this.selectedCalls && this.selectedCalls.length > 0) {
-            this.calculateAndDisplayRoute();
-          }
-        });
-      }
     }
-
+    
     this.populateFilterDropdowns();
     this.populateAvailableCalls();
     this.renderSelectedRoute();

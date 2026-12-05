@@ -1935,19 +1935,9 @@
               <i class="fas fa-home" style="font-size: 0.95rem;"></i> Starting Home Base:
             </label>
             
-            <div class="route-home-base-inputs" style="display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 260px;">
-              <input type="text" id="routeHomeBaseInput" class="form-control" value="10.757167, 79.847306" placeholder="Enter GPS coordinates or starting location..." style="flex: 1; font-size: 0.82rem; padding: 0.35rem 0.6rem; height: 34px; border-radius: var(--radius-sm); font-weight: 700; color: var(--primary); border: 1px solid var(--border-color);">
-              
-              <div class="route-home-base-btns" style="display: flex; align-items: center; gap: 0.35rem;">
-                <button type="button" id="btnUseMyLocation" onclick="var h=document.getElementById('routeHomeBaseInput'); if(h){ h.value='10.757167, 79.847306'; } localStorage.setItem('fieldTracker_homeBase','10.757167, 79.847306'); var b=document.getElementById('baseLocSavedBadge'); if(b){ b.textContent='📍 GPS Active'; b.style.display='inline-block'; setTimeout(function(){ b.style.display='none'; }, 2500); } if(window.routePlanner && window.selectedRouteCalls && window.selectedRouteCalls.length > 0){ window.routePlanner.selectedCalls = window.selectedRouteCalls; window.routePlanner.calculateAndDisplayRoute(); }" class="btn btn-sm btn-primary" style="font-size: 0.72rem; padding: 0.3rem 0.65rem; background: linear-gradient(135deg, #10b981, #059669); color: white; border: none; font-weight: 700; border-radius: var(--radius-sm); white-space: nowrap; height: 34px; display: flex; align-items: center; gap: 0.3rem;" title="Set starting point to Nagapattinam GPS base">
-                  <i class="fas fa-crosshairs"></i> GPS
-                </button>
-                
-                <button type="button" onclick="window.routePlanner.saveDefaultHome()" class="btn btn-sm btn-outline" style="font-size: 0.72rem; padding: 0.3rem 0.6rem; color: var(--primary); border-color: var(--primary); white-space: nowrap; height: 34px; font-weight: 700;" title="Save as default home for future visits">
-                  <i class="fas fa-save"></i> Save
-                </button>
-                
-              </div>
+            <div class="route-home-base-inputs" style="display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 0; flex-wrap: wrap;">
+              <input type="hidden" id="routeHomeBaseInput" value="10.757167, 79.847306">
+              <div id="routeBaseText" style="font-size: 0.85rem; font-weight: 700;"></div>
             </div>
           </div>
 
@@ -2081,7 +2071,7 @@
   <script src="js/mapPicker.js?v=1.13"></script>
   <script src="js/ticketDistance.js?v=1.4.1"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=120.0r.1.1"></script>
+  <script src="js/geoDirectory.js?v=120.0r.1.1.1"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/schoolProfile.js?v=1.0"></script>
   <script src="js/settingsLayout.js?v=2.2"></script>
@@ -2096,7 +2086,7 @@
   <script src="js/export.js?v=3.0"></script>
   <script src="js/columnMap.js?v=1.1"></script>
   <script src="js/import.js?v=3.5"></script>
-  <script src="js/routePlanner.js?v=120.0p"></script>
+  <script src="js/routePlanner.js?v=120.0p.1"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.7"></script>
 
@@ -3440,9 +3430,7 @@
         }
         localStorage.removeItem('fieldTracker_routePlanner');
         localStorage.removeItem('fieldTracker_homeBase');
-
-        var homeInput = document.getElementById('routeHomeBaseInput');
-        if (homeInput) homeInput.value = '10.757167, 79.847306';
+        if (window.routePlanner) window.routePlanner.loadSavedHomeBase();   // back to the saved base
 
         var distSelect = document.getElementById('routeDistrictFilter');
         if (distSelect) distSelect.value = 'ALL';

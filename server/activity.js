@@ -1,6 +1,4 @@
 // Activity feed: who changed which ticket and when. Written on every save of the calls list, read by the notification bell.
-export const ACTIVITY_KEY = "activity_v1";
-const MAX_EVENTS = 400;
 const IGNORE = new Set(["ageDays", "warnings", "isDuplicate", "ipAddress"]);   // recalculated by the app, not real edits
 const sig = (c) => JSON.stringify(Object.keys(c).filter((k) => !IGNORE.has(k)).sort().map((k) => [k, c[k]]));
 
@@ -33,14 +31,4 @@ export function diffCalls(prev, next, by, byId, now) {
   group(added, "new", "new tickets");
   group(changed, "update", "tickets updated");
   return events.map((e, i) => ({ ...e, id: now + "-" + i }));
-}
-
-export async function appendActivity(env, events) {
-  if (!events.length) return;
-  const old = (await env.CALLS_KV.get(ACTIVITY_KEY, { type: "json" })) || [];
-  await env.CALLS_KV.put(ACTIVITY_KEY, JSON.stringify(old.concat(events).slice(-MAX_EVENTS)));
-}
-
-export async function loadActivity(env) {
-  return (await env.CALLS_KV.get(ACTIVITY_KEY, { type: "json" })) || [];
 }

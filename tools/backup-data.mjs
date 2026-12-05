@@ -37,6 +37,25 @@ async function worker() {
 }
 await Promise.all([worker(), worker(), worker(), worker()]);
 
+const URL_ = args("--url") || "https://field-call-tracker.smssiddiq2011.workers.dev";
+// (a site without this route answers with the page itself, which means KV)
+// when the live site keeps tickets in D1, the KV entries are old: take them from the site instead
+const secretFile = path.join(ROOT, "private", "seed-secret.txt");
+if ((!process.argv.includes("--local") || args("--url")) && fs.existsSync(secretFile)) {
+  try {
+    const res = await fetch(URL_ + "/api/admin/tickets", { headers: { "X-Seed-Secret": fs.readFileSync(secretFile, "utf8").trim() } });
+    const json = (res.headers.get("content-type") || "").includes("json");
+    if (!res.ok && res.status !== 404) throw new Error("the site answered " + res.status);
+    const data = res.ok && json ? await res.json() : {};
+    for (const [key, value] of Object.entries((data.store === "d1" && data.entries) || {})) {
+      fs.writeFileSync(path.join(folder, fileFor(key)), value);
+      index[key] = { file: fileFor(key), bytes: Buffer.byteLength(value), sha256: sha(value) };
+    }
+  } catch (e) {
+    failed.push("tickets from the site (" + e.message + ")");
+  }
+}
+
 // check the copy is complete: the ticket list reads, and every photo it mentions is here
 let tickets = 0, missingPhotos = 0;
 const LIVE = args("--url") || "https://field-call-tracker.smssiddiq2011.workers.dev";

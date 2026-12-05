@@ -2,6 +2,7 @@
 // Copies: backup:<YYYY-MM-DD>:<key>; the list of backups is kept in backup_index. The last KEEP daily copies stay; copies taken before a restore or a bulk delete are kept apart.
 import { authenticate, json } from "./auth.js";
 import { extractPhotos } from "./photos.js";
+import { usesD1, exportEntries, replaceList } from "./store.js";
 
 const EXACT = ["central_db_v2", "ticket_owners_v1", "defect_log_v1", "app_settings", "activity_v1", "auth_users_v1", "ai_reports", "gps_fix"];
 const PREFIXES = ["ai_fix:", "hm_fix:", "ai_assign:"];
@@ -26,8 +27,9 @@ async function allKeys(env) {
 export async function runBackup(env, label, only) {
   const day = label || new Date().toISOString().slice(0, 10);
   let n = 0, bytes = 0;
+  const fromD1 = usesD1(env) ? await exportEntries(env) : {};   // the tickets, owners and activity live in D1
   for (const k of only || (await allKeys(env))) {
-    const v = await env.CALLS_KV.get(k);
+    const v = k in fromD1 ? fromD1[k] : await env.CALLS_KV.get(k);
     if (v == null) continue;
     await env.CALLS_KV.put("backup:" + day + ":" + k, v);
     n++; bytes += v.length;
@@ -80,12 +82,10 @@ export async function handleBackupRoutes(request, env, url) {
     if (!saved || !Array.isArray(saved.calls)) return J({ success: false, error: "That backup has no calls" }, 404);
     const stamp = "before-restore-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
     await runBackup(env, stamp);
-    const cur = (await env.CALLS_KV.get("central_db_v2", { type: "json" })) || { version: 1 };
-    const next = { ...saved, calls: (await extractPhotos(env, saved.calls)).calls, version: Math.max(Number(saved.version) || 0, Number(cur.version) || 0) + 1, updatedAt: Date.now() };
-    await env.CALLS_KV.put("central_db_v2", JSON.stringify(next));
-    const owners = await env.CALLS_KV.get("backup:" + date + ":ticket_owners_v1");
-    if (owners != null) await env.CALLS_KV.put("ticket_owners_v1", owners);
-    return J({ success: true, restored: saved.calls.length, version: next.version, safetyCopy: stamp });
+    const calls = (await extractPhotos(env, saved.calls)).calls;
+    const owners = await env.CALLS_KV.get("backup:" + date + ":ticket_owners_v1", { type: "json" });
+    const version = await replaceList(env, calls, owners);
+    return J({ success: true, restored: saved.calls.length, version, safetyCopy: stamp });
   }
   return J({ success: false, error: "Not found" }, 404);
 }

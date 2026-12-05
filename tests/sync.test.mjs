@@ -7,6 +7,10 @@ import { handleAuthRoutes } from "../server/auth.js";
 import { applyChanges, repairDuplicateIds } from "../server/changes.js";
 import { districtKey } from "../server/auth.js";
 import { pickDistrict } from "../server/ai.js";
+import { readList } from "../server/store.js";
+import { d1 } from "./d1-shim.mjs";
+
+const USE_D1 = process.env.TICKET_STORE === "d1";   // TICKET_STORE=d1 node --test tests/sync.test.mjs
 
 const wait = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
@@ -14,6 +18,7 @@ async function server(calls = []) {
   const m = new Map();
   const env = {
     AUTH_SECRET: "s".repeat(32), SEED_SECRET: "seed", AUTH_ENFORCE: "1",
+    ...(USE_D1 ? { TICKET_STORE: "d1", DB: d1() } : {}),
     CALLS_KV: {
       get: async (k, o) => { const v = m.get(k); return v === undefined ? null : o && o.type === "json" ? JSON.parse(v) : v; },
       put: async (k, v) => { m.set(k, v); }, delete: async (k) => { m.delete(k); }, list: async () => ({ keys: [], list_complete: true })
@@ -28,7 +33,7 @@ async function server(calls = []) {
   await send("/api/admin/seed", { method: "POST", headers: { "X-Seed-Secret": "seed" }, body: JSON.stringify({ users }) });
   m.set("central_db_v2", JSON.stringify({ version: 1, calls }));
   const login = async (id) => (await (await send("/api/login", { method: "POST", body: JSON.stringify({ identifier: id + "@x.in", password: "Passw0rd!" }) })).json());
-  return { send, login, calls: () => JSON.parse(m.get("central_db_v2")).calls };
+  return { send, login, calls: async () => (await readList(env)).calls };
 }
 
 /** One phone: its own storage (kept across "reloads") and a switch for the connection. */
@@ -78,9 +83,9 @@ test("a head with an old list does not undo an engineer's change, and neither do
   head.app.updateCall(2, { actionTaken: "called" });
   head.app.updateCall(1, { materialsUsed: "cable" });   // another field of the engineer's ticket
   await wait(500);
-  assert.equal(byId(srv.calls(), 1).status, "Completed");
-  assert.equal(byId(srv.calls(), 1).materialsUsed, "cable");
-  assert.equal(byId(srv.calls(), 2).actionTaken, "called");
+  assert.equal(byId((await srv.calls()), 1).status, "Completed");
+  assert.equal(byId((await srv.calls()), 1).materialsUsed, "cable");
+  assert.equal(byId((await srv.calls()), 2).actionTaken, "called");
 });
 
 test("an empty list on the screen never removes tickets from the server", async () => {
@@ -88,7 +93,7 @@ test("an empty list on the screen never removes tickets from the server", async 
   const head = await phone(srv, "h");
   head.app.calls = [];
   await head.app.saveCalls();
-  assert.equal(srv.calls().length, 2);
+  assert.equal((await srv.calls()).length, 2);
 });
 
 test("changes made offline are kept through a reload and sent later", async () => {
@@ -98,12 +103,12 @@ test("changes made offline are kept through a reload and sent later", async () =
   first.app.updateCall(1, { status: "Completed" });
   first.app.addCall({ schoolName: "New one" });
   await wait();
-  assert.equal(srv.calls().length, 1);
+  assert.equal((await srv.calls()).length, 1);
   first.win.authStore.currentUser = null;   // signed out; the queue stays
   const again = await phone(srv, "a", first.store);
   await again.flush();
-  assert.equal(byId(srv.calls(), 1).status, "Completed");
-  assert.equal(srv.calls().length, 2);
+  assert.equal(byId((await srv.calls()), 1).status, "Completed");
+  assert.equal((await srv.calls()).length, 2);
   assert.equal(again.app._pending().length, 0);
 });
 
@@ -115,7 +120,7 @@ test("when the reply is lost, sending again does not create a second ticket", as
   await wait();
   eng.net.loseReply = false;
   await eng.flush();
-  assert.equal(srv.calls().length, 1);
+  assert.equal((await srv.calls()).length, 1);
   assert.equal(eng.app.calls.length, 1);
 });
 
@@ -125,13 +130,13 @@ test("two districts adding a ticket get different numbers, and each phone learns
   a.app.maxId = 0;                   // as if it did not know the highest number
   const added = a.app.addCall({ schoolName: "Naga" });
   await wait(500);
-  const ids = srv.calls().map((c) => c.id);
+  const ids = (await srv.calls()).map((c) => c.id);
   assert.equal(new Set(ids).size, 2);
   assert.equal(a.app.calls[0].id, ids.find((i) => i !== 5));
   a.app.updateCall(a.app.calls[0].id, { status: "Completed" });
   await wait();
-  assert.equal(srv.calls().find((c) => c.clientKey === added.clientKey).status, "Completed");
-  assert.equal(byId(srv.calls(), 5).status, "Not Started");
+  assert.equal((await srv.calls()).find((c) => c.clientKey === added.clientKey).status, "Completed");
+  assert.equal(byId((await srv.calls()), 5).status, "Not Started");
 });
 
 test("deleting removes only that ticket", async () => {
@@ -139,7 +144,7 @@ test("deleting removes only that ticket", async () => {
   const head = await phone(srv, "h");
   head.app.deleteCall(2);
   await wait();
-  assert.deepEqual(srv.calls().map((c) => c.id), [1]);
+  assert.deepEqual((await srv.calls()).map((c) => c.id), [1]);
 });
 
 test("an engineer cannot change, delete or add another district's ticket", () => {
@@ -182,7 +187,7 @@ test("duplicate cleaning keeps tickets with different ticket numbers", async () 
   const head = await phone(srv, "h");
   head.app.cleanDuplicateCalls();
   await head.app.saveCalls();
-  assert.deepEqual(srv.calls().map((c) => c.id), [1, 2]);
+  assert.deepEqual((await srv.calls()).map((c) => c.id), [1, 2]);
 });
 
 test("contact directories find a district whatever its spelling", () => {
@@ -223,7 +228,7 @@ test("importing the same ticket again keeps what the engineer entered", async ()
   const run = Object.getOwnPropertyNames(Object.getPrototypeOf(head.win.importer)).find((n) => /^(confirm|execute)\w*Import/i.test(n));
   await head.win.importer[run]();
   await wait(400);
-  const saved = srv.calls()[0];
+  const saved = (await srv.calls())[0];
   assert.equal(saved.issue, "new text");
   assert.deepEqual([saved.materialsUsed, saved.ownCashSpent, saved.sitePhotos.length], ["cable", 40, 1]);
   assert.ok(saved.hmSignedSheet.startsWith("photo:"));   // moved to its own key
@@ -276,7 +281,7 @@ test("opening the app with a cached list asks only for changes", async () => {
   assert.ok(!first.urls[0].includes("delta=1"));
   assert.equal(cache.record.calls.length, 2);
   const again = await phone(srv, "h", new Map(), cache);
-  assert.ok(again.urls[0].includes("delta=1") && again.urls[0].includes("v=1"));
+  assert.ok(again.urls[0].includes("delta=1") && /[?&]v=\d+/.test(again.urls[0]));
   assert.equal(again.app.calls.length, 2);
 });
 

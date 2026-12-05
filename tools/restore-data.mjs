@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { kv, args } from "./kv-cli.mjs";
+import { kv, args, ROOT } from "./kv-cli.mjs";
 
 const folder = process.argv[2];
 if (!folder || !fs.existsSync(path.join(folder, "index.json"))) {
@@ -33,7 +33,29 @@ if (!process.argv.includes("--yes")) {
   process.exit(0);
 }
 
+// tickets kept in D1 are restored through the site, not into the old KV entry
+const site = args("--url") || "https://field-call-tracker.smssiddiq2011.workers.dev";
+let d1 = false, headers;
+if (keys.includes("central_db_v2") && (!process.argv.includes("--local") || args("--url")) && fs.existsSync(path.join(ROOT, "private", "seed-secret.txt"))) {
+  headers = { "X-Seed-Secret": fs.readFileSync(path.join(ROOT, "private", "seed-secret.txt"), "utf8").trim() };
+  const res = await fetch(site + "/api/admin/tickets", { headers });
+  if (!res.ok && res.status !== 404) { console.error("Could not ask the site where tickets are kept (" + res.status + "). Nothing was written."); process.exit(1); }
+  d1 = res.ok && (res.headers.get("content-type") || "").includes("json") && (await res.json()).store === "d1";
+}
+
 for (const key of keys) {
+  if (d1 && key === "activity_v1") continue;
+  if (d1 && (key === "central_db_v2" || key === "ticket_owners_v1")) {
+    if (key === "ticket_owners_v1" && keys.includes("central_db_v2")) continue;   // sent with the tickets
+    if (key === "central_db_v2") {
+      const read = (k) => JSON.parse(fs.readFileSync(path.join(folder, index[k].file), "utf8"));
+      const body = JSON.stringify({ calls: read(key).calls, owners: keys.includes("ticket_owners_v1") ? read("ticket_owners_v1") : undefined });
+      const res = await fetch(site + "/api/admin/tickets", { method: "POST", headers, body });
+      if (!res.ok) { console.error("The tickets were not restored (" + res.status + ")."); process.exit(1); }
+      console.log("restored tickets and owners");
+      continue;
+    }
+  }
   let file = path.join(folder, index[key].file);
   if (key === "central_db_v2") {
     // a higher version number makes every phone fetch the restored list

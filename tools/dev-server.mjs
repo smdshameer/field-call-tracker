@@ -43,6 +43,9 @@ const TEST_USERS = [
   { name: "Test Engineer", email: "eng@test.local", empId: "2002", contactNo: "9000000002", role: "FIELD_ENGINEER", district: "Nagapattinam", password: "EngPass#123" },
 ];
 
+// TICKET_STORE=d1 node tools/dev-server.mjs: tickets in a throw-away D1 stand-in
+if (process.env.TICKET_STORE === "d1") Object.assign(env, { TICKET_STORE: "d1", DB: (await import("../tests/d1-shim.mjs")).d1() });
+
 // ---- live reload clients ----
 const clients = new Set();
 

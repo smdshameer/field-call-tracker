@@ -41,7 +41,6 @@
       const pane = root.querySelector('.lg-set-pane[data-cat="' + b.dataset.cat + '"]');
       b.hidden = !!q && !(b.textContent + ' ' + (pane ? pane.textContent : '')).toLowerCase().includes(q);
     });
-    root.querySelectorAll('.lg-set-group').forEach((g) => { g.hidden = !!q; });
   };
 
   window.findEngineer = (text) => {
@@ -81,6 +80,21 @@
     nav.className = 'lg-set-nav';
     nav.setAttribute('aria-label', 'Settings');
     nav.innerHTML = '<input type="search" class="form-control" placeholder="Find a setting" aria-label="Find a setting" oninput="window.findSetting(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault(); const b=[...this.parentNode.querySelectorAll(\'[data-cat]\')].find(x=>!x.hidden); if(b) b.click();}">';
+    const user = (window.authStore && window.authStore.currentUser) || null;
+    if (user) {
+      const me = document.createElement('div');
+      me.className = 'lg-set-me';
+      const face = document.createElement('span');
+      face.textContent = String(user.name || '?').replace(/[^A-Za-z ]/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase() || '?';
+      const text = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = user.name || '';
+      const role = document.createElement('small');
+      role.textContent = user.role === 'REPORTING_HEAD' ? 'Reporting Head' : 'Field engineer';
+      text.append(name, role);
+      me.append(face, text);
+      nav.insertBefore(me, nav.firstChild);
+    }
     const main = document.createElement('div');
     main.className = 'lg-set-main';
     main.innerHTML = '<button type="button" class="btn btn-outline btn-sm lg-set-back" onclick="window.pickSetting(\'\')"><i class="fas fa-arrow-left"></i> All settings</button>';
@@ -90,14 +104,12 @@
     }
     const used = new Set();
     const item = (key, icon, title, line, onclick) => '<button type="button" data-cat="' + key + '" onclick="' + onclick + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span><strong>' + title + '</strong><small>' + line + '</small></span></button>';
-    const GROUPS = { accounts: 'People and access', distance: 'Work', photos: 'Data' };
     const oemItem = () => nav.insertAdjacentHTML('beforeend', item('oem', 'fa-industry', 'OEM handling', 'Our team or the vendor, basic test lists', 'window.openOemRules()'));
     for (const [key, icon, title, line, head] of CATS) {
       const card = cards.find((c) => !used.has(c) && heading(c).startsWith(head));
       if (!card) continue;
       used.add(card);
       if (key === 'photos') oemItem();
-      if (GROUPS[key]) nav.insertAdjacentHTML('beforeend', '<div class="lg-set-group">' + GROUPS[key] + '</div>');
       nav.insertAdjacentHTML('beforeend', item(key, icon, title, line, "window.pickSetting('" + key + "')"));
       const pane = document.createElement('section');
       pane.className = 'lg-set-pane';

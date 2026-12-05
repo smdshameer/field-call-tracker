@@ -1648,7 +1648,7 @@
         const ai = am ? am.ai : null;
         const msg = hm ? window.hmDirectory.visitMessage({ schoolName: s.schoolName }) : '';
         const esc = (t) => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-        const hmCell = '<div class="sc-cell"><div class="sc-who">Headmaster</div>' +
+        const hmCell = '<div class="sc-cell"><div class="sc-who">Headmaster (HM)</div>' +
           (hm ? '<div class="sc-name">' + esc(hm.name || 'Not named') + '</div><div class="sc-phone">' + esc(hm.phone) + '</div>' +
                 '<div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hm.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
                 '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hm.phone, msg) + '" title="WhatsApp the headmaster"><i class="fab fa-whatsapp"></i></a>' +
@@ -1657,16 +1657,19 @@
               : '<div class="sc-none">No number on file</div>' +
                 '<div class="sc-btns">' + (canEdit ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-fix\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add</button>'
                       : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'hm-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Report</button>') + '</div>') + '</div>';
-        const aiCell = '<div class="sc-cell"><div class="sc-who">Administrator cum Instructor (AI)</div>' +
-          (ai ? '<div class="sc-name">' + esc(ai.name) + '</div>' +
-                (ai.phone ? '<div class="sc-phone">' + esc(ai.phone) + '</div><div class="sc-btns"><a class="gd-btn gd-primary" href="' + window.aiDirectory.telUrl(ai.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
-                            '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.aiDirectory.whatsappUrl(ai.phone) + '" title="WhatsApp the AI"><i class="fab fa-whatsapp"></i></a></div>'
-                          : '<div class="sc-none">No number on file</div>')
+        const aiEdit = !canEdit ? '' : ai
+          ? '<button type="button" class="gd-btn gd-icon" title="Change the AI name or number" onclick="window.tnGeoDirectory.openDataForm(\'ai-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
+          : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'ai-add\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add AI</button>';
+        const aiCall = ai && ai.phone
+          ? '<a class="gd-btn gd-primary" href="' + window.aiDirectory.telUrl(ai.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
+            '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.aiDirectory.whatsappUrl(ai.phone) + '" title="WhatsApp the AI"><i class="fab fa-whatsapp"></i></a>'
+          : '';
+        const aiCell = '<div class="sc-cell"><div class="sc-who">Instructor (AI)</div>' +
+          (ai ? '<div class="sc-name">' + esc(ai.name) + '</div>' + (ai.phone ? '<div class="sc-phone">' + esc(ai.phone) + '</div>' : '<div class="sc-none">No number on file</div>')
               : '<div class="sc-none">No AI listed</div>') +
-          (canEdit ? '<div class="sc-btns">' + (ai ? '<button type="button" class="gd-btn gd-icon" title="Change the AI name or number" onclick="window.tnGeoDirectory.openDataForm(\'ai-fix\', \'' + u + '\')"><i class="fas fa-pen"></i></button>'
-                                                    : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'ai-add\', \'' + u + '\')"><i class="fas fa-user-plus"></i> Add AI</button>') + '</div>' : '') + '</div>';
+          (aiCall || aiEdit ? '<div class="sc-btns">' + aiCall + aiEdit + '</div>' : '') + '</div>';
         return '<div class="sc-row">' +
-          '<div class="sc-cell sc-school"><div class="sc-school-name">' + esc(s.schoolName || 'School') + '</div><div class="sc-sub">UDISE ' + u + (s.block ? ' &middot; ' + esc(s.block) : '') + '</div></div>' +
+          '<div class="sc-cell sc-school"><div class="sc-school-name">' + esc(s.schoolName || 'School') + '</div><div class="sc-sub">UDISE ' + u + (s.block ? '<span class="sc-block"><span class="sc-dot"> &middot; </span>' + esc(s.block) + '</span>' : '') + '</div></div>' +
           hmCell + aiCell +
           '</div>';
       }).join('');
@@ -1961,6 +1964,15 @@
           .sc-row{grid-template-columns:1fr 1fr;gap:.6rem .7rem}
           .sc-school{grid-column:1 / -1}
           .sc-who{display:block}
+          /* two equal halves; name at the top, number and buttons level with each other at the bottom */
+          .sc-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+          .sc-row .sc-cell:not(.sc-school){display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+          .sc-row .sc-phone,.sc-row .sc-none{margin-top:auto;padding-top:2px}
+          .sc-row .sc-btns{flex-wrap:nowrap;gap:.3rem}
+          .sc-row .sc-btns .gd-btn{min-width:0!important;justify-content:center;white-space:nowrap}
+          .sc-row .sc-btns .gd-primary,.sc-row .sc-btns .gd-btn:only-child{flex:1 1 auto}
+          .sc-row .sc-btns a.gd-btn:not(.gd-primary),.sc-row .sc-btns .gd-icon{flex:0 0 36px;width:36px;padding-left:0!important;padding-right:0!important}
+          .sc-block{display:block}.sc-dot{display:none}
         }
         .gd-card.trip .gd-controls,.gd-card.trip .gd-only-schools{display:none}
       </style>

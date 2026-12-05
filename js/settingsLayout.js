@@ -43,6 +43,31 @@
     });
   };
 
+  window.findEngineer = (text) => {
+    const q = String(text || '').trim().toLowerCase();
+    document.querySelectorAll('#adminAccountsBody tr').forEach((tr) => { tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+  };
+
+  const dirty = () => { const root = document.querySelector('.lg-settings'); return !!root && root.classList.contains('is-dirty'); };
+  const edited = (e) => {
+    const t = e.target;
+    if (t && /^set[A-Z]/.test(t.id || '') && t.closest('.lg-settings')) t.closest('.lg-settings').classList.add('is-dirty');
+  };
+  document.addEventListener('input', edited);
+  document.addEventListener('change', edited);
+  // leaving with unsaved changes asks first
+  document.addEventListener('click', (e) => {
+    const leaving = e.target.closest && e.target.closest('.admin-blue-banner button, .sidebar-menu-btn, #ledgerBottomBar button');
+    if (leaving && dirty() && !window.confirm('Leave without saving your changes?')) { e.preventDefault(); e.stopPropagation(); }
+    else if (leaving && dirty()) document.querySelector('.lg-settings').classList.remove('is-dirty');
+  }, true);
+
+  window.turnSignupOff = () => {
+    window.pickSetting('signin');
+    const box = document.getElementById('setSignup');
+    if (box) { box.checked = false; box.dispatchEvent(new Event('change', { bubbles: true })); }
+  };
+
   window.settingsLayout = (html) => {
     const source = document.createElement('div');
     source.innerHTML = html;
@@ -59,6 +84,9 @@
     main.className = 'lg-set-main';
     main.innerHTML = '<button type="button" class="btn btn-outline btn-sm lg-set-back" onclick="window.pickSetting(\'\')"><i class="fas fa-arrow-left"></i> All settings</button>';
 
+    if (window.appSettings && window.appSettings.values.accounts.allowSignup) {
+      main.insertAdjacentHTML('beforeend', '<div class="lg-set-alert" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span><strong>Anyone with the link can create an account.</strong> Turn self-signup off if your engineers already have accounts.</span><button type="button" class="btn btn-sm btn-primary" onclick="window.turnSignupOff()">Turn off</button></div>');
+    }
     const used = new Set();
     const item = (key, icon, title, line, onclick) => '<button type="button" data-cat="' + key + '" onclick="' + onclick + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span><strong>' + title + '</strong><small>' + line + '</small></span></button>';
     for (const [key, icon, title, line, head] of CATS) {
@@ -69,7 +97,7 @@
       const pane = document.createElement('section');
       pane.className = 'lg-set-pane';
       pane.dataset.cat = key;
-      pane.innerHTML = '<h3>' + title + '</h3>' + (key === 'accounts' ? '<button type="button" class="btn btn-primary btn-sm" style="margin-bottom:0.75rem;" onclick="window.adminViews.openAddEngineerModal()"><i class="fas fa-user-plus"></i> Add engineer</button>' : '');
+      pane.innerHTML = '<h3>' + title + '</h3>' + (key === 'accounts' ? '<button type="button" class="btn btn-primary btn-sm" style="margin-bottom:0.75rem;" onclick="window.adminViews.openAddEngineerModal()"><i class="fas fa-user-plus"></i> Add engineer</button><input type="search" class="form-control lg-set-find" placeholder="Search engineers by name, ID or district" aria-label="Search engineers" oninput="window.findEngineer(this.value)">' : '');
       pane.appendChild(card);
       main.appendChild(pane);
     }
@@ -78,7 +106,7 @@
     // the Save bar, the "last changed" line and anything not recognised
     const rest = cards.filter((c) => !used.has(c));
     const bar = rest.find((c) => c.querySelector('#adminSettingsStatus'));
-    if (bar) { const wrap = document.createElement('div'); wrap.className = 'lg-set-save'; wrap.appendChild(bar); main.appendChild(wrap); }
+    if (bar) { const wrap = document.createElement('div'); wrap.className = 'lg-set-save'; wrap.insertAdjacentHTML('beforeend', '<div class="lg-set-unsaved">You have changes that are not saved yet.</div>'); wrap.appendChild(bar); main.appendChild(wrap); }
     rest.filter((c) => c !== bar).forEach((c) => main.appendChild(c));
 
     root.append(nav, main);

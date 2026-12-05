@@ -212,6 +212,28 @@ button, input, select, textarea { font-family: inherit !important; }
 .lg-set-nav strong { display: block; font-size: 0.86rem; }
 .lg-set-nav small { display: block; font-size: 0.72rem; color: var(--text-muted); line-height: 1.3; }
 .lg-set-main h3 { margin: 0 0 0.75rem; font-size: 1.3rem; }
+/* App settings: plain header, sliders, a save bar that stays in view */
+html.lg-settings-full body #adminMainView .admin-blue-banner { background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+html.lg-settings-full body #adminMainView .admin-blue-banner div { color: var(--text-primary) !important; }
+html.lg-settings-full body #adminMainView .admin-blue-banner > div:first-child > div > div:nth-child(2) { display: none; }
+html.lg-settings-full body #adminMainView .admin-blue-banner > div:first-child > div > div:first-child { font-size: 1.6rem !important; }
+html.lg-settings-full body #adminMainView .admin-blue-banner button { background: var(--bg-card) !important; color: var(--text-primary) !important; border: 1px solid var(--border-color) !important; }
+.lg-set-pane > div > div:first-child > div:first-child:not([style*="overflow"]) { display: none; }
+.lg-set-pane > div { border-radius: 16px !important; }
+.lg-set-pane input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 46px !important; height: 26px !important; border-radius: 999px; border: 0; background: #98a2ad; position: relative; cursor: pointer; flex: none; transition: background 0.15s; }
+.lg-set-pane input[type="checkbox"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.lg-set-pane input[type="checkbox"]:checked { background: #1565d8; }
+.lg-set-pane input[type="checkbox"]:checked::after { transform: translateX(20px); }
+.lg-set-pane input[type="checkbox"]:focus-visible { outline: 3px solid #e8a317; outline-offset: 2px; }
+.lg-set-pane input[type="checkbox"] + span { display: none; }
+.lg-set-find { margin: 0 0 0.75rem; max-width: 420px; display: block; }
+.lg-set-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; margin-bottom: 1rem; border: 1px solid #e8a317; border-radius: 12px; background: rgba(232, 163, 23, 0.14); font-size: 0.88rem; }
+.lg-set-alert span { flex: 1 1 240px; }
+.lg-set-alert > i { color: #b45309; font-size: 1.1rem; }
+.lg-set-save { position: sticky; bottom: 0; z-index: 20; background: var(--bg-main); padding: 0.6rem 0 0.1rem; }
+.lg-set-unsaved { display: none; font-weight: 700; font-size: 0.85rem; color: #b45309; margin-bottom: 0.4rem; }
+.lg-settings.is-dirty .lg-set-unsaved { display: block; }
+@media (max-width: 767px) { .lg-set-save { bottom: 64px; } }
 /* full window while in App settings */
 html.lg-settings-full.lg-pinned:not(.auth-active) #appSidebarOverlay { display: none !important; }
 html.lg-settings-full.lg-pinned:not(.auth-active) main.container { margin-left: 0 !important; }

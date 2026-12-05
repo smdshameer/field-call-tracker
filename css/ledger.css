@@ -322,6 +322,11 @@ html.lg-settings-full body #adminMainView .admin-blue-banner button { background
 @media (min-width: 900px) {
   .lg-settings { grid-template-columns: 300px minmax(0, 1fr); }
   .lg-set-main { max-width: 780px; }
+  .lg-set-nav, .lg-set-main { height: calc(100vh - var(--lg-set-top, 140px) - 8px); height: calc(100dvh - var(--lg-set-top, 140px) - 8px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-color) transparent; padding: 0 4px 0 0; }
+  .lg-set-nav > * { flex: none; }
+  html.lg-settings-full footer { display: none !important; }
+  html.lg-settings-full body main.container { padding-bottom: 0 !important; margin-bottom: 0 !important; }
+  html.lg-settings-full body #adminMainView .admin-section-container { margin-bottom: 0 !important; }
   .lg-set-back { display: none; }
   .lg-set-chev { visibility: hidden; }
   .lg-set-nav button[aria-current="page"] { background: rgba(21, 101, 216, 0.13); box-shadow: inset 3px 0 0 #1565d8; }

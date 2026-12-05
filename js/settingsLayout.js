@@ -37,8 +37,18 @@
     const oem = shown === 'oem' && root.querySelector('.lg-set-oem');
     if (oem && !oem.firstChild && window.oemRules) oem.appendChild(window.oemRules.form({ done: describe }));
     window.scrollTo(0, 0);
+    const main = root.querySelector('.lg-set-main');
+    if (main) main.scrollTop = 0;
     describe();
+    requestAnimationFrame(fit);
   };
+  // wide screens: the list and the page scroll on their own, so both need to know where they start
+  const fit = () => {
+    const root = document.querySelector('.lg-settings');
+    const nav = root && root.querySelector('.lg-set-nav');
+    if (nav && nav.offsetParent) root.style.setProperty('--lg-set-top', Math.round(nav.getBoundingClientRect().top + window.scrollY) + 'px');
+  };
+  window.addEventListener('resize', fit);
   wide.addEventListener('change', () => window.pickSetting(window.settingsCategory));
 
   /** The second line of each card: how it is set now. Set with textContent (names come from users). */

@@ -1269,6 +1269,10 @@ html.theme-switching *, html.theme-switching *::before, html.theme-switching *::
 .dashboard-overview-grid .pd-scroll td:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-overview-grid .pd-scroll td:last-child > div { gap: 0.3rem !important; }
 
+/* Calls by OEM: scrolls inside its card like Progress by district */
+.dashboard-overview-grid .oem-scroll { max-height: 206px; overflow: auto !important; overscroll-behavior: contain; scrollbar-width: thin; }
+.dashboard-overview-grid .oem-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-card) !important; }
+
 /* ---- Side menu (style 20, chosen by the user): plain white list, every icon in its own solid colour square, grey row for the current page. ---- */
 html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card { display: block !important; margin: 0 0.5rem 0.3rem; border: 0 !important; background: transparent !important; }
 html body #appSidebarOverlay.sidebar-overlay #appSidebarMenuList.sidebar-menu-list .nav-card .sidebar-menu-btn { --sq: #888780; display: flex !important; flex-direction: row !important; align-items: center !important; gap: 0.65rem !important; text-align: left !important; width: 100% !important; margin: 0 0 2px !important; border: 0 !important; border-radius: 10px !important; background: transparent !important; }

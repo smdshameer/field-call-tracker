@@ -96,7 +96,7 @@ class TeamPlan {
   async open() {
     await this.loadTeam();
     const shared = this.sharedDistricts();
-    if (!shared.length) { alert('You do not share a district with another engineer, so there is nothing to split.'); return; }
+    if (!shared.length) { alert(this.isHead() ? 'No district is covered by two or more engineers, so there is nothing to split.' : 'You do not share a district with another engineer, so there is nothing to split.'); return; }
     if (!this.current()) this.district = shared[0].name;
     this.resetDraft();
     this.status = '';

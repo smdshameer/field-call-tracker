@@ -1,6 +1,6 @@
 /**
  * Layout helpers for the "field ledger" design (css/ledger.css):
- * - phones: a bottom bar with Calls, Map, Add, Route, Menu (thumb reach)
+ * - phones: a bottom bar with Calls, Map, Add, Route and Report (Team plan for the Reporting Head); the menu is at the top left
  * - laptops/PCs (1200 px and up): the side menu stays open on the left
  * All buttons call the same functions as the existing top-bar and menu buttons.
  */
@@ -26,7 +26,7 @@
       ['lg-map', 'fa-map-location-dot', 'Map', () => window.openTnSchoolGeoDirectory && window.openTnSchoolGeoDirectory()],
       ['lg-add', 'fa-plus', 'Add call', openAdd],
       ['lg-route', 'fa-route', 'Route', () => typeof window.openRoutePlannerModal === 'function' && window.openRoutePlannerModal()],
-      ['lg-menu', 'fa-bars', 'Menu', (e) => window.toggleAppSidebar && window.toggleAppSidebar(e)],
+      ['lg-last', 'fa-paper-plane', 'Report', () => { const open = isHead() ? window.openTeamPlan : window.openShareModal; if (open) open(); }],
     ];
     for (const [cls, icon, label, fn] of items) {
       const b = document.createElement('button');
@@ -37,6 +37,19 @@
       nav.appendChild(b);
     }
     document.body.appendChild(nav);
+    // signing in or out changes the body class: the last button depends on who is signed in
+    new MutationObserver(syncRole).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    syncRole();
+  }
+
+  const isHead = () => !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
+  function syncRole() {
+    const b = document.querySelector('#ledgerBottomBar .lg-last');
+    if (!b) return;
+    const [icon, label] = isHead() ? ['fa-people-arrows', 'Team plan'] : ['fa-paper-plane', 'Report'];
+    if (b.textContent === label) return;
+    b.querySelector('i').className = 'fas ' + icon;
+    b.querySelector('span').textContent = label;
   }
 
   // switched-off features (App Settings) hide their bottom-bar button too

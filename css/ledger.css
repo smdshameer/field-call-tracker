@@ -159,6 +159,10 @@ button, input, select, textarea { font-family: inherit !important; }
 .drawer-overlay.active, .sidebar-overlay.active { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(14, 19, 27, 0.55) !important; }
 .drawer { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg) !important; }
 .drawer-header { background: var(--bg-card) !important; }
+/* import preview: the global fixed last column painted over the pop-up's buttons */
+#importPreviewContainer { position: relative; isolation: isolate; }
+#importPreviewContainer .data-table td:last-child { position: static !important; box-shadow: none !important; }
+#importPreviewContainer .data-table th:last-child { right: auto !important; box-shadow: none !important; }
 .drawer-footer { position: sticky; bottom: 0; background: var(--bg-card) !important; z-index: 2; }
 
 /* settings tabs never run off the screen */

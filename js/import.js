@@ -110,6 +110,7 @@ class WeeklyCallImporter {
         
         const sheetResults = [];
         this._skipped = 0;
+        this._leftOut = '';
 
         // Multi-Sheet Smart Parser: Iterate through all sheets in the Excel workbook
         workbook.SheetNames.forEach(sheetName => {
@@ -146,11 +147,19 @@ class WeeklyCallImporter {
           // Score sheet by count of valid 11-digit UDISE codes starting with 33
           const validUdiseCount = candidateCalls.filter(c => c.udise && String(c.udise).match(/^33\d{9}$/)).length;
 
-          sheetResults.push({ name: sheetName, calls: candidateCalls, valid: validUdiseCount });
+          // a ticket sheet says what is wrong or where the ticket stands; a list of schools or cameras does not
+          const ticketSheet = (aoaRows[headerRowIdx] || []).some(h => /ticket|complaint|issue|description|problem|fault|status|opened|openingdate|^title$/.test(String(h).toLowerCase().replace(/[^a-z]/g, '')));
+
+          sheetResults.push({ name: sheetName, calls: candidateCalls, valid: validUdiseCount, ticketSheet });
         });
 
         // Every sheet that holds real tickets (valid UDISE codes) is imported; if none has any, fall back to the biggest sheet.
+        // Where some sheets are ticket sheets, the other lists (camera locations, engineer plans) are left out.
         let chosen = sheetResults.filter(r => r.valid > 0);
+        const tickets = chosen.filter(r => r.ticketSheet);
+        const leftOut = tickets.length ? chosen.filter(r => !r.ticketSheet) : [];
+        if (tickets.length) chosen = tickets;
+        this._leftOut = leftOut.map(r => r.name + ' (' + r.calls.length + ' rows)').join(', ');
         if (!chosen.length) {
           const best = sheetResults.slice().sort((a, b) => b.calls.length - a.calls.length)[0];
           chosen = best && best.calls.length ? [best] : [];
@@ -264,7 +273,12 @@ class WeeklyCallImporter {
       const reportedIssue = getVal(['reportedissue']);
       const criticality = getVal(['criticality']);
       const slaExceeded = getVal(['slaexceeded']);
-      const slaStatus = getVal(['slastatus']) || (/^y/i.test(slaExceeded) ? 'Exceeded' : /^n/i.test(slaExceeded) ? 'Within SLA' : '');
+      const slaStatus = getVal(['slastatus']) || (
+        /no\s*sla/i.test(slaExceeded) ? '' :
+        /within/i.test(slaExceeded) ? 'Within SLA' :
+        // "Yes", or how long it is overdue: "⚠ 48d 18h 30m"
+        /^y|\u26a0|\d+\s*[dhm]\b/i.test(slaExceeded) ? 'Exceeded' :
+        /^n/i.test(slaExceeded) ? 'Within SLA' : '');
       {
         const parts = [];
         const add = (t) => { t = String(t || '').trim(); if (t && !/^(no answer|other|fault details unspecified)$/i.test(t) && !parts.some(p => p.toLowerCase() === t.toLowerCase())) parts.push(t); };
@@ -279,7 +293,7 @@ class WeeklyCallImporter {
       const rawCategory = getVal(['category', 'callcategory', 'ticketcategory', 'categorytype', 'category_type', 'call_category']);
       const rawAge = getVal(['ageindays', 'age', 'agedays', 'ticketage', 'days', 'age_days', 'duration']);
       const rawClosed = getVal(['closeddate', 'closedon', 'dateclosed', 'resolveddate', 'resolvedon']);
-      const rawDate = getVal(['ticketraisedon', 'opened', 'openedon', 'opendate', 'openeddate', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
+      const rawDate = getVal(['ticketraisedon', 'opened', 'openedon', 'opendate', 'openeddate', 'openingdate', 'date', 'createddate', 'ticketdate', 'raisedon', 'ticket_raised_on', 'created_at', 'date_raised', 'raised_date', 'datetime', 'call_date']);
 
       let finalAgeDays = null;
       let finalTicketRaisedOn = '';
@@ -506,6 +520,7 @@ class WeeklyCallImporter {
       const warn = this.parsedCalls.filter(c => c.warnings && c.warnings.length).length;
       statusText.textContent = `✅ Found ${this.parsedCalls.length} call tickets in Excel (${newCount} New Tickets, ${dupCount} Existing Duplicates Skipped).` +
         (this._sheetSummary ? ' Sheets: ' + this._sheetSummary + '.' : '') +
+        (this._leftOut ? ' Not imported, no ticket details: ' + this._leftOut + '.' : '') +
         (this._skipped ? ' ' + this._skipped + ' other row(s) were skipped (blank, notes, or no school/UDISE).' : '') +
         (warn ? ' ⚠️ ' + warn + ' row(s) need a check (see the warning in the Status column).' : '');
     }

@@ -106,3 +106,14 @@ test("refine gives every ticket the account spelling of its district", async () 
   const calls = imp.refineCalls(["THE NILGIRIS", "KANNIYAKUMARI", "VILLUPURAM", "CHENNAI (EXT. GCC)"].map((d) => ({ udise: pick(d), schoolName: "x", block: "", district: "", issue: d })));
   assert.deepEqual(calls.map((c) => c.district), ["Nilgiris", "Kanyakumari", "Viluppuram", "Chennai"]);
 });
+
+test("helpdesk export: Opening Date and the SLA column's marks are understood", async () => {
+  const { imp } = await load();
+  const row = (sla) => ({ ID: 19261, "School Name": "PUMS A", "UDISE Code": "33190100101", "Opening Date": 46180.5, Description: "UPS fault", "SLA Exceeded": sla });
+  const read = (sla) => imp.extractCallsFromRows([row(sla)])[0];
+  assert.equal(read("").ticketRaisedOn, "2026-06-07");
+  assert.equal(read("⚠ 48d 18h 30m").slaStatus, "Exceeded");
+  assert.equal(read("✔ Within SLA").slaStatus, "Within SLA");
+  assert.equal(read("No SLA").slaStatus, "");
+});
+

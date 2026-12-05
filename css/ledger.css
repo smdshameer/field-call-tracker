@@ -174,7 +174,13 @@ button, input, select, textarea { font-family: inherit !important; }
 }
 /* ticket list: the fault on its own, numbers as buttons, one school's tickets joined */
 .data-table td.td-issue { color: var(--text-primary) !important; overflow-wrap: anywhere; }
-@media (min-width: 1200px) { .data-table td.td-issue { min-width: 250px; max-width: 380px; } }
+/* PC: room for the fault text without side scrolling; the ticket number beside it replaces the internal "#" column */
+@media (min-width: 1200px) {
+  .data-table td.td-issue { min-width: 168px; max-width: 380px; }
+  .data-table td.td-id, .data-table thead th:first-child { display: none !important; }
+  .data-table thead th, .data-table tbody td { padding-left: 0.4rem !important; padding-right: 0.4rem !important; }
+  .data-table td.td-school { padding-left: 0.9rem !important; box-shadow: inset 4px 0 0 var(--lg-age, transparent) !important; }
+}
 .lg-ticket-no { color: var(--text-muted); font-weight: 700; white-space: nowrap; }
 .lg-count-tag { margin-left: 0.4rem; font-size: 0.68rem; font-weight: 700; background: var(--text-primary) !important; color: var(--bg-card) !important; }
 .lg-phones { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }

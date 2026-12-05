@@ -1,6 +1,6 @@
 /**
- * App settings laid out like the Windows Settings app: categories on the left, one page at a time on the right
- * (on phones the list first, then the page with a back button). It only rearranges the cards that
+ * App settings as a home page of cards, each showing how it is set now; a card opens its page full width,
+ * with a link back to the cards. It only rearranges the cards that
  * adminViews.renderSettingsTab() builds; every field stays in the page, so Save still reads them all.
  */
 (function () {
@@ -13,7 +13,7 @@
     ['features', 'fa-toggle-on', 'Features for engineers', 'Import, route planner, distances', 'Features for engineers', true],
     ['allocation', 'fa-people-arrows', 'Ticket allocation', 'Shared districts and base locations', 'Ticket allocation', true],
     ['report', 'fa-heading', 'Report heading', 'Company and project name', 'Report heading', true],
-    ['photos', 'fa-images', 'Photo storage', 'Google Drive', 'Photo storage', false],
+    ['photos', 'fa-images', 'Photo storage', 'Where photos are kept', 'Photo storage', false],
     ['backups', 'fa-clock-rotate-left', 'Backups', 'Back up now, restore tickets', 'Backups', false],
     ['history', 'fa-list', 'Recent changes', 'Who changed which setting', 'Recent changes', false],
   ];
@@ -24,13 +24,48 @@
     window.settingsCategory = key;
     const root = document.querySelector('.lg-settings');
     if (!root) return;
-    const shown = key || 'accounts';
     root.classList.toggle('is-open', !!key);
-    root.querySelectorAll('.lg-set-nav [data-cat]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.cat === shown)));
-    root.querySelectorAll('.lg-set-pane').forEach((p) => { p.hidden = p.dataset.cat !== shown; });
+    root.querySelectorAll('.lg-set-pane').forEach((p) => { p.hidden = p.dataset.cat !== key; });
     const save = root.querySelector('.lg-set-save');
-    if (save) save.hidden = !CATS.find((c) => c[0] === shown)[5];
-    if (window.innerWidth < 768) window.scrollTo(0, 0);
+    const cat = CATS.find((c) => c[0] === key);
+    if (save) save.hidden = !(cat && cat[5]);
+    window.scrollTo(0, 0);
+    describe();
+  };
+
+  /** The second line of each card: how it is set now. Set with textContent (names come from users). */
+  const describe = () => {
+    const root = document.querySelector('.lg-settings');
+    const S = window.appSettings;
+    if (!root || !S) return;
+    const v = S.values;
+    const on = (list) => list.filter(Boolean).length;
+    const set = (key, text, warn) => {
+      const line = root.querySelector('.lg-set-nav [data-cat="' + key + '"] small');
+      if (!line) return;
+      if (line.textContent !== text) line.textContent = text;
+      line.classList.toggle('is-warn', !!warn);
+    };
+    const logins = [...root.querySelectorAll('#adminAccountsBody tr')].filter((tr) => tr.cells.length > 1);
+    if (logins.length) {
+      const off = logins.filter((tr) => /switched off|disabled/i.test(tr.cells[4] ? tr.cells[4].textContent : '')).length;
+      set('accounts', (logins.length - off) + ' active' + (off ? ', ' + off + ' switched off' : ''));
+    }
+    set('signin', v.accounts.allowSignup ? 'Anyone can register' : 'Only you add engineers', v.accounts.allowSignup);
+    set('distance', 'Rs ' + v.distance.ratePerKm + ' per km, ' + v.distance.dailyTarget + ' calls a day');
+    set('contacts', on([v.contacts.engineersSeeAi, v.contacts.engineersSeeHm]) === 2 ? 'Engineers see AI and HM' : v.contacts.engineersSeeAi ? 'Engineers see AI only' : v.contacts.engineersSeeHm ? 'Engineers see HM only' : 'Hidden from engineers');
+    set('features', on([v.features.engineerImport, v.features.routePlanner, v.features.distanceFinder]) + ' of 3 switched on');
+    set('allocation', v.allocation.auto ? 'Automatic' : 'By hand in Team plan');
+    set('report', v.company.companyName);
+    const rules = Object.keys((v.oem && v.oem.rules) || {}).length;
+    set('oem', rules || (v.oem && v.oem.upsBasic) ? rules + ' OEM rule' + (rules === 1 ? '' : 's') + (v.oem.upsBasic ? ', UPS basic only' : '') : 'All handled by our team');
+    set('history', S.meta.updatedAt ? 'Last change ' + new Date(S.meta.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'No changes yet');
+  };
+
+  // the account list arrives after the page is drawn
+  const followAccounts = () => {
+    const body = document.getElementById('adminAccountsBody');
+    if (body) new MutationObserver(describe).observe(body, { childList: true });
   };
 
   window.findSetting = (text) => {
@@ -85,7 +120,7 @@
     main.innerHTML = '<button type="button" class="btn btn-outline btn-sm lg-set-back" onclick="window.pickSetting(\'\')"><i class="fas fa-arrow-left"></i> All settings</button>';
 
     if (window.appSettings && window.appSettings.values.accounts.allowSignup) {
-      main.insertAdjacentHTML('beforeend', '<div class="lg-set-alert" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span><strong>Anyone with the link can create an account.</strong> Turn self-signup off if your engineers already have accounts.</span><button type="button" class="btn btn-sm btn-primary" onclick="window.turnSignupOff()">Turn off</button></div>');
+      root.insertAdjacentHTML('beforeend', '<div class="lg-set-alert" role="alert"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span><strong>Anyone with the link can create an account.</strong> Turn self-signup off if your engineers already have accounts.</span><button type="button" class="btn btn-sm btn-primary" onclick="window.turnSignupOff()">Turn off</button></div>');
     }
     const used = new Set();
     const item = (key, icon, title, line, onclick) => '<button type="button" data-cat="' + key + '" onclick="' + onclick + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span><strong>' + title + '</strong><small>' + line + '</small></span></button>';
@@ -114,7 +149,7 @@
     root.append(nav, main);
     const out = document.createElement('div');
     out.appendChild(root);
-    setTimeout(() => window.pickSetting(window.settingsCategory), 0);
+    setTimeout(() => { window.pickSetting(window.settingsCategory); followAccounts(); }, 0);
     return out.innerHTML;
   };
 })();
@@ -124,7 +159,11 @@
   const watch = () => {
     const view = document.getElementById('adminMainView');
     if (!view) return;
-    const sync = () => document.documentElement.classList.toggle('lg-settings-full', view.style.display !== 'none' && !!view.querySelector('.lg-settings'));
+    const sync = () => {
+      const inside = view.style.display !== 'none' && !!view.querySelector('.lg-settings');
+      document.documentElement.classList.toggle('lg-settings-full', inside);
+      if (!inside) window.settingsCategory = '';
+    };
     new MutationObserver(sync).observe(view, { attributes: true, attributeFilter: ['style'], childList: true });
     sync();
   };

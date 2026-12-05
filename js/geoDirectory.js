@@ -341,6 +341,25 @@
 
     setBaseEngineer(id) { this.headEngineerId = id || null; this.origin = null; this.sortBy = 'near'; this.renderModal(); }
 
+    straightKm(schoolLat, schoolLng) {
+      const o = this.getOrigin();
+      if (!o.set) return null;
+      const R = 6371;
+      const dLat = (schoolLat - o.lat) * Math.PI / 180;
+      const dLon = (schoolLng - o.lng) * Math.PI / 180;
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(o.lat * Math.PI / 180) * Math.cos(schoolLat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    /** Back to measuring from the saved base (after measuring from a chosen school). */
+    handleOriginChange() {
+      this.cardLimit = 60;
+      this.origin = null;
+      this.noteMsg = '';
+      this.gpsStatus = '';
+      this.renderModal();
+    }
+
     /** Road-distance factor (set by the Reporting Head in Settings; default 1.35). */
     roadFactor() { return window.appSettings ? window.appSettings.roadFactor() : 1.35; }
 

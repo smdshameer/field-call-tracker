@@ -1,6 +1,6 @@
 /**
  * Layout helpers for the "field ledger" design (css/ledger.css):
- * - phones: a bottom bar with Calls, Map, Add, Route and Report (Team plan for the Reporting Head); the menu is at the top left
+ * - phones: a bottom bar that differs for engineers and the Reporting Head; the logo goes back to the calls, the menu is at the top left
  * - laptops/PCs (1200 px and up): the side menu stays open on the left
  * All buttons call the same functions as the existing top-bar and menu buttons.
  */
@@ -11,24 +11,80 @@
     const b = document.getElementById('topNavAddCallBtn');
     if (b) b.click();
   }
-  function scrollToCalls() {
-    const t = document.querySelector('#fieldEngineerMainView .table-card') || document.querySelector('.table-card');
-    if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  // the company logo is the way back to the calls (the bottom bar has no Calls button)
+  function showCalls() {
+    if (typeof window.showMainCallsDashboard === 'function') window.showMainCallsDashboard();
+    window.scrollTo(0, 0);
   }
+
+  const isHead = () => !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
+  const call = (name) => () => { if (typeof window[name] === 'function') window[name](); };
+
+  /** Ask before making the Excel file; engineers can also share the day's text on WhatsApp. */
+  function askReport() {
+    document.getElementById('lgReportAsk')?.remove();
+    const head = isHead();
+    const overlay = document.createElement('div');
+    overlay.id = 'lgReportAsk';
+    overlay.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="lgReportTitle">'
+      + '<h2 id="lgReportTitle">' + (head ? 'Download the Excel report?' : 'Download your daily report?') + '</h2>'
+      + '<p>' + (head ? 'An Excel file of all call records will be saved to this device.' : 'An Excel file of your calls will be saved to this device.') + '</p>'
+      + '<button type="button" class="btn btn-primary" data-do="download"><i class="fas fa-file-excel" aria-hidden="true"></i> Yes, download</button>'
+      + (head ? '' : '<button type="button" class="btn btn-outline" data-do="share"><i class="fab fa-whatsapp" aria-hidden="true"></i> Share as WhatsApp text</button>')
+      + '<button type="button" class="btn btn-outline" data-do="cancel">Cancel</button></div>';
+    overlay.addEventListener('click', async (e) => {
+      const button = e.target.closest('button');
+      if (!button) { if (e.target === overlay) overlay.remove(); return; }
+      if (button.dataset.do === 'download') {
+        button.disabled = true;
+        button.textContent = 'Preparing the file...';
+        try { await window.exportDailyCallsExcel(); } finally { overlay.remove(); }
+        return;
+      }
+      overlay.remove();
+      if (button.dataset.do === 'share') window.openShareModal();
+    });
+    overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') overlay.remove(); });
+    document.body.appendChild(overlay);
+    overlay.querySelector('button').focus();
+  }
+
+  // [class, icon, label, action]; "Add call" stays in the middle for everyone
+  const ADD = ['lg-add', 'fa-plus', 'Add call', openAdd];
+  const CONTACTS = ['lg-contacts', 'fa-address-book', 'Contacts', call('openHmContacts')];
+  const BARS = {
+    engineer: [CONTACTS,
+      ['lg-map', 'fa-map-location-dot', 'Map search', call('openTnSchoolGeoDirectory')],
+      ADD,
+      ['lg-route', 'fa-route', 'Route', call('openRoutePlannerModal')],
+      ['lg-report', 'fa-paper-plane', 'Daily report', askReport]],
+    head: [CONTACTS,
+      ['lg-search', 'fa-magnifying-glass', 'Search', () => window.adminViews && window.adminViews.showSection('search')],
+      ADD,
+      ['lg-team', 'fa-people-arrows', 'Team plan', call('openTeamPlan')],
+      ['lg-report', 'fa-file-excel', 'Excel report', askReport]],
+  };
 
   function buildBottomBar() {
     if (document.getElementById('ledgerBottomBar')) return;
     const nav = document.createElement('nav');
     nav.id = 'ledgerBottomBar';
     nav.setAttribute('aria-label', 'Main');
-    const items = [
-      ['lg-calls', 'fa-list-check', 'Calls', scrollToCalls],
-      ['lg-map', 'fa-map-location-dot', 'Map', () => window.openTnSchoolGeoDirectory && window.openTnSchoolGeoDirectory()],
-      ['lg-add', 'fa-plus', 'Add call', openAdd],
-      ['lg-route', 'fa-route', 'Route', () => typeof window.openRoutePlannerModal === 'function' && window.openRoutePlannerModal()],
-      ['lg-last', 'fa-paper-plane', 'Report', () => { const open = isHead() ? window.openTeamPlan : window.openShareModal; if (open) open(); }],
-    ];
-    for (const [cls, icon, label, fn] of items) {
+    document.body.appendChild(nav);
+    // signing in or out changes the body class: the buttons depend on who is signed in
+    new MutationObserver(drawBar).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    drawBar();
+    const brand = document.querySelector('.navbar .brand-wrapper');
+    if (brand) brand.addEventListener('click', (e) => { if (!e.target.closest('button, #userDistrictBadge')) showCalls(); });
+  }
+
+  function drawBar() {
+    const nav = document.getElementById('ledgerBottomBar');
+    const role = isHead() ? 'head' : 'engineer';
+    if (!nav || nav.dataset.role === role) return;
+    nav.dataset.role = role;
+    nav.replaceChildren();
+    for (const [cls, icon, label, fn] of BARS[role]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = cls;
@@ -36,20 +92,7 @@
       b.addEventListener('click', fn);
       nav.appendChild(b);
     }
-    document.body.appendChild(nav);
-    // signing in or out changes the body class: the last button depends on who is signed in
-    new MutationObserver(syncRole).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    syncRole();
-  }
-
-  const isHead = () => !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
-  function syncRole() {
-    const b = document.querySelector('#ledgerBottomBar .lg-last');
-    if (!b) return;
-    const [icon, label] = isHead() ? ['fa-people-arrows', 'Team plan'] : ['fa-paper-plane', 'Report'];
-    if (b.textContent === label) return;
-    b.querySelector('i').className = 'fas ' + icon;
-    b.querySelector('span').textContent = label;
+    syncFeatures();
   }
 
   // switched-off features (App Settings) hide their bottom-bar button too
@@ -58,6 +101,7 @@
     const hide = (cls, off) => { const b = document.querySelector('#ledgerBottomBar .' + cls); if (b) b.style.visibility = off ? 'hidden' : ''; };
     hide('lg-map', root.classList.contains('feat-off-distanceFinder'));
     hide('lg-route', root.classList.contains('feat-off-routePlanner'));
+    hide('lg-contacts', !!(window.appSettings && !window.appSettings.contactsOn('hm')));
   }
 
   // ---- the side menu: a "Menu" header with a close button; on wide screens it can be hidden and shown ----

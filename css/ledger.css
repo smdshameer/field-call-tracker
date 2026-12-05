@@ -1458,3 +1458,12 @@ details.lg-sec[open] > summary { margin-bottom: 0.7rem; }
 .lg-note-box p { margin: 0.25rem 0 0; }
 .lg-note-box[hidden] { display: none; }
 .lg-note-tag { background: #fff7e3; color: #7a4d00; border: 1px solid #e8a317; }
+
+/* bottom bar "download the report?" pop-up: a sheet from the bottom */
+#lgReportAsk { position: fixed; inset: 0; z-index: 10060; display: flex; align-items: flex-end; justify-content: center; background: rgba(14, 19, 27, 0.55); }
+#lgReportAsk > div { display: flex; flex-direction: column; gap: 0.6rem; width: min(440px, 100%); padding: 1.1rem 1rem calc(1.1rem + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; background: var(--bg-card); color: var(--text-primary); }
+#lgReportAsk h2 { margin: 0; font-size: 1.15rem; }
+#lgReportAsk p { margin: 0 0 0.3rem; color: var(--text-secondary); font-size: 0.9rem; }
+#lgReportAsk .btn { min-height: 44px; justify-content: center; }
+.navbar .brand-icon, .navbar .brand-text-container { cursor: pointer; }
+#ledgerBottomBar button span { white-space: nowrap; }

@@ -156,57 +156,25 @@ class FieldCallDashboard {
       tableBody.innerHTML = tableHTML;
     }
 
-    // 2. Populate Ticket Category Summary Table
-    const categoryTableBody = document.getElementById('categorySummaryTableBody') || document.getElementById('techSummaryTableBody');
-    if (categoryTableBody) {
-      const catMap = {};
+    // 2. Calls by OEM (maker of the equipment, from the imported file), split into Smart Class and Hi-Tech Lab
+    const oemTableBody = document.getElementById('oemSummaryTableBody');
+    if (oemTableBody) {
+      const oems = new Map();
       calls.forEach(c => {
-        let cat = (c.category || 'TICKETING TOOL TICKET').trim().toUpperCase();
-
-        if (!catMap[cat]) {
-          catMap[cat] = { name: cat, total: 0, completed: 0 };
-        }
-        catMap[cat].total += 1;
-        if (norm(c.status) === 'completed') {
-          catMap[cat].completed += 1;
-        }
+        const name = String(c.oem || '').trim().toUpperCase() || 'NOT GIVEN';
+        const row = oems.get(name) || { name, smart: 0, hitech: 0, total: 0, completed: 0 };
+        row.total++;
+        if (c.labType === 'Smart Class') row.smart++;
+        if (c.labType === 'Hi-Tech Lab') row.hitech++;
+        if (norm(c.status) === 'completed') row.completed++;
+        oems.set(name, row);
       });
-
-      const catList = Object.values(catMap).sort((a, b) => b.total - a.total);
-
-      let catHTML = '';
-      catList.forEach(c => {
-        const rate = c.total > 0 ? Math.round((c.completed / c.total) * 100) : 0;
-        let pillColor = 'var(--status-pending-text)';
-        let pillBg = 'var(--status-pending-bg)';
-        if (rate >= 75) {
-          pillColor = 'var(--status-completed-text)';
-          pillBg = 'var(--status-completed-bg)';
-        } else if (rate >= 40) {
-          pillColor = 'var(--status-progress-text)';
-          pillBg = 'var(--status-progress-bg)';
-        } else {
-          pillColor = 'var(--status-incomplete-text)';
-          pillBg = 'var(--status-incomplete-bg)';
-        }
-
-        catHTML += `
-          <tr>
-            <td style="font-weight: 700; font-size: 0.73rem; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${c.name}">
-              ${c.name}
-            </td>
-            <td style="text-align: center; font-weight: 600;">${c.total}</td>
-            <td style="text-align: center; font-weight: 600; color: var(--status-completed-text);">${c.completed}</td>
-            <td style="text-align: center;">
-              <span class="badge" style="background: ${pillBg}; color: ${pillColor}; font-weight: 800; padding: 0.15rem 0.4rem; font-size: 0.72rem;">
-                ${rate}%
-              </span>
-            </td>
-          </tr>
-        `;
-      });
-
-      categoryTableBody.innerHTML = catHTML;
+      const safe = (t) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+      const num = (v) => '<td style="text-align: center; font-weight: 600;">' + v + '</td>';
+      oemTableBody.innerHTML = [...oems.values()].sort((a, b) => b.total - a.total).map(o =>
+        '<tr><td style="font-weight: 700; font-size: 0.73rem; overflow-wrap: anywhere;">' + safe(o.name) + '</td>' +
+        num(o.smart) + num(o.hitech) + num(o.total) +
+        '<td style="text-align: center; font-weight: 600; color: var(--status-completed-text);">' + o.completed + '</td></tr>').join('');
     }
 
     // 2. Render/Update Chart.js Doughnut Status Chart

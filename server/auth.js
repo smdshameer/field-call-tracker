@@ -17,7 +17,7 @@
 import { getSettings } from "./settingsStore.js";
 
 import { diffCalls } from "./activity.js";
-import { usesD1, readList, readOwners, readHead, readSince, updateList, appendActivity, loadActivity, exportEntries, replaceList } from "./store.js";
+import { usesD1, readList, readOwners, readHead, readSince, updateList, updateSome, readDistricts, readLoadRows, appendActivity, loadActivity, exportEntries, replaceList } from "./store.js";
 import { schoolCoords } from "./schoolgeo.js";
 import { cleanDefect, loadDefects, addDefects, removeDefect } from "./defects.js";
 import { extractPhotos, photoRefs, readPhoto, moveToDrive, photoStore } from "./photos.js";
@@ -262,8 +262,12 @@ async function afterSave(env, request, session, before, calls) {
     if (fresh.length && (await getSettings(env)).values.allocation.auto) {
       const users = await loadUsers(env);
       const geo = await schoolCoords(env, request.url);
-      const done = await updateList(env, (db, owners) => {
-        const given = autoOwnNew(fresh, db.calls, owners, users, districtKey, (u) => geo.get(String(u || "").trim()) || null);
+      const shared = fresh.filter((c) => coveringEngineers(users, c.district, districtKey).length > 1);
+      if (!shared.length) return;
+      const peers = usesD1(env) ? await readDistricts(env, [...new Set(shared.map((c) => c.district || ""))]) : null;
+      const change = (mutate) => (usesD1(env) ? updateSome(env, { ids: fresh.map((c) => c.id), keys: [] }, mutate) : updateList(env, mutate));
+      const done = await change((db, owners) => {
+        const given = autoOwnNew(fresh, peers || db.calls, owners, users, districtKey, (u) => geo.get(String(u || "").trim()) || null);
         // KV: the version stays as before, phones see the owners on their next full fetch of this same save
         return { given, skip: !usesD1(env) || !given.length, ownersChanged: true, touch: fresh.map((c) => c.id), owners };
       });
@@ -333,6 +337,7 @@ export async function handleAuthRoutes(request, env, url) {
         for (const [k, v] of Object.entries(entries)) await env.CALLS_KV.put(k, v);
         return J({ success: true, count: JSON.parse(entries.central_db_v2).calls.length });
       }
+      if (url.searchParams.get("compare") !== "1") return J({ success: true, store: "d1", entries });
       const calls = JSON.parse(entries.central_db_v2).calls;
       const kv = (await env.CALLS_KV.get("central_db_v2", { type: "json" })) || { calls: [] };
       const old = kv.calls;
@@ -560,9 +565,9 @@ export async function handleAuthRoutes(request, env, url) {
       // colleagues who share a district with the caller (the head gets every engineer): who can be given tickets
       const users = await loadUsers(env);
       const mine = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
-      const db = await readList(env);
+      const open = await readLoadRows(env);
       const owners = await readOwners(env);
-      const loads = loadsByEngineer(db.calls, owners, users, districtKey);   // open tickets per district key, worked out here: a phone cannot see a colleague's other districts
+      const loads = loadsByEngineer(open, owners, users, districtKey);   // open tickets per district key, worked out here: a phone cannot see a colleague's other districts
       const team = users.filter((u) => u.role === "FIELD_ENGINEER" && !u.disabled && (!mine || [u.district].concat(u.districts || []).some((d) => mine.has(districtKey(d)))))
         .map((u) => ({ id: u.id, name: u.name, empId: u.empId, homeGps: u.homeGps || "", districts: [...new Set([u.district].concat(u.districts || []).filter(Boolean))], load: loads[u.id] || {} }));
       return J({ success: true, team, schoolGps: (await schoolCoords(env, request.url)).size > 0 });
@@ -659,20 +664,34 @@ export async function handleAuthRoutes(request, env, url) {
       if (!body || !Array.isArray(body.ops)) return J({ success: false, error: "No changes in the request" }, 400);
       const keys = isHead ? null : districtKeys(session.district, await extraDistrictsOf(env, session.uid));
       const rules = { allowed: (d) => !keys || keys.has(districtKey(d)), districtKey, canDelete: isHead };
+      // D1: only the tickets named in the request are read and rewritten
+      const named = { ids: [], keys: [] };
+      for (const op of body.ops) {
+        const call = (op && op.op === "add" && op.call) || null;
+        const id = Number(call ? call.id : op && op.id), key = call ? call.clientKey : op && op.key;
+        if (Number.isSafeInteger(id) && id > 0) named.ids.push(id);
+        if (key) named.keys.push(String(key));
+      }
+      const d1 = usesD1(env);
+      const change = (mutate) => (d1 ? updateSome(env, named, mutate) : updateList(env, mutate));
       let stored;
       if (JSON.stringify(body.ops).includes('"data:')) {
-        const preview = applyChanges((await readList(env)).calls, structuredClone(body.ops), rules);
+        let current;
+        if (d1) await updateSome(env, named, (db) => { current = db; return { skip: true }; });
+        else current = await readList(env);
+        const preview = applyChanges(current.calls, structuredClone(body.ops), { ...rules, maxId: current.maxId });
         stored = (await extractPhotos(env, preview.calls)).done;
       }
       const users = await loadUsers(env);
-      const out = await updateList(env, async (db, owners) => {
-        const done = applyChanges(db.calls, structuredClone(body.ops), rules);
-        const fix = repairDuplicateIds(done.calls, owners, (uid, d) => coveringEngineers(users, d, districtKey).some((u) => u.id === uid));
+      const out = await change(async (db, owners) => {
+        const done = applyChanges(db.calls, structuredClone(body.ops), { ...rules, maxId: db.maxId });
+        // in D1 two tickets cannot share a number, so there is nothing to repair
+        const fix = d1 ? { calls: done.calls, repaired: 0, ownersChanged: false } : repairDuplicateIds(done.calls, owners, (uid, d) => coveringEngineers(users, d, districtKey).some((u) => u.id === uid));
         const photos = await extractPhotos(env, fix.calls, stored);
         return { calls: photos.calls, ownersChanged: fix.ownersChanged, renumbered: done.renumbered, refused: done.refused, missing: done.missing, repaired: fix.repaired, extracted: photos.extracted };
       });
       await afterSave(env, request, session, out.before, out.calls);
-      return J({ success: true, version: out.version, maxId: maxCallId(out.calls), renumbered: out.renumbered, refused: out.refused, missing: out.missing, repaired: out.repaired, extracted: out.extracted });
+      return J({ success: true, version: out.version, maxId: d1 ? out.maxId : maxCallId(out.calls), renumbered: out.renumbered, refused: out.refused, missing: out.missing, repaired: out.repaired, extracted: out.extracted });
     }
 
     if (p === "/api/calls") {

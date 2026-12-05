@@ -117,3 +117,11 @@ test("helpdesk export: Opening Date and the SLA column's marks are understood", 
   assert.equal(read("No SLA").slaStatus, "");
 });
 
+test("OEM and lab type come from their own columns", async () => {
+  const { imp } = await load();
+  const row = (type, oem) => ({ ID: 1, "School Name": "PUMS A", "UDISE Code": "33190100101", Description: "x", "Lab Type": type, OEM: oem });
+  const [sc] = imp.extractCallsFromRows([row("SC", "D-link")]);
+  const [ht] = imp.extractCallsFromRows([row("HT", "AVO")]);
+  assert.deepEqual([sc.labType, sc.oem, ht.labType, ht.oem], ["Smart Class", "D-LINK", "Hi-Tech Lab", "AVO"]);
+});
+

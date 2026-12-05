@@ -1138,25 +1138,26 @@
         </div>
       </div>
 
-      <!-- 3. Right Side: Ticket Category Summary -->
+      <!-- 3. Right Side: calls by equipment maker -->
       <div class="panel">
         <div class="panel-header">
           <div class="panel-title">
             <i class="fas fa-layer-group" style="color: var(--primary);"></i>
-            <span>Calls by category</span>
+            <span>Calls by OEM</span>
           </div>
         </div>
         <div style="overflow-x: auto; width: 100%;">
           <table class="summary-table">
             <thead>
               <tr>
-                <th>Call Category</th>
+                <th>OEM</th>
+                <th style="text-align: center;" title="Smart Class">Smart</th>
+                <th style="text-align: center;" title="Hi-Tech Lab">Hi-Tech</th>
                 <th style="text-align: center;">Total</th>
                 <th style="text-align: center;">Done</th>
-                <th style="text-align: center;">Rate</th>
               </tr>
             </thead>
-            <tbody id="categorySummaryTableBody">
+            <tbody id="oemSummaryTableBody">
               <!-- Rendered dynamically via dashboard.js -->
             </tbody>
           </table>
@@ -2073,9 +2074,9 @@
   <script src="js/app.js?v=121.1"></script>
   <script src="js/tracker.js?v=2.9"></script>
   <script src="js/headReview.js?v=3"></script>
-  <script src="js/dashboard.js?v=2.7.fuel"></script>
+  <script src="js/dashboard.js?v=2.7.fuelo"></script>
   <script src="js/export.js?v=3.0"></script>
-  <script src="js/import.js?v=3.2"></script>
+  <script src="js/import.js?v=3.3"></script>
   <script src="js/routePlanner.js?v=120.0p"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>
@@ -2578,29 +2579,6 @@
               '<span style="font-weight:700;font-size:0.75rem;">' + pct + '%</span></td></tr>';
           });
           blockBody.innerHTML = bhtml;
-        }
-
-        // 3. Check if category summary is empty
-        var catBody = document.getElementById('categorySummaryTableBody') || document.getElementById('techSummaryTableBody');
-        if (catBody && catBody.children.length === 0) {
-          console.log('[FALLBACK] Category summary empty — rendering');
-          var catMap = {};
-          calls.forEach(function(c) {
-            var cat = (c.category || 'TICKETING TOOL TICKET').trim().toUpperCase();
-            if (!catMap[cat]) catMap[cat] = { name: cat, total: 0, completed: 0 };
-            catMap[cat].total++;
-            if (c.status === 'Completed') catMap[cat].completed++;
-          });
-          var catList = Object.keys(catMap).map(function(k) { return catMap[k]; }).sort(function(a,b) { return b.total - a.total; });
-          var chtml = '';
-          catList.forEach(function(c) {
-            var rate = c.total > 0 ? Math.round((c.completed / c.total) * 100) : 0;
-            chtml += '<tr><td style="font-weight:700;font-size:0.73rem;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + c.name + '">' + c.name + '</td>' +
-              '<td style="text-align:center;font-weight:600;">' + c.total + '</td>' +
-              '<td style="text-align:center;font-weight:600;color:var(--status-completed-text);">' + c.completed + '</td>' +
-              '<td style="text-align:center;font-weight:700;">' + rate + '%</td></tr>';
-          });
-          catBody.innerHTML = chtml;
         }
 
         // 3.5 Render Chart.js Doughnut Status Chart (Center Ellipse)

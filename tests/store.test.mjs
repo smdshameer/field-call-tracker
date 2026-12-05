@@ -111,10 +111,10 @@ test("backup and restore use the D1 tickets, and phones download the restored li
 test("the admin check compares the copy with KV, and D1 can be written back to KV", async () => {
   const s = await server([ticket(1, "Salem")]);
   const admin = async (path, method = "GET") => (await s.raw(path, { method, headers: { "X-Seed-Secret": "seed" } })).json();
-  const check = await admin("/api/admin/tickets");
+  const check = await admin("/api/admin/tickets?compare=1");
   assert.deepEqual([check.store, check.count, check.kvCount, check.different, check.copiedKvVersion, check.kvVersion], ["d1", 1, 1, 0, 40, 40]);
   await s.changes("h", set(1, "Salem", { status: "Completed" }));
-  assert.equal((await admin("/api/admin/tickets")).different, 1);
+  assert.equal((await admin("/api/admin/tickets?compare=1")).different, 1);
   await admin("/api/admin/tickets/to-kv", "POST");
   assert.equal(JSON.parse(s.m.get("central_db_v2")).calls[0].status, "Completed");
   assert.equal((await s.raw("/api/admin/tickets", {})).status, 403);
@@ -125,4 +125,25 @@ test("thousands of tickets are copied and saved", async () => {
   assert.equal((await s.as("h", "/api/calls")).calls.length, 3000);
   await s.changes("h", set(1500, "Salem", { status: "Completed" }));
   assert.equal((await s.calls()).length, 3000);
+});
+
+test("a save reads only its own tickets, yet numbers, order and repeats stay right", async () => {
+  const s = await server([ticket(7, "Salem"), ticket(3, "Salem", { clientKey: "old" })]);
+  await s.as("h", "/api/calls");
+  const added = await s.changes("h", { op: "add", call: ticket(3, "Salem", { clientKey: "n1" }) }, { op: "add", call: ticket(0, "Salem", { clientKey: "n2" }) });
+  assert.deepEqual(added.renumbered, { n1: 8, n2: 9 });
+  assert.equal(added.maxId, 9);
+  assert.deepEqual((await s.calls()).map((c) => c.id), [9, 8, 7, 3]);
+  const again = await s.changes("h", { op: "add", call: ticket(3, "Salem", { clientKey: "n1", note: "sent twice" }) });
+  assert.equal(again.renumbered.n1, 8);
+  await s.changes("h", { op: "set", id: 999, key: "old", district: "Salem", set: { status: "Completed" } });
+  const calls = await s.calls();
+  assert.equal(calls.length, 4);
+  assert.equal(calls.find((c) => c.id === 3).status, "Completed");
+  assert.equal(calls.find((c) => c.id === 8).note, "sent twice");
+  // a deleted ticket's number can be used again
+  await s.changes("h", { op: "del", id: 9, district: "Salem" });
+  await s.changes("h", { op: "add", call: ticket(9, "Salem", { clientKey: "n3" }) });
+  assert.equal((await s.calls()).find((c) => c.id === 9).clientKey, "n3");
+  assert.ok((await s.as("h", "/api/team")).success);
 });

@@ -125,13 +125,14 @@ export async function readHead(env) {
 export async function readSince(env, since) {
   const [meta, list] = await env.DB.batch([
     q(env, "SELECT key, v FROM meta"),
-    q(env, "SELECT id, deleted, data FROM tickets WHERE rev > ?1 ORDER BY pos DESC, id DESC", since),
+    q(env, "SELECT id, pos, deleted, data FROM tickets WHERE rev > ?1", since),
   ]);
   const m = Object.fromEntries(rows(meta).map((r) => [r.key, r.v]));
+  const found = rows(list).sort((a, b) => b.pos - a.pos || b.id - a.id);
   return {
     version: m.version, maxId: m.maxId, updatedAt: m.updatedAt,
-    changed: rows(list).filter((r) => !r.deleted).map((r) => JSON.parse(r.data)),
-    deleted: rows(list).filter((r) => r.deleted).map((r) => r.id),
+    changed: found.filter((r) => !r.deleted).map((r) => JSON.parse(r.data)),
+    deleted: found.filter((r) => r.deleted).map((r) => r.id),
   };
 }
 
@@ -151,15 +152,59 @@ export async function updateList(env, mutate) {
     await env.CALLS_KV.put(CALLS_KEY, JSON.stringify(next));
     return { ...out, version: next.version, updatedAt: next.updatedAt, before: db.calls };
   }
+  return commit(env, () => snapshot(env), mutate);
+}
+
+/** Only the tickets with these numbers or phone keys: a save then costs the same however long the list is (D1 only). */
+async function partial(env, ids, keys) {
+  await readMeta(env);
+  const pick = "SELECT id, pos, data FROM tickets WHERE deleted=0 AND ";
+  const [meta, byId, byKey, owners] = await env.DB.batch([
+    q(env, "SELECT key, v FROM meta"),
+    q(env, pick + "id IN (SELECT value FROM json_each(?1))", JSON.stringify(ids)),
+    q(env, pick + "json_extract(data, '$.clientKey') IN (SELECT value FROM json_each(?1))", JSON.stringify(keys)),
+    q(env, "SELECT value FROM docs WHERE key=?1", OWNERS),
+  ]);
+  const m = Object.fromEntries(rows(meta).map((r) => [r.key, r.v]));
+  const found = new Map(rows(byId).concat(rows(byKey)).map((r) => [r.id, r]));
+  const sorted = [...found.values()].sort((a, b) => b.pos - a.pos || b.id - a.id);
+  return {
+    db: { version: m.version, updatedAt: m.updatedAt, maxId: m.maxId, calls: sorted.map((r) => JSON.parse(r.data)) },
+    stored: new Map(sorted.map((r) => [r.id, r])),
+    owners: rows(owners).length ? JSON.parse(rows(owners)[0].value) : {},
+    top: (m.version + 1) * 100000,   // above every earlier position, without reading them
+    floorId: m.maxId,
+  };
+}
+
+/** Like updateList, but `mutate` sees only the named tickets (and db.maxId, the highest number in use). */
+export async function updateSome(env, { ids, keys }, mutate) {
+  return commit(env, () => partial(env, ids, keys), mutate);
+}
+
+/** Only what counting each engineer's open tickets needs, without parsing whole tickets. */
+export async function readLoadRows(env) {
+  if (!usesD1(env)) return (await kvList(env)).calls;
+  await readMeta(env);
+  return rows(await q(env, "SELECT id, district, json_extract(data, '$.status') AS status, json_extract(data, '$.ticketId') AS ticketId FROM tickets WHERE deleted=0").all());
+}
+
+/** Every ticket of these districts, spelled as the tickets spell them (D1 only). */
+export async function readDistricts(env, names) {
+  const r = await q(env, "SELECT data FROM tickets WHERE deleted=0 AND district IN (SELECT value FROM json_each(?1))", JSON.stringify(names)).all();
+  return rows(r).map((x) => JSON.parse(x.data));
+}
+
+async function commit(env, load, mutate) {
   for (let attempt = 1; ; attempt++) {
-    const { db, stored, owners } = await snapshot(env);
+    const { db, stored, owners, top: base, floorId = 0 } = await load();
     const out = await mutate(db, owners);
     if (out.skip) return { ...out, version: db.version, before: db.calls };
     const calls = numbered(out.calls || db.calls);
     const version = db.version + 1, updatedAt = Date.now();
     const touch = new Set((out.touch || []).map(Number));
     // new tickets sit above the stored ones, keeping their order
-    let top = [...stored.values()].reduce((m, r) => Math.max(m, r.pos), 0) + calls.filter((c) => !stored.has(Number(c.id))).length;
+    let top = (base ?? [...stored.values()].reduce((m, r) => Math.max(m, r.pos), 0)) + calls.filter((c) => !stored.has(Number(c.id))).length;
     const items = [], kept = new Set();
     for (const c of calls) {
       const id = Number(c.id), old = stored.get(id), data = JSON.stringify(c);
@@ -175,7 +220,7 @@ export async function updateList(env, mutate) {
         ...(gone.length ? [q(env, "UPDATE tickets SET deleted=1, rev=?1, data='{}' WHERE id IN (SELECT value FROM json_each(?2))", version, JSON.stringify(gone))] : []),
         ...(out.ownersChanged ? [setDoc(env, OWNERS, owners)] : []),
         setMeta(env, "version", version),
-        setMeta(env, "maxId", maxId(calls)),
+        setMeta(env, "maxId", Math.max(floorId, maxId(calls))),
         setMeta(env, "updatedAt", updatedAt),
       ]);
     } catch (e) {
@@ -183,7 +228,7 @@ export async function updateList(env, mutate) {
       await new Promise((r) => setTimeout(r, Math.random() * 40 * attempt));
       continue;
     }
-    return { ...out, calls, version, updatedAt, before: db.calls };
+    return { ...out, calls, version, updatedAt, before: db.calls, maxId: Math.max(floorId, maxId(calls)) };
   }
 }
 

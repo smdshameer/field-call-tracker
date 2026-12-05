@@ -418,7 +418,9 @@ class WeeklyCallImporter {
       const hasValidSchool = schoolName && schoolName.trim().length > 3 && !isHeaderOrSummary(schoolName) && !schoolName.toLowerCase().includes('legend');
 
       const isDownReport = !isClosedTicket && (downStatus ? downStatus.toUpperCase().includes('DOWN') : (labId && !ticketId));
-      const labKind = /_HL\d*$/i.test(labId) ? 'Hi-Tech Lab' : /_SC\d*$/i.test(labId) ? 'Smart Class' : '';
+      const labCode = labId || getVal(['labcode']);
+      const labKind = /_HL\d*$/i.test(labCode) || /^(ht|hl|hi-?tech.*)$/i.test(schoolType) ? 'Hi-Tech Lab' : /_SC\d*$/i.test(labCode) || /^(sc|smart.*)$/i.test(schoolType) ? 'Smart Class' : '';
+      const oem = getVal(['oem', 'nameoftheoem', 'oemname']).toUpperCase().replace(/\s+/g, ' ');
       const categoryText = rawCategory ? rawCategory : 'TICKETING TOOL TICKET';
 
       if (hasValidUdise || hasValidSchool) {
@@ -437,6 +439,7 @@ class WeeklyCallImporter {
           status: isClosedTicket ? 'Completed' : isDownReport ? '🔴 Down / Awaiting Visit' : 'Not Started',
           ticketId: ticketId || '',
           labType: labKind,
+          oem: oem,
           dateClosed: closedIso,
           ticketRaisedOn: finalTicketRaisedOn || localToday(),
           ageDays: finalAgeDays !== null ? finalAgeDays : 1,

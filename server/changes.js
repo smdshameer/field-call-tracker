@@ -16,10 +16,10 @@ function find(list, op, districtKey) {
 const fieldsOf = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => !SERVER_FIELDS.includes(k)));
 
 /** Returns a new list. `allowed(district)` says whether this person may touch tickets of that district. */
-export function applyChanges(existing, ops, { allowed, districtKey, canDelete }) {
+export function applyChanges(existing, ops, { allowed, districtKey, canDelete, maxId: highest }) {
   const calls = existing.slice();
   const renumbered = {};
-  let refused = 0, missing = 0, maxId = maxCallId(calls);
+  let refused = 0, missing = 0, maxId = Math.max(maxCallId(calls), highest || 0);   // `existing` may be only part of the list
 
   const update = (i, set) => {
     const next = { ...calls[i], ...fieldsOf(set) };

@@ -4,5 +4,7 @@ CREATE INDEX IF NOT EXISTS tickets_rev ON tickets (rev);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, v INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS docs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL);
+-- finds a ticket by the key its phone gave it without reading the others
+CREATE INDEX IF NOT EXISTS tickets_key ON tickets (json_extract(data, '$.clientKey'));
 -- a write that was worked out from an out-of-date list tries to put NULL here, which cancels its whole batch
 CREATE TABLE IF NOT EXISTS guard (x INTEGER NOT NULL);

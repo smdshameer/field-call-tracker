@@ -301,6 +301,13 @@ html.lg-settings-full body #adminMainView .admin-blue-banner button { background
 #adminMainView .lg-settings .lg-set-pane table:not(.lg-set-alloc) td:last-child::before { display: none; }
 #adminMainView .lg-settings .lg-set-pane table:not(.lg-set-alloc) td:last-child .btn { flex: 1 1 auto; min-height: 36px; margin: 0 !important; }
 #adminMainView .lg-settings .lg-set-pane table tr.lg-note { display: block; }
+/* backup copies: one line each */
+#adminMainView .lg-settings .lg-set-pane[data-cat="backups"] table tbody { grid-template-columns: minmax(0, 1fr); gap: 0; }
+#adminMainView .lg-settings .lg-set-pane[data-cat="backups"] table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; padding: 0.5rem 0; background: transparent; border: 0 !important; border-top: 1px solid var(--border-color) !important; border-radius: 0; }
+#adminMainView .lg-settings .lg-set-pane[data-cat="backups"] table td:first-child { flex: 1 1 200px; }
+#adminMainView .lg-settings .lg-set-pane[data-cat="backups"] table td[data-label]::before { display: none; }
+#adminMainView .lg-settings .lg-set-pane[data-cat="backups"] table td:last-child { display: block; flex: none; margin-left: auto; padding-top: 0 !important; border-top: 0 !important; }
+.lg-set-pane[data-cat="history"] .lg-set-card > div > div:first-child { border-top: 0 !important; }
 /* base locations of shared districts: name and base, then the box and its buttons */
 #adminMainView .lg-settings table.lg-set-alloc, #adminMainView .lg-settings .lg-set-alloc tbody { display: block; width: 100%; min-width: 0 !important; }
 #adminMainView .lg-settings .lg-set-alloc tr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.6rem 0; border-top: 1px solid var(--border-color); }

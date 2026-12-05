@@ -41,6 +41,7 @@
       const pane = root.querySelector('.lg-set-pane[data-cat="' + b.dataset.cat + '"]');
       b.hidden = !!q && !(b.textContent + ' ' + (pane ? pane.textContent : '')).toLowerCase().includes(q);
     });
+    root.querySelectorAll('.lg-set-group').forEach((g) => { g.hidden = !!q; });
   };
 
   window.findEngineer = (text) => {
@@ -79,7 +80,7 @@
     const nav = document.createElement('nav');
     nav.className = 'lg-set-nav';
     nav.setAttribute('aria-label', 'Settings');
-    nav.innerHTML = '<input type="search" class="form-control" placeholder="Find a setting" aria-label="Find a setting" oninput="window.findSetting(this.value)">';
+    nav.innerHTML = '<input type="search" class="form-control" placeholder="Find a setting" aria-label="Find a setting" oninput="window.findSetting(this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault(); const b=[...this.parentNode.querySelectorAll(\'[data-cat]\')].find(x=>!x.hidden); if(b) b.click();}">';
     const main = document.createElement('div');
     main.className = 'lg-set-main';
     main.innerHTML = '<button type="button" class="btn btn-outline btn-sm lg-set-back" onclick="window.pickSetting(\'\')"><i class="fas fa-arrow-left"></i> All settings</button>';
@@ -89,10 +90,14 @@
     }
     const used = new Set();
     const item = (key, icon, title, line, onclick) => '<button type="button" data-cat="' + key + '" onclick="' + onclick + '"><i class="fas ' + icon + '" aria-hidden="true"></i><span><strong>' + title + '</strong><small>' + line + '</small></span></button>';
+    const GROUPS = { accounts: 'People and access', distance: 'Work', photos: 'Data' };
+    const oemItem = () => nav.insertAdjacentHTML('beforeend', item('oem', 'fa-industry', 'OEM handling', 'Our team or the vendor, basic test lists', 'window.openOemRules()'));
     for (const [key, icon, title, line, head] of CATS) {
       const card = cards.find((c) => !used.has(c) && heading(c).startsWith(head));
       if (!card) continue;
       used.add(card);
+      if (key === 'photos') oemItem();
+      if (GROUPS[key]) nav.insertAdjacentHTML('beforeend', '<div class="lg-set-group">' + GROUPS[key] + '</div>');
       nav.insertAdjacentHTML('beforeend', item(key, icon, title, line, "window.pickSetting('" + key + "')"));
       const pane = document.createElement('section');
       pane.className = 'lg-set-pane';
@@ -101,7 +106,7 @@
       pane.appendChild(card);
       main.appendChild(pane);
     }
-    nav.insertAdjacentHTML('beforeend', item('oem', 'fa-industry', 'OEM handling', 'Our team or the vendor, basic test lists', 'window.openOemRules()'));
+    if (!nav.querySelector('[data-cat="oem"]')) oemItem();
 
     // the Save bar, the "last changed" line and anything not recognised
     const rest = cards.filter((c) => !used.has(c));

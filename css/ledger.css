@@ -200,6 +200,28 @@ button, input, select, textarea { font-family: inherit !important; }
 }
 /* who handles a ticket (js/oemRules.js) */
 .lg-vendor-tag { font-weight: 700; font-size: 0.68rem; background: #e8a317 !important; color: #1c2430 !important; }
+/* App settings, laid out like Windows Settings (js/settingsLayout.js) */
+.lg-settings { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.lg-set-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 86px; max-height: calc(100vh - 100px); overflow-y: auto; }
+.lg-set-nav input { margin-bottom: 0.5rem; flex: none; }
+.lg-set-nav button { display: flex; gap: 0.75rem; align-items: center; text-align: left; flex: none; min-height: 48px; padding: 0.45rem 0.7rem; border: 0; border-radius: 8px; background: transparent; color: var(--text-primary); font: inherit; cursor: pointer; }
+.lg-set-nav button[hidden], .lg-set-pane[hidden], .lg-set-save[hidden] { display: none !important; }
+.lg-set-nav button:hover { background: var(--bg-card); }
+.lg-set-nav button[aria-current="true"] { background: var(--bg-card); box-shadow: inset 4px 0 0 #1565d8; }
+.lg-set-nav i { width: 1.4rem; text-align: center; color: #1565d8; font-size: 1.05rem; }
+.lg-set-nav strong { display: block; font-size: 0.86rem; }
+.lg-set-nav small { display: block; font-size: 0.72rem; color: var(--text-muted); line-height: 1.3; }
+.lg-set-main h3 { margin: 0 0 0.75rem; font-size: 1.3rem; }
+.lg-set-back { display: none !important; margin-bottom: 0.75rem; }
+@media (min-width: 768px) { .lg-set-pane[data-cat="accounts"] th, .lg-set-pane[data-cat="accounts"] td { padding-left: 0.4rem !important; padding-right: 0.4rem !important; } .lg-set-pane[data-cat="accounts"] td .btn { margin: 2px 0; } .lg-set-pane[data-cat="accounts"] td:last-child { white-space: normal !important; min-width: 150px; } }
+@media (max-width: 767px) {
+  .lg-settings { grid-template-columns: minmax(0, 1fr); }
+  .lg-set-nav { position: static; max-height: none; }
+  .lg-set-nav button { background: var(--bg-card); }
+  .lg-set-nav button[aria-current="true"] { box-shadow: none; }
+  .lg-settings:not(.is-open) .lg-set-main, .lg-settings.is-open .lg-set-nav { display: none; }
+  .lg-set-back { display: inline-flex !important; }
+}
 /* import preview: the global fixed last column painted over the pop-up's buttons */
 #importPreviewContainer { position: relative; isolation: isolate; }
 #importPreviewContainer .data-table td:last-child { position: static !important; box-shadow: none !important; }

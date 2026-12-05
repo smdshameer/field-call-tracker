@@ -679,7 +679,7 @@
       const hist = (S.meta.history || []).slice(0, 5).map(h => '<div style="font-size: 0.78rem; padding: 0.35rem 0; border-top: 1px solid var(--border-color, #f1f5f9);"><strong>' + h.byName + '</strong> &middot; ' + new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (h.reset ? ' &middot; <em>reset to standard values</em>' : '') +
         '<div style="color: var(--text-muted, #64748b);">' + h.diff.map(d => (labels[d.key] || d.key) + ': ' + show(d.from) + ' to ' + show(d.to)).join(' &middot; ') + '</div></div>').join('');
 
-      return '<div style="max-width: 860px;">' +
+      const page = '<div style="max-width: 860px;">' +
         card('Distance and travel', 'Used for every distance, conveyance amount and the daily target.',
           row('Road-distance factor', 'Estimated road km = straight-line km times this number. Raise it if estimates run low. Exact road distances (the button in the finder) ignore it.', num('setRoadFactor', v.distance.roadFactor, 1, 2.5, 0.05)) +
           row('Conveyance rate per km (Rs)', 'Used for engineers who have not set their own rate in their profile. Distances themselves are always measured from each engineer\'s base location on the map (see Engineer accounts below).', num('setRate', v.distance.ratePerKm, 0, 100, 0.5)) +
@@ -730,6 +730,7 @@
         '<div style="font-size: 0.78rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">' + (S.meta.updatedAt ? 'Last changed by <strong>' + S.meta.updatedBy + '</strong> on ' + new Date(S.meta.updatedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'No changes yet: standard values are in use.') + ' Engineers get new settings when they next open the app or return to it.</div>' +
         (hist ? '<div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color, #e2e8f0); border-radius: 14px; padding: 0.75rem 1.25rem;"><div style="font-weight: 800; font-size: 0.85rem; margin-bottom: 0.25rem;">Recent changes</div>' + hist + '</div>' : '') +
         '</div>';
+      return window.settingsLayout ? window.settingsLayout(page) : page;   // categories like Windows Settings
     }
 
     /** Excel: one sheet of engineers, one sheet of the schools (with ticket counts) each engineer handles. */

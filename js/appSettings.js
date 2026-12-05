@@ -23,7 +23,7 @@
       this.loaded = false;
       this._lastLoad = 0;
       this._css();
-      window.addEventListener('focus', () => { if (Date.now() - this._lastLoad > 60000) this.load(); });
+      window.addEventListener('focus', () => { if (document.body.classList.contains('auth-active')) this.loadPublic(); if (Date.now() - this._lastLoad > 60000) this.load(); });
       this.pub = { allowSignup: false, minPasswordLength: 8 };
       setTimeout(() => this.load(), 0);   // page reload with a saved session
       this.loadPublic();
@@ -38,7 +38,7 @@
       st.textContent =
         'html.feat-off-routePlanner #topNavRouteBtn' + OVER + ', html.feat-off-routePlanner #routePlannerBtn' + OVER + ', html.feat-off-routePlanner [onclick*="openRoutePlannerModal"]' + OVER + '{display:none!important}' +
         'html.rep-off [onclick*="\'hm-report\'"], html.rep-off [onclick*="\'gps-report\'"], html.rep-off [onclick*="\'report\'"], html.rep-off [onclick*="reportNoAi"]{display:none!important}' +
-        'html.signup-off .auth-signup-btn, html.signup-off [onclick*="openFbSignupModal"]{display:none!important}' +
+        'html.signup-off .auth-signup-btn, html.signup-off .auth-signup-divider, html.signup-off [onclick*="openFbSignupModal"]{display:none!important}' +
         'html.feat-off-engineerImport #importCallsBtn' + OVER + ', html.feat-off-engineerImport [onclick*="importModalOverlay"]' + OVER + ', html.feat-off-engineerImport #importModalOverlay' + OVER + '{display:none!important}' +
         'html.feat-off-distanceFinder #topNavGeoBtn' + OVER + ', html.feat-off-distanceFinder #geoDirectoryBtn' + OVER + ', html.feat-off-distanceFinder [onclick*="openTnSchoolGeoDirectory"]' + OVER + '{display:none!important}';
       document.head.appendChild(st);

@@ -559,9 +559,12 @@ button[onclick^="window._slideSettingsTabHeader"] { display: none !important; }
 [data-theme="dark"] .auth-login-btn { color: #0e131b !important; }
 .auth-orb-1, .auth-orb-2, [class^="auth-orb"] { display: none !important; }
 #fullAuthPage { background: var(--bg-main) !important; background-image: none !important; }
-.auth-glass-container, .auth-card-section { box-shadow: var(--shadow-md) !important; backdrop-filter: none !important; }
+.auth-glass-container { box-shadow: var(--shadow-md) !important; backdrop-filter: none !important; }
+.auth-card-section { box-shadow: none !important; border: 0 !important; background: transparent !important; backdrop-filter: none !important; }
 .auth-input-wrapper:focus-within, .auth-input-control:focus { border-color: var(--lg-green) !important; box-shadow: 0 0 0 3px var(--lg-green-tint) !important; }
 #fullAuthPage span[style*="#1877f2"] { color: var(--lg-green) !important; }
+/* the name sits on the page background, not on the white card */
+#fullAuthPage h1 { color: var(--text-primary) !important; }
 #fullAuthPage a, .auth-link { color: var(--lg-green) !important; }
 
 /* ---------- Reporting Head (admin) pages: one green banner style, no gradients ---------- */

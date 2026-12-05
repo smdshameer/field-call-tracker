@@ -1478,7 +1478,7 @@
         const aiList = window.aiDirectory ? window.aiDirectory.aiFor(u) : [];
         const mainAi = aiList.find(x => x.ai.phone) || aiList[0];
         const aiLine = mainAi
-          ? '<div class="gd-sub" style="color:#047857;font-weight:700"><i class="fas fa-user-tie"></i> AI: ' + mainAi.ai.name + (mainAi.role === 'spoke' ? ' (visits from ' + (mainAi.ai.hubName || 'hub school') + ')' : mainAi.role === 'assigned' ? ' (assigned)' : '') + (mainAi.ai.phone ? '' : ' - no phone on file') + '</div>'
+          ? '<div class="gd-sub gd-ai-line" style="color:#047857;font-weight:700"><i class="fas fa-user-tie"></i> AI: ' + mainAi.ai.name + (mainAi.role === 'spoke' ? ' (visits from ' + (mainAi.ai.hubName || 'hub school') + ')' : mainAi.role === 'assigned' ? ' (assigned)' : '') + (mainAi.ai.phone ? '' : ' - no phone on file') + '</div>'
           : '';
         const aiExtra = aiList.filter(x => x.ai.phone).map(x => '<div class="gd-note" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;width:100%"><strong>' + x.ai.name + '</strong> ' + (x.role === 'hub' ? '(AI at this school)' : '(AI from ' + (x.ai.hubName || 'hub school') + ')') + ' ' + window.aiDirectory.telUrl(x.ai.phone).slice(7) + ' ' + this.aiButtons(x.ai.phone) + '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openTripForSchool(\'' + x.ai.id + '\', \'' + x.ai.hub + '\')"><i class="fas fa-route"></i> Plan this AI\'s visits</button></div>').join('');
         const head = window.authStore && window.authStore.isReportingHead();
@@ -1489,7 +1489,7 @@
           : '';
         const hmInfo = window.hmDirectory ? window.hmDirectory.hmFor(u) : null;
         const hmMsg = hmInfo ? window.hmDirectory.visitMessage({ schoolName: s.schoolName }) : '';
-        const callHm = hmInfo ? '<a class="gd-btn" href="' + window.hmDirectory.telUrl(hmInfo.phone) + '" title="Call the headmaster' + (hmInfo.name ? ': ' + hmInfo.name : '') + '"><i class="fas fa-user-graduate"></i> HM</a>' : '';
+        const callHm = hmInfo ? '<a class="gd-btn gd-quick" href="' + window.hmDirectory.telUrl(hmInfo.phone) + '" title="Call the headmaster' + (hmInfo.name ? ': ' + hmInfo.name : '') + '"><i class="fas fa-user-graduate"></i> HM</a>' : '';
         const hmExtra = hmInfo ? '<div class="gd-note" style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;width:100%"><strong>HM: ' + (hmInfo.name || 'Headmaster') + '</strong> ' + hmInfo.phone +
           ' <a class="gd-btn gd-primary" href="' + window.hmDirectory.telUrl(hmInfo.phone) + '"><i class="fas fa-phone"></i> Call</a>' +
           '<a class="gd-btn" target="_blank" rel="noopener" href="' + window.hmDirectory.whatsappUrl(hmInfo.phone, hmMsg) + '"><i class="fab fa-whatsapp"></i></a></div>' : '';
@@ -1503,7 +1503,16 @@
           (headUser ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'gps-fix\', \'' + u + '\')"><i class="fas fa-location-crosshairs"></i> Correct location</button>' + (dbRec && dbRec.gpsFix ? '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.removeGpsFix(\'' + u + '\')">Undo location correction</button>' : '')
                     : '<button type="button" class="gd-btn" onclick="window.tnGeoDirectory.openDataForm(\'gps-report\', \'' + u + '\')"><i class="fas fa-flag"></i> Wrong location</button>') +
           '</div>';
-        const callAi = mainAi && mainAi.ai.phone ? '<a class="gd-btn" href="' + window.aiDirectory.telUrl(mainAi.ai.phone) + '" title="Call the AI: ' + mainAi.ai.name + '"><i class="fas fa-phone"></i> AI</a>' : '';
+        const callAi = mainAi && mainAi.ai.phone ? '<a class="gd-btn gd-quick" href="' + window.aiDirectory.telUrl(mainAi.ai.phone) + '" title="Call the AI: ' + mainAi.ai.name + '"><i class="fas fa-phone"></i> AI</a>' : '';
+        // phones: headmaster and AI side by side, each with their name and buttons
+        const safe = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+        const person = (title, name, note, tel, wa) => '<div class="gd-person"><span>' + title + '</span><strong>' + safe(name) + '</strong>' + (note ? '<small>' + safe(note) + '</small>' : '') +
+          '<div class="gd-person-btns">' + (tel ? '<a class="gd-btn gd-primary" href="' + tel + '"><i class="fas fa-phone"></i> Call</a><a class="gd-btn" target="_blank" rel="noopener" href="' + wa + '" title="WhatsApp ' + title + '"><i class="fab fa-whatsapp"></i></a>' : (/^(Not on file|No AI listed)$/.test(name) ? '' : '<em>No number on file</em>')) + '</div></div>';
+        const people = '<div class="gd-people">' +
+          person('Headmaster (HM)', hmInfo ? hmInfo.name || 'Headmaster' : 'Not on file', '', hmInfo ? window.hmDirectory.telUrl(hmInfo.phone) : '', hmInfo ? window.hmDirectory.whatsappUrl(hmInfo.phone, hmMsg) : '') +
+          person('Instructor (AI)', mainAi ? mainAi.ai.name : 'No AI listed', mainAi && mainAi.role === 'spoke' ? 'Visits from ' + (mainAi.ai.hubName || 'hub school') : mainAi && mainAi.role === 'assigned' ? 'Assigned' : '',
+            mainAi && mainAi.ai.phone ? window.aiDirectory.telUrl(mainAi.ai.phone) : '', mainAi && mainAi.ai.phone ? window.aiDirectory.whatsappUrl(mainAi.ai.phone) : '') +
+          '</div>';
         return `
         <div class="gd-row">
           <div class="gd-dist">${hasGps ? (road === null ? `<span>no base</span>` : `<b>${road}</b><span>${rk.exact ? 'km road' : 'km est.'}</span>`) : `<span>no GPS</span>`}</div>
@@ -1513,6 +1522,7 @@
             ${aiLine}
             ${gpsTag}
           </div>
+          ${hmInfo || mainAi || docLoaded ? people : ''}
           ${callAi}
           ${callHm}
           ${noAiBtn}
@@ -1898,6 +1908,24 @@
         .gd-extra{display:none;width:100%;flex-wrap:wrap;gap:.4rem;padding:.4rem 0 .2rem 70px}
         .gd-extra.open{display:flex}
         .gd-note{width:100%;font-size:.74rem;color:var(--text-muted,#64748b)}
+        .gd-people{display:none}
+        @media(max-width:640px){
+          .gd-people{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem;width:100%}
+          .gd-person{display:flex;flex-direction:column;gap:2px;min-width:0;padding:.5rem;border:1px solid var(--border-color,#e2e8f0);border-radius:10px;background:var(--bg-card,#fff)}
+          .gd-person>span{font-size:.7rem;font-weight:800;color:var(--text-muted,#64748b)}
+          .gd-person strong{font-size:.84rem;line-height:1.25;overflow-wrap:anywhere}
+          .gd-person small{font-size:.72rem;color:var(--text-muted,#64748b);overflow-wrap:anywhere}
+          .gd-person-btns{display:flex;gap:.3rem;margin-top:auto;padding-top:.4rem}
+          .gd-person-btns .gd-btn{justify-content:center;min-height:38px}
+          .gd-person-btns .gd-primary{flex:1 1 auto;min-width:0}
+          .gd-person-btns .gd-btn:not(.gd-primary){flex:0 0 38px;padding-left:0;padding-right:0}
+          .gd-person-btns em{font-size:.75rem;font-style:normal;font-weight:700;color:#b45309;min-height:38px;display:flex;align-items:center}
+          .gd-row .gd-ai-line,.gd-row .gd-quick{display:none!important}
+          .gd-row .gd-main{flex:1 1 calc(100% - 80px)}
+          .gd-row>.gd-btn{justify-content:center;min-height:40px;flex:1 1 0}
+          .gd-row>.gd-btn.gd-icon{flex:0 0 44px}
+          .gd-extra{padding-left:0}
+        }
         .gd-empty{text-align:center;padding:2.5rem 1rem;color:var(--text-muted,#64748b)}
         .gd-empty i{font-size:2.2rem;color:#94a3b8;display:block;margin-bottom:.6rem}
         .gd-empty-t{font-weight:800;color:var(--text-primary,#0f172a);font-size:1rem;margin-bottom:.3rem}

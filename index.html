@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=123.7">
+  <link rel="stylesheet" href="css/ledger.css?v=123.8">
 </head>
 <body class="auth-active">
 
@@ -1856,7 +1856,7 @@
             <label class="form-label" for="excelFileInput">Select Excel / CSV File</label>
             <input type="file" id="excelFileInput" class="form-control" accept=".xlsx, .xls, .csv">
             <span style="font-size: 0.72rem; color: var(--text-muted);">
-              Supports column headers: School Name, UDISE Code, Block, Issue Description, Call Category, Contact No, Field Engineer.
+              Any column names: after choosing the file, check them under Match columns.
             </span>
           </div>
         </div>
@@ -1874,6 +1874,9 @@
 
         <!-- Status & Live Extraction Progress -->
         <div id="importStatusText" style="font-size: 0.82rem; font-weight: 700; color: var(--primary); margin-top: 0.5rem;"></div>
+
+        <!-- Which column of the file holds what (js/columnMap.js) -->
+        <div id="importColumnMap" style="display: none;"></div>
 
         <!-- Extracted Calls Preview Grid -->
         <div id="importPreviewContainer" style="display: none; margin-top: 1rem; max-height: 260px; overflow-y: auto; overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
@@ -2087,7 +2090,8 @@
   <script src="js/headReview.js?v=3"></script>
   <script src="js/dashboard.js?v=2.7.fuelos"></script>
   <script src="js/export.js?v=3.0"></script>
-  <script src="js/import.js?v=3.3"></script>
+  <script src="js/columnMap.js?v=1.0"></script>
+  <script src="js/import.js?v=3.4"></script>
   <script src="js/routePlanner.js?v=120.0p"></script>
   <script src="js/splitPlanner.js?v=1.2"></script>
   <script src="js/teamPlan.js?v=1.6"></script>

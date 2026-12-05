@@ -80,6 +80,9 @@ class WeeklyCallImporter {
 
   resetPreview() {
     this.parsedCalls = [];
+    this._sheets = [];
+    const map = document.getElementById('importColumnMap');
+    if (map) { map.replaceChildren(); map.style.display = 'none'; }
     const previewContainer = document.getElementById('importPreviewContainer');
     const confirmBtn = document.getElementById('confirmImportBtn');
     const statusText = document.getElementById('importStatusText');
@@ -91,6 +94,18 @@ class WeeklyCallImporter {
     if (statusText) statusText.textContent = '';
     if (excelInput) excelInput.value = '';
     if (ocrInput) ocrInput.value = '';
+  }
+
+  /** Read the ticked sheets with the chosen columns and show the preview. Runs again after every change. */
+  previewSheets() {
+    const used = (this._sheets || []).filter(s => s.use);
+    this._skipped = 0;
+    const parts = used.map(s => ({ name: s.name, calls: this.extractCallsFromRows(window.columnMap ? window.columnMap.apply(s.rows, s.headers, this._choices) : s.rows) }));
+    this._sheetSummary = parts.length > 1 ? parts.map(p => p.name + ' ' + p.calls.length).join(', ') : '';
+    this._leftOut = (this._sheets || []).filter(s => !s.use && s.unticked).map(s => s.name + ' (' + s.rows.length + ' rows)').join(', ');
+    this.applyParsedCalls(parts.reduce((all, p) => all.concat(p.calls), []));
+    const box = document.getElementById('importColumnMap');
+    if (box && window.columnMap) window.columnMap.render(box, this._sheets || [], this._choices, () => this.previewSheets());
   }
 
   async handleExcelFile(e) {
@@ -106,7 +121,7 @@ class WeeklyCallImporter {
 
       if (typeof XLSX === 'undefined' && window.loadLib) await window.loadLib('xlsx');
       if (typeof XLSX !== 'undefined') {
-        workbook = XLSX.read(data, { type: 'array' });
+        workbook = XLSX.read(data, { type: 'array', raw: /\.csv$/i.test(file.name || '') });
         
         const sheetResults = [];
         this._skipped = 0;
@@ -128,7 +143,8 @@ class WeeklyCallImporter {
           if (!Array.isArray(aoaRows) || aoaRows.length === 0) return;
 
           // Find row index that contains column headers
-          let headerRowIdx = 0;
+          const filled = aoaRows.slice(0, 10).map(r => (r || []).filter(v => String(v).trim() !== '').length);
+          let headerRowIdx = Math.max(0, filled.indexOf(Math.max(...filled)));
           for (let i = 0; i < Math.min(10, aoaRows.length); i++) {
             const rowArr = aoaRows[i];
             if (Array.isArray(rowArr)) {
@@ -142,30 +158,34 @@ class WeeklyCallImporter {
 
           // 2. Parse sheet starting from the detected header row index
           const jsonRows = XLSX.utils.sheet_to_json(worksheet, { range: headerRowIdx, defval: '' });
-          const candidateCalls = this.extractCallsFromRows(jsonRows);
-
-          // Score sheet by count of valid 11-digit UDISE codes starting with 33
-          const validUdiseCount = candidateCalls.filter(c => c.udise && String(c.udise).match(/^33\d{9}$/)).length;
-
-          // a ticket sheet says what is wrong or where the ticket stands; a list of schools or cameras does not
-          const ticketSheet = (aoaRows[headerRowIdx] || []).some(h => /ticket|complaint|issue|description|problem|fault|status|opened|openingdate|^title$/.test(String(h).toLowerCase().replace(/[^a-z]/g, '')));
-
-          sheetResults.push({ name: sheetName, calls: candidateCalls, valid: validUdiseCount, ticketSheet });
+          if (!jsonRows.length) return;
+          sheetResults.push({ name: sheetName, rows: jsonRows, headers: Object.keys(jsonRows[0]).filter(h => !/^__EMPTY/.test(h)) });
         });
 
-        // Every sheet that holds real tickets (valid UDISE codes) is imported; if none has any, fall back to the biggest sheet.
-        // Where some sheets are ticket sheets, the other lists (camera locations, engineer plans) are left out.
-        let chosen = sheetResults.filter(r => r.valid > 0);
+        // which sheets are ticked to begin with
+        const choices = window.columnMap ? window.columnMap.saved() : {};
+        const looked = sheetResults.map(sheet => {
+          const rows = window.columnMap ? window.columnMap.apply(sheet.rows, sheet.headers, choices) : sheet.rows;
+          const calls = this.extractCallsFromRows(rows);
+          // Score sheet by count of valid 11-digit UDISE codes starting with 33
+          const valid = calls.filter(c => c.udise && String(c.udise).match(/^33\d{9}$/)).length;
+          // a ticket sheet says what is wrong or where the ticket stands; a list of schools or cameras does not
+          const ticketSheet = sheet.headers.some(h => /ticket|complaint|issue|description|problem|fault|status|opened|openingdate|^title$/.test(String(h).toLowerCase().replace(/[^a-z]/g, '')));
+          return { sheet, calls: calls.length, valid, ticketSheet };
+        });
+        // Every sheet that holds real tickets (valid UDISE codes) is ticked; if none has any, the biggest sheet.
+        // Where some sheets are ticket sheets, the other lists (camera locations, engineer plans) are not.
+        let chosen = looked.filter(r => r.valid > 0);
         const tickets = chosen.filter(r => r.ticketSheet);
-        const leftOut = tickets.length ? chosen.filter(r => !r.ticketSheet) : [];
         if (tickets.length) chosen = tickets;
-        this._leftOut = leftOut.map(r => r.name + ' (' + r.calls.length + ' rows)').join(', ');
         if (!chosen.length) {
-          const best = sheetResults.slice().sort((a, b) => b.calls.length - a.calls.length)[0];
-          chosen = best && best.calls.length ? [best] : [];
+          const best = looked.slice().sort((a, b) => b.calls - a.calls || b.sheet.rows.length - a.sheet.rows.length)[0];
+          chosen = best ? [best] : [];
         }
-        this._sheetSummary = chosen.length > 1 ? chosen.map(r => r.name + ' ' + r.calls.length).join(', ') : '';
-        this.applyParsedCalls(chosen.reduce((all, r) => all.concat(r.calls), []));
+        looked.forEach(r => { r.sheet.use = chosen.includes(r); r.sheet.unticked = !r.sheet.use && r.valid > 0; });
+        this._sheets = sheetResults;
+        this._choices = choices;
+        this.previewSheets();
       } else {
         throw new Error('Excel parser library (XLSX) is not loaded.');
       }

@@ -160,8 +160,8 @@ button, input, select, textarea { font-family: inherit !important; }
 .drawer { border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg) !important; }
 .drawer-header { background: var(--bg-card) !important; }
 /* Smart Class / Hi-Tech Lab: the switch above the numbers and the tag on each ticket */
-.lg-lab-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 0.9rem; width: fit-content; max-width: 100%; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; }
-.lg-lab-switch button { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 700; font-size: 0.85rem; padding: 0.45rem 1rem; min-height: 40px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.lg-lab-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 0.9rem; width: 100%; box-sizing: border-box; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 999px; }
+.lg-lab-switch button { flex: 1; border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 700; font-size: 0.85rem; padding: 0.45rem 1rem; min-height: 40px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .lg-lab-switch button[aria-pressed="true"] { background: #1565d8; color: #fff; }
 .lg-lab-tag { font-weight: 700; font-size: 0.68rem; border: 1px solid currentColor !important; background: transparent !important; }
 .lg-lab-tag.is-smart { color: #8a5a00 !important; }

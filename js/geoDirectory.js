@@ -324,36 +324,17 @@
       return { set: false, isBase: true, label: 'your base is not set yet' };
     }
 
-    /** An engineer saves (p) or clears (null) their own base location on their profile (stored on the server). */
-    async saveBase(p) {
-      await window.authStore.updateProfile({ homeGps: p ? p.lat + ',' + p.lng : '' });
-    }
-
-    async saveBaseFromInput() {
-      const el = document.getElementById('geoBaseInput');
-      const p = this.parseLatLng(el ? el.value : '');
-      if (!p) { this.noteMsg = 'Could not read that. Paste coordinates like 10.8658, 79.7966, or a Google Maps link (in Google Maps: right-click your spot and click the numbers to copy).'; this.updateSchoolListUI(); return; }
-      try { await this.saveBase(p); this.origin = null; this.sortBy = 'near'; this.noteMsg = 'Your base location is saved. Distances are measured from it.'; }
-      catch (e) { this.noteMsg = e.message; }
-      this.renderModal();
-    }
-
-    /** Click the exact spot on a map: the engineer saves it as their base; the Reporting Head uses it one-off. */
+    /** A spot to measure from, this once. The saved base is only set in the engineer's Settings (or by the head in App settings). */
     async pickBaseOnMap() {
       if (!window.mapPicker) return;
-      const head = window.authStore && window.authStore.isReportingHead();
       const o = this.getOrigin();
       const near = this.selectedDistrict && this.selectedDistrict !== 'ALL' && this.schools
         ? this.schools.filter(s => s.district && s.district.toUpperCase() === this.selectedDistrict.toUpperCase() && s.lat !== null && s.lat !== undefined).map(s => ({ lat: s.lat, lng: s.lng, name: s.schoolName }))
         : [];
-      const p = await window.mapPicker.pick({ district: this.selectedDistrict && this.selectedDistrict !== 'ALL' ? this.selectedDistrict : '', lat: o.set ? o.lat : null, lng: o.set ? o.lng : null, title: head ? 'Pick the spot to measure from' : 'Pick your base location', schools: near });
+      const p = await window.mapPicker.pick({ district: this.selectedDistrict && this.selectedDistrict !== 'ALL' ? this.selectedDistrict : '', lat: o.set ? o.lat : null, lng: o.set ? o.lng : null, title: 'Pick the spot to measure from', schools: near });
       if (!p) return;
       this.showLocInput = false; this.gpsStatus = ''; this.pendingGps = null; this.stopGps();
-      if (head) { this.origin = { ...p, label: 'the spot picked on the map' }; }
-      else {
-        try { await this.saveBase(p); this.origin = null; this.noteMsg = 'Your base location is saved. Distances are measured from it.'; }
-        catch (e) { this.noteMsg = e.message; }
-      }
+      this.origin = { ...p, label: 'the spot picked on the map' };
       this.sortBy = 'near';
       this.renderModal();
     }
@@ -488,31 +469,11 @@
       const inp = document.getElementById('geoLocInput');
       const p = this.parseLatLng(inp ? inp.value : '');
       if (!p) { this.noteMsg = 'Could not read that. Paste coordinates like 10.8658, 79.7966 (Google Maps: right-click your spot and click the numbers to copy).'; this.renderModal(); return; }
-      const save = document.getElementById('geoLocSave');
-      if (save && save.checked && !save.disabled) { this.saveBase(p).then(() => { this.noteMsg = 'Saved as your base location.'; this.renderModal(); }).catch(e => { this.noteMsg = e.message; this.renderModal(); }); this.origin = null; }
-      else this.origin = { ...p, label: 'your typed location' };
+      this.origin = { ...p, label: 'your typed location' };
       this.showLocInput = false;
       this.sortBy = 'near';
       this.cardLimit = 60;
       this.noteMsg = '';
-      this.renderModal();
-    }
-
-    forgetSavedLocation() {
-      this.saveBase(null).then(() => this.renderModal()).catch(() => {});   // clear the saved base: a new one is asked for next
-      this.origin = null;
-      this.noteMsg = '';
-      this.renderModal();
-    }
-
-    handleOriginChange(val) {
-      this.cardLimit = 60;
-      if (val !== 'gps') this.stopGps();
-      if (val === 'type') { this.showLocInput = !this.showLocInput; this.renderModal(); return; }
-      if (val === 'gps') return this.useMyGps();
-      this.origin = null;   // 'home' = My base (the saved location of the engineer)
-      this.noteMsg = '';
-      this.gpsStatus = '';
       this.renderModal();
     }
 
@@ -1488,15 +1449,13 @@
       if (head) {
         const list = this.baseEngineers();
         return '<div style="' + box + '"><div style="font-weight:800">No field engineer base location for this district</div>' +
-          '<div style="font-size:.8rem;color:#92400e">Distances are measured from a field engineer\'s saved location on the map. Choose an engineer below, or save a base location for the engineer on the App Settings tab (Engineer accounts).</div>' +
+          '<div style="font-size:.8rem;color:#92400e">Distances are measured from a field engineer\'s saved location on the map. Choose an engineer below, or set the engineer\'s base in App settings > Engineers and passwords.</div>' +
           '<div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick a spot on the map</button></div>' +
           (list.length ? '<select id="geoBaseEngineer" onchange="window.tnGeoDirectory.setBaseEngineer(this.value)" style="' + inp + '"><option value="">Choose an engineer...</option>' + list.map(u => '<option value="' + u.id + '">' + u.name + (u.district ? ' - ' + u.district : '') + '</option>').join('') + '</select>' : '<div style="font-size:.8rem;font-weight:700">No engineer has saved a base location yet.</div>') + '</div>';
       }
-      return '<div style="' + box + '"><div style="font-weight:800">Set your base location</div>' +
-        '<div style="font-size:.8rem;color:#92400e">Distances are measured from your own location on the map: where you start your work. Pick it on the map (works on a PC too), or paste it from Google Maps.</div>' +
-        (this.noteMsg ? '<div style="color:#b91c1c;font-weight:700;font-size:.8rem">' + this.noteMsg + '</div>' : '') +
-        '<div><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.pickBaseOnMap()"><i class="fas fa-map-location-dot"></i> Pick my spot on the map</button></div>' +
-        '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><input id="geoBaseInput" placeholder="e.g. 10.8658, 79.7966" style="' + inp + '" onkeydown="if(event.key===\'Enter\')window.tnGeoDirectory.saveBaseFromInput()"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.saveBaseFromInput()">Save as my base</button></div></div>';
+      return '<div style="' + box + '"><div style="font-weight:800">Your base location is not set</div>' +
+        '<div style="font-size:.8rem;color:#92400e">Distances are measured from where you start your work. Set it once in Settings.</div>' +
+        '<div><button type="button" class="gd-btn gd-primary" onclick="window.openMyBaseSettings()"><i class="fas fa-gear"></i> Set it in Settings</button></div></div>';
     }
 
     renderSchoolCardsHtml(filteredSchools) {
@@ -2023,8 +1982,8 @@
             <button type="button" class="gd-btn" style="margin-left:auto" onclick="window.tnGeoDirectory.exportToExcel()" title="Download this list as Excel"><i class="fas fa-file-excel"></i></button>
           </div>
           ${!this.origin && isHeadUser && this.baseEngineers().length ? `<div class="gd-line"><span class="gd-lbl">Engineer</span><select id="geoBaseEngineerOpt" onchange="window.tnGeoDirectory.setBaseEngineer(this.value)" style="flex:1 1 220px;font-weight:700"><option value="">The engineer of the chosen district</option>${this.baseEngineers().map(u => '<option value="' + u.id + '"' + (this.headEngineerId === u.id ? ' selected' : '') + '>' + u.name + (u.district ? ' - ' + u.district : '') + '</option>').join('')}</select></div>` : ''}
-          ${this.showLocInput ? `<div class="gd-line"><input type="text" id="geoLocInput" placeholder="Paste your location, e.g. 10.8658, 79.7966" style="flex:1 1 220px" onkeydown="if(event.key==='Enter')window.tnGeoDirectory.applyTypedLocation()"><label style="font-size:.78rem;font-weight:700;display:flex;align-items:center;gap:.3rem"><input type="checkbox" id="geoLocSave" ${isHeadUser ? 'disabled' : 'checked'} style="height:auto"> ${isHeadUser ? 'One-off (the Reporting Head has no base)' : 'Save as my base'}</label><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.applyTypedLocation()">Use this</button></div>` : ''}
-          <div class="gd-lbl" style="text-transform:none;letter-spacing:0">${origin.set ? 'Measuring from: <strong style="color:#1e40af">' + origin.label + '</strong> <span style="font-family:monospace">(' + origin.lat.toFixed(4) + ', ' + origin.lng.toFixed(4) + (origin.acc ? ', accurate to about ' + Math.round(origin.acc) + ' m' : '') + ')</span> <a href="https://www.google.com/maps/search/?api=1&query=' + origin.lat + ',' + origin.lng + '" target="_blank" rel="noopener" style="font-weight:700">check on map</a>' + (origin.label === 'your base' ? ' <a href="#" onclick="window.tnGeoDirectory.pickBaseOnMap();return false;" style="font-weight:700;margin-left:.4rem">change base</a>' : '') : '<strong style="color:#b45309">' + origin.label + '</strong>'}</div>
+          ${this.showLocInput ? `<div class="gd-line"><input type="text" id="geoLocInput" placeholder="Paste your location, e.g. 10.8658, 79.7966" style="flex:1 1 220px" onkeydown="if(event.key==='Enter')window.tnGeoDirectory.applyTypedLocation()"><button type="button" class="gd-btn gd-primary" onclick="window.tnGeoDirectory.applyTypedLocation()">Use this</button></div>` : ''}
+          <div class="gd-lbl" style="text-transform:none;letter-spacing:0">${origin.set ? 'Measuring from: <strong style="color:#1e40af">' + origin.label + '</strong> <span style="font-family:monospace">(' + origin.lat.toFixed(4) + ', ' + origin.lng.toFixed(4) + (origin.acc ? ', accurate to about ' + Math.round(origin.acc) + ' m' : '') + ')</span> <a href="https://www.google.com/maps/search/?api=1&query=' + origin.lat + ',' + origin.lng + '" target="_blank" rel="noopener" style="font-weight:700">check on map</a>' + (origin.label === 'your base' ? ' <a href="#" onclick="window.openMyBaseSettings();return false;" style="font-weight:700;margin-left:.4rem">change base in Settings</a>' : '') : '<strong style="color:#b45309">' + origin.label + '</strong>'}</div>
           ${this.gpsStatus ? `<div style="font-size:.8rem;font-weight:700;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:.45rem .6rem">${this.gpsStatus}${this.pendingGps ? ' <button type="button" class="gd-btn" style="margin-top:.35rem" onclick="window.tnGeoDirectory.useInexactGps()">Use it anyway (about ' + Math.round(this.pendingGps.acc) + ' m)</button>' : ''}</div>` : ''}
           <div class="gd-line"><button type="button" class="gd-btn" onclick="window.tnGeoDirectory.showOptions=false;window.tnGeoDirectory.gpsStatus='';window.tnGeoDirectory.pendingGps=null;window.tnGeoDirectory.showLocInput=false;window.tnGeoDirectory.renderModal()">Done</button></div>
           </div>

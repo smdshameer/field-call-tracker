@@ -114,7 +114,7 @@
       if (!this.school(call)) { this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">This school has no GPS location, so the distance cannot be worked out. Enter it by hand.</div>'); return; }
       if (!est) {
         const own = window.authStore && !window.authStore.isReportingHead();
-        this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">To fill this in automatically, ' + (own ? 'pick your base location on the map (once), or use your phone\'s GPS.' : 'the engineer of this district needs a base location (App Settings > Engineer accounts).') + '</div>' + (own ? this.btn('<i class="fas fa-map-location-dot"></i> Pick my base on the map', 'pickBase()') : '') + this.btn('<i class="fas fa-location-crosshairs"></i> From my current GPS', 'useGps()'));
+        this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">To fill this in automatically, ' + (own ? 'set your base location once in Menu > Settings, or use your phone\'s GPS.' : 'the engineer of this district needs a base location (App settings > Engineers and passwords).') + '</div>' + this.btn('<i class="fas fa-location-crosshairs"></i> From my current GPS', 'useGps()'));
         return;
       }
       const src = est.gps ? 'your current GPS location' : est.label;
@@ -146,19 +146,6 @@
       else if (!est) this.say('<div class="form-hint" style="font-size:.78rem;color:#b45309">To fill this in automatically, save your base location in the Distance Finder.</div>');
       else if (typed === null) { this.put(est.km); this.say('<div class="form-hint" style="font-size:.78rem;color:#1e40af">Filled in from ' + est.label + ' to the school: about <strong>' + est.km + ' km</strong>. Getting the exact road distance...</div>'); this.exact(true); }
       else this.say('<div class="form-hint" style="font-size:.78rem;color:#1e40af">Entered: ' + typed + ' km. Estimate from ' + est.label + ': about <strong>' + est.km + ' km</strong>.</div>' + this.btn('Use ' + est.km + ' km', 'use(' + est.km + ')'));
-    }
-
-    /** Engineer picks their base on a map; it is saved on the profile and the distance is filled in from it. */
-    async pickBase() {
-      if (!window.mapPicker) return;
-      const call = this.call;
-      const s = this.school(call);
-      const p = await window.mapPicker.pick({ district: (call && call.district) || '', title: 'Pick your base location', schools: s ? [{ lat: s.lat, lng: s.lng, name: (call && call.schoolName) || 'This school' }] : [] });
-      if (!p) return;
-      try { await window.authStore.updateProfile({ homeGps: p.lat + ',' + p.lng }); }
-      catch (e) { this.say('<div class="form-hint" style="font-size:.78rem;color:#b91c1c">' + e.message + '</div>'); return; }
-      const el = document.getElementById('editDistanceKm');
-      this.fill(call, el && el.value !== '' ? parseFloat(el.value) : null);
     }
 
     use(km) { this.put(km); this.say('<div class="form-hint" style="font-size:.78rem;color:#047857">Distance set to ' + km + ' km.</div>'); }

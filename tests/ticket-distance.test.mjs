@@ -47,7 +47,7 @@ test("fill: empty ticket is prefilled and says so; an existing distance is kept 
 
 test("fill without a base tells the engineer how to set one; without school GPS it says so", async () => {
   const a = await load({ role: "FIELD_ENGINEER", name: "Eng" });
-  a.td.fill(call, null); assert.match(a.hint.innerHTML, /pick your base location on the map/); assert.equal(a.input.value, "");
+  a.td.fill(call, null); assert.match(a.hint.innerHTML, /set your base location once in Menu > Settings/); assert.equal(a.input.value, "");
   const b = await load({ role: "FIELD_ENGINEER", name: "Eng", homeGps: "10.86,79.79" });
   b.td.fill({ udise: "33030100102", district: "Kancheepuram" }, null);   // PUMS Damal: GPS only via a correction, not in the base file
   assert.ok(/no GPS location|Filled in/.test(b.hint.innerHTML));

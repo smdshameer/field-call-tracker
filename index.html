@@ -2079,13 +2079,13 @@
   <script src="js/appSettings.js?v=1.4vc"></script>
   <script src="js/offlineMap.js?v=1.2"></script>
   <script src="js/mapPicker.js?v=1.13"></script>
-  <script src="js/ticketDistance.js?v=1.4"></script>
+  <script src="js/ticketDistance.js?v=1.4.1"></script>
   <script src="js/udiseGeo.js?v=20260815.1"></script>
-  <script src="js/geoDirectory.js?v=120.0r.1"></script>
+  <script src="js/geoDirectory.js?v=120.0r.1.1"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
   <script src="js/schoolProfile.js?v=1.0"></script>
   <script src="js/settingsLayout.js?v=2.2"></script>
-  <script src="js/admin/adminViews.js?v=3.1wg"></script>
+  <script src="js/admin/adminViews.js?v=3.1wg.1"></script>
   <script src="js/app.js?v=121.1t"></script>
   <script src="js/ticketText.js?v=1.0"></script>
   <script src="js/checklists.js?v=1.0"></script>
@@ -3226,6 +3226,13 @@
 
         var overlay = document.getElementById('engineerSettingsOverlay');
         if (overlay) overlay.classList.add('active');
+      };
+
+      // every "your base is not set" message leads here: the one place an engineer saves it
+      window.openMyBaseSettings = function() {
+        if (window.tnGeoDirectory && window.tnGeoDirectory.closeModal) window.tnGeoDirectory.closeModal();
+        window._openEngineerSettingsModal();
+        window._switchSettingsTab('tabTerritory');
       };
 
       window._pickMyBase = async function() {

@@ -682,7 +682,7 @@
       const page = '<div style="max-width: 860px;">' +
         card('Distance and travel', 'Used for every distance, conveyance amount and the daily target.',
           row('Road-distance factor', 'Estimated road km = straight-line km times this number. Raise it if estimates run low. Exact road distances (the button in the finder) ignore it.', num('setRoadFactor', v.distance.roadFactor, 1, 2.5, 0.05)) +
-          row('Conveyance rate per km (Rs)', 'Used for engineers who have not set their own rate in their profile. Distances themselves are always measured from each engineer\'s base location on the map (see Engineers and passwords).', num('setRate', v.distance.ratePerKm, 0, 100, 0.5)) +
+          row('Conveyance rate per km (Rs)', 'Used for engineers who have not set their own rate in their profile. Distances themselves are always measured from each engineer\'s base location on the map (set in Engineers and passwords).', num('setRate', v.distance.ratePerKm, 0, 100, 0.5)) +
           row('Daily call target', 'Calls an engineer should complete per day (shown on the dashboard and in reports). An engineer\'s own target in their profile still wins.', num('setTarget', v.distance.dailyTarget, 1, 50, 1))) +
         card('Contacts and data', 'Who can see and correct phone numbers. You, the Reporting Head, always can. Switching a contact list off also stops the server from giving it to engineers.',
           row('AI contacts for engineers', 'Show the AI name and Call / WhatsApp buttons on tickets, routes and the finder.', sw('setAi', aiOn)) +
@@ -713,7 +713,8 @@
         card('Ticket allocation', 'Districts covered by two or more engineers: each ticket goes to the engineer whose base is nearest to the school.',
           row('Allocate new tickets automatically', 'On = every new ticket in a shared district gets an owner straight away. Off = tickets stay unassigned until you use Team plan. Tickets you or the team already assigned are never changed.', sw('setAllocAuto', v.allocation.auto)) +
           '<div style="padding: 0.8rem 0;"><div style="font-weight: 700; font-size: 0.88rem; margin-bottom: 0.15rem;">Base locations of engineers in shared districts</div>' +
-          '<div style="font-size: 0.75rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">The split needs each engineer&#39;s starting point. Type a 6-digit pincode (the centre of that pincode&#39;s schools is used) or coordinates like 13.0827, 80.2707, then Save. Or pick the spot on the map. Without a base an engineer gets no tickets by distance.</div>' +
+          '<div style="font-size: 0.75rem; color: var(--text-muted, #64748b); margin-bottom: 0.5rem;">The split needs each engineer&#39;s starting point. Bases are set in one place only: Engineers and passwords (Set base). Without a base an engineer gets no tickets by distance.</div>' +
+          '<button type="button" class="btn btn-outline btn-sm" style="margin-bottom: 0.5rem;" onclick="window.pickSetting(\'accounts\')"><i class="fas fa-users-gear"></i> Set bases in Engineers and passwords</button>' +
           '<div id="adminAllocBody" style="font-size: 0.85rem; color: var(--text-muted, #64748b);">Loading...</div>' +
           '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem;">' +
             '<button type="button" class="btn btn-primary btn-sm" onclick="window.teamPlan && window.teamPlan.allocateAll()"><i class="fas fa-bolt"></i> Auto-allocate all open tickets now</button>' +
@@ -875,53 +876,12 @@
       const rows = this.sharedEngineers();
       if (!rows.length) { body.innerHTML = 'No district is covered by more than one engineer yet.'; return; }
       const have = rows.filter(r => r.u.homeGps).length;
-      const idOf = u => 'allocIn_' + String(u.empId).replace(/\W/g, '_');
       const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       body.innerHTML = '<div style="margin-bottom: 0.4rem; font-weight: 700; color: ' + (have === rows.length ? '#047857' : '#b45309') + ';">' + have + ' of ' + rows.length + ' engineers have a base saved.</div>' +
         '<div><table class="lg-set-alloc" style="width: 100%; border-collapse: collapse; text-align: left;"><tbody>' + rows.map(r => {
-          const emp = String(r.u.empId).replace(/'/g, "\\'");
           return '<tr style="border-top: 1px solid var(--border-color, #f1f5f9);"><td style="padding: 0.5rem 0.6rem 0.5rem 0; font-weight: 700; color: var(--text-primary, #0f172a);">' + esc(r.u.name) + '<div style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted, #64748b);">' + esc(r.districts.join(', ')) + '</div></td>' +
-            '<td style="padding: 0.5rem 0.6rem; font-size: 0.8rem; white-space: nowrap;">' + (r.u.homeGps ? '<span style="font-family: monospace; color: #047857;">' + esc(r.u.homeGps) + '</span>' : '<span style="color: #b45309; font-weight: 700;">not set</span>') + '</td>' +
-            '<td style="padding: 0.5rem 0;"><input type="text" id="' + idOf(r.u) + '" placeholder="Pincode or 13.08, 80.27" style="width: 150px; height: 34px; border-radius: 8px; border: 1.5px solid var(--border-color, #cbd5e1); padding: 0 0.5rem; font-size: 0.82rem;"> ' +
-            '<button type="button" class="btn btn-primary btn-sm" onclick="window.adminViews.setBaseFor(\'' + emp + '\', \'text\')">Save</button> ' +
-            '<button type="button" class="btn btn-outline btn-sm" onclick="window.adminViews.setBaseFor(\'' + emp + '\', \'map\')">Map</button></td></tr>';
+            '<td style="padding: 0.5rem 0.6rem; font-size: 0.8rem;">' + (r.u.homeGps ? '<span style="font-family: monospace; color: #047857;">' + esc(r.u.homeGps) + '</span>' : '<span style="color: #b45309; font-weight: 700;">not set</span>') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
-    }
-
-    /** Save an engineer's base from a pincode, typed coordinates or the map, then read it back from the server to prove it was kept. */
-    async setBaseFor(empId, mode) {
-      const say = (t, ok) => { const s = document.getElementById('adminAllocStatus'); if (s) { s.textContent = t; s.style.color = ok ? '#047857' : '#b91c1c'; } };
-      const u = (window.authStore.users || []).find(x => String(x.empId) === String(empId));
-      if (!u) { say('Engineer not found.', false); return; }
-      let gps = null;
-      try {
-        if (mode === 'map') {
-          const cur = String(u.homeGps || '').split(',').map(parseFloat);
-          const p = await window.mapPicker.pick({ district: u.district || '', lat: cur[0], lng: cur[1], title: 'Base location of ' + (u.name || 'this engineer') });
-          if (!p) { say('Cancelled. Nothing saved.', false); return; }
-          gps = p.lat + ',' + p.lng;
-        } else {
-          const el = document.getElementById('allocIn_' + String(u.empId).replace(/\W/g, '_'));
-          const text = ((el && el.value) || '').trim();
-          if (!text) { say('Type a pincode or coordinates first.', false); return; }
-          if (/^\d{6}$/.test(text)) {
-            const pts = window.schoolDb && window.schoolDb.byUdise ? [...window.schoolDb.byUdise.values()].filter(s => String(s.pincode || '').trim() === text && typeof s.lat === 'number') : [];
-            if (!pts.length) { say('No school with pincode ' + text + ' has a location. Use the Map button instead.', false); return; }
-            gps = (pts.reduce((a, s) => a + s.lat, 0) / pts.length).toFixed(6) + ',' + (pts.reduce((a, s) => a + s.lng, 0) / pts.length).toFixed(6);
-          } else {
-            const m = text.match(/(-?\d{1,2}\.\d{2,})\s*[,/ ]\s*(-?\d{2,3}\.\d{2,})/);
-            if (!m) { say('Could not read that. Type a 6-digit pincode or coordinates like 13.0827, 80.2707.', false); return; }
-            gps = m[1] + ',' + m[2];
-          }
-        }
-        say('Saving...', true);
-        await window.authStore.adminUpsertUser(empId, { homeGps: gps });
-        await window.authStore.refreshUsers();
-        const back = ((window.authStore.users || []).find(x => String(x.empId) === String(empId)) || {}).homeGps;
-        if (!back) throw new Error('The server did not keep the base location. Please try again.');
-        await this.loadAllocationTable();
-        say('Saved for ' + u.name + ': ' + back + '.', true);
-      } catch (e) { say(e.message, false); }
     }
 
     /** Reporting Head: save an engineer's base location on the map (paste coordinates or a Google Maps link; empty clears it). */
@@ -1643,7 +1603,7 @@
             <div><label style="font-size: 0.72rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Login Password *</label>
             <input type="text" id="newEngPassword" autocomplete="off" class="form-input" style="width:100%; padding:0.45rem 0.6rem; border-radius:6px; border: 1px solid var(--border-color); font-size:0.85rem; box-sizing:border-box;" placeholder="at least ${minPw} characters"></div>
           </div>
-          <div style="font-size:0.78rem;color:var(--text-muted)">The engineer signs in with their email, phone or employee ID and this password. Set their base location on the map afterwards (App Settings > Engineer accounts > Set base).</div>
+          <div style="font-size:0.78rem;color:var(--text-muted)">The engineer signs in with their email, phone or employee ID and this password. Set their base location on the map afterwards (App settings > Engineers and passwords > Set base).</div>
           <div id="newEngMsg" style="font-size:0.82rem;font-weight:700"></div>
         </div>
       `, async () => {

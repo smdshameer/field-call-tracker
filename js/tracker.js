@@ -993,12 +993,12 @@ class FieldCallTracker {
       setT('editDrawerTitle', `Call #${call.id} - ${call.schoolName}`);
       const aiBox = document.getElementById('editAiBlock');
       if (aiBox) {
-        const fill = () => { aiBox.innerHTML = (window.aiDirectory ? window.aiDirectory.chip(call, true) : '') + (window.hmDirectory ? window.hmDirectory.chip(call, true) : ''); };
+        const fill = () => { aiBox.innerHTML = this.contactPairHtml(call); };
         fill();
-        if (!aiBox.innerHTML) {
-          Promise.all([window.aiDirectory ? window.aiDirectory.loadForCalls([call]) : false, window.hmDirectory ? window.hmDirectory.loadForCalls([call]) : false])
-            .then((r) => { if (r.some(Boolean)) fill(); });
-        }
+        // draw again when the numbers arrive, unless another ticket has been opened meanwhile
+        Promise.all([window.aiDirectory ? window.aiDirectory.loadForCalls([call]) : false, window.hmDirectory ? window.hmDirectory.loadForCalls([call]) : false])
+          .then((r) => { if (r.some(Boolean) && (!form || form.getAttribute('data-active-id') === String(call.id))) fill(); })
+          .catch(() => {});
       }
       setV('editStatus', call.status || 'Not Started');
       const distNum = (call.distanceKm !== null && call.distanceKm !== undefined && call.distanceKm !== '' && !isNaN(parseFloat(call.distanceKm))) ? parseFloat(call.distanceKm) : null;
@@ -1366,6 +1366,26 @@ class FieldCallTracker {
   }
 
   /** watch the "Show more" row: when it comes into view, the next 60 tickets are added (only the new rows are built) */
+  /** Headmaster and AI of a ticket's school in two equal columns (Log Call / Review pop-up). */
+  contactPairHtml(call) {
+    const hmDir = window.hmDirectory, aiDir = window.aiDirectory;
+    const hm = hmDir && call.udise ? hmDir.hmFor(call.udise) : null;
+    const hit = aiDir && call.udise ? aiDir.mainAiFor(call.udise) : null;
+    if (!hm && !hit) return '';
+    const safe = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const column = (kind, title, name, phone, note, tel, wa) => '<div class="lg-pair-col is-' + kind + '"><span>' + title + '</span>' +
+      '<strong>' + safe(name) + '</strong>' + (note ? '<small>' + safe(note) + '</small>' : '') +
+      '<div class="lg-pair-foot">' + (phone ? '<div class="lg-pair-phone">' + safe(phone) + '</div><div class="lg-pair-btns"><a class="btn btn-primary btn-sm" href="' + safe(tel) + '"><i class="fas fa-phone"></i> Call</a>' +
+        '<a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + safe(wa) + '" title="WhatsApp that you are coming"><i class="fab fa-whatsapp"></i></a></div>'
+        : '<em>No number on file</em>') + '</div></div>';
+    const ai = hit && hit.ai;
+    return '<div class="lg-pair">' +
+      column('hm', 'Headmaster (HM)', hm ? hm.name || 'Headmaster' : 'Not on file', hm && hm.phone, '', hm ? hmDir.telUrl(hm.phone) : '', hm ? hmDir.whatsappUrl(hm.phone, hmDir.visitMessage(call)) : '') +
+      column('ai', 'Instructor (AI)', ai ? ai.name : 'No AI listed', ai && ai.phone, hit && hit.role === 'spoke' ? 'Visits from ' + (ai.hubName || 'hub school') : '',
+        ai && ai.phone ? aiDir.telUrl(ai.phone) : '', ai && ai.phone ? aiDir.whatsappUrl(ai.phone, aiDir.visitMessage(ai.name, call)) : '') +
+      '</div>';
+  }
+
   watchMore() {
     if (this._moreObs) { this._moreObs.disconnect(); this._moreObs = null; }
     const moreRow = this.tableBody.querySelector('.lg-more-row');

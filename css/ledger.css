@@ -1517,3 +1517,17 @@ details.lg-sec[open] > summary { margin-bottom: 0.7rem; }
   html:not(.auth-active) .navbar .brand-title { align-items: center !important; }
   html:not(.auth-active) .navbar .nav-actions { flex: 0 0 44px !important; width: 44px; justify-content: flex-end; }
 }
+
+/* Log Call pop-up: headmaster and AI in two equal columns, numbers and buttons level */
+#editAiBlock .lg-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; width: 100%; margin-bottom: 0.75rem; }
+.lg-pair-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0.6rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); }
+.lg-pair-col > span { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); }
+.lg-pair-col strong { font-size: 0.88rem; line-height: 1.25; overflow-wrap: anywhere; }
+.lg-pair-col small { font-size: 0.74rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.lg-pair-foot { margin-top: auto; padding-top: 0.35rem; }
+.lg-pair-phone { font-family: var(--font-mono); font-size: 0.88rem; font-weight: 700; margin-bottom: 0.35rem; overflow-wrap: anywhere; }
+.lg-pair-btns { display: flex; gap: 0.35rem; }
+.lg-pair-btns .btn { min-height: 40px; justify-content: center; }
+.lg-pair-btns .btn-primary { flex: 1 1 auto; min-width: 0; }
+.lg-pair-btns .btn-outline { flex: 0 0 42px; padding-left: 0 !important; padding-right: 0 !important; }
+.lg-pair-foot em { display: flex; align-items: center; min-height: 40px; font-style: normal; font-size: 0.76rem; font-weight: 700; color: #b45309; }

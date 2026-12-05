@@ -1467,3 +1467,41 @@ details.lg-sec[open] > summary { margin-bottom: 0.7rem; }
 #lgReportAsk .btn { min-height: 44px; justify-content: center; }
 .navbar .brand-icon, .navbar .brand-text-container { cursor: pointer; }
 #ledgerBottomBar button span { white-space: nowrap; }
+
+/* notifications: one row each, unread ones tinted with a dot */
+.lg-notif { display: flex; gap: 0.7rem; width: 100%; padding: 0.7rem 0.9rem; border: 0; border-bottom: 1px solid var(--border-color); background: transparent; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; position: relative; }
+.lg-notif:hover { background: var(--bg-main); }
+.lg-notif.is-unread { background: rgba(21, 101, 216, 0.1); }
+.lg-notif.is-unread::after { content: ""; position: absolute; right: 0.7rem; top: 50%; width: 9px; height: 9px; margin-top: -4px; border-radius: 50%; background: #1565d8; }
+.lg-notif > i { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 0.85rem; }
+.lg-notif > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 0.9rem; overflow-wrap: anywhere; }
+.lg-notif strong { font-size: 0.84rem; line-height: 1.25; }
+.lg-notif span span { font-size: 0.76rem; color: var(--text-secondary); line-height: 1.35; }
+.lg-notif small { font-size: 0.7rem; color: var(--text-muted); font-weight: 700; }
+.lg-notif-head { margin: 0; padding: 0.6rem 0.9rem 0.3rem; font-size: 0.78rem; color: var(--text-muted); }
+.lg-notif-none { margin: 0; padding: 1rem 0.9rem; font-size: 0.8rem; color: var(--text-muted); }
+@media (max-width: 767px) {
+  #notificationDropdown { position: fixed !important; left: 8px !important; right: 8px !important; top: 68px !important; width: auto !important; max-width: none !important; }
+  #notificationList { max-height: calc(100dvh - 220px) !important; }
+}
+
+/* search a school: full screen on phones, a centred window on larger screens */
+#lgSchool { position: fixed; inset: 0; z-index: 10050; display: flex; justify-content: center; align-items: center; background: rgba(14, 19, 27, 0.55); }
+#lgSchool > div { display: flex; flex-direction: column; width: min(640px, 100%); height: min(760px, 100%); background: var(--bg-main); color: var(--text-primary); border-radius: 14px; overflow: hidden; }
+#lgSchool header { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem 1rem; background: #1565d8; color: #fff; font-size: 1.05rem; }
+#lgSchool header button { width: 40px; height: 40px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.18); color: #fff; font-size: 1.4rem; cursor: pointer; }
+#lgSchool > div > input { margin: 0.75rem 1rem; width: auto; min-height: 46px; flex: none; }
+.lg-school-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 1rem 1.5rem; }
+.lg-school-body h2 { margin: 0 0 0.6rem; font-size: 1.15rem; line-height: 1.3; }
+.lg-school-body section { margin-bottom: 0.7rem; padding: 0.7rem 0.85rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-card); }
+.lg-school-body h3 { margin: 0 0 0.4rem; font-size: 0.8rem; color: var(--text-muted); }
+.lg-school-body p { margin: 0 0 0.35rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+.lg-school-body p.is-none { color: var(--text-muted); font-size: 0.85rem; }
+.lg-school-body dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.9rem; margin: 0 0 0.5rem; font-size: 0.88rem; }
+.lg-school-body dt { color: var(--text-muted); }
+.lg-school-body dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.lg-school-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lg-school-actions .btn { min-height: 38px; }
+.lg-school-hit { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 0.4rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border-color); border-radius: 10px; background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.lg-school-hit span { font-size: 0.8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+@media (max-width: 767px) { #lgSchool > div { height: 100%; border-radius: 0; } }

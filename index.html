@@ -330,7 +330,7 @@
       animation: modalSpringIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
   </style>
-  <link rel="stylesheet" href="css/ledger.css?v=126.4">
+  <link rel="stylesheet" href="css/ledger.css?v=126.5">
 </head>
 <body class="auth-active">
 
@@ -863,7 +863,7 @@
         <div class="notification-wrapper" style="position: relative;">
           <button id="notificationBellBtn" type="button" onclick="window.toggleNotificationDropdown(event)" class="topbar-icon-btn" title="Notifications & Urgent Alerts" style="position: relative; width: 34px; height: 34px; border-radius: 9px; border: none; background: transparent; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; color: var(--text-primary); cursor: pointer; transition: all 0.15s ease;">
             <i class="fas fa-bell"></i>
-            <span id="notificationBadge" class="notification-badge" style="position: absolute; top: 1px; right: 1px; background: #ef4444; color: #ffffff; font-size: 0.58rem; font-weight: 800; padding: 0.08rem 0.3rem; border-radius: 99px; min-width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg-card); box-shadow: 0 2px 4px rgba(239,68,68,0.4);">3</span>
+            <span id="notificationBadge" class="notification-badge" style="position: absolute; top: 1px; right: 1px; background: #ef4444; color: #ffffff; font-size: 0.58rem; font-weight: 800; padding: 0.08rem 0.3rem; border-radius: 99px; min-width: 15px; height: 15px; display: none; align-items: center; justify-content: center; border: 2px solid var(--bg-card); box-shadow: 0 2px 4px rgba(239,68,68,0.4);"></span>
           </button>
 
           <!-- Notification Popover Dropdown Panel -->
@@ -871,9 +871,9 @@
             <div class="notification-header" style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); background: var(--bg-main);">
               <div style="font-weight: 800; font-size: 0.85rem; display: flex; align-items: center; gap: 0.45rem; color: var(--text-primary);">
                 <i class="fas fa-bell" style="color: var(--primary);"></i> Alerts & Activity
-                <span id="notifCountPill" class="badge" style="background: rgba(239,68,68,0.12); color: #ef4444; font-size: 0.68rem; font-weight: 800; padding: 0.12rem 0.4rem; border-radius: 6px;">3 Urgent</span>
+                <span id="notifCountPill" class="badge" style="background: rgba(239,68,68,0.12); color: #ef4444; font-size: 0.68rem; font-weight: 800; padding: 0.12rem 0.4rem; border-radius: 6px;"></span>
               </div>
-              <button type="button" onclick="window.markAllNotificationsRead(event)" class="btn btn-xs btn-outline" style="font-size: 0.65rem; padding: 0.12rem 0.4rem; border-radius: 6px;" title="Dismiss Alerts">Clear All</button>
+              <button type="button" onclick="window.markAllNotificationsRead(event)" class="btn btn-xs btn-outline" style="font-size: 0.65rem; padding: 0.12rem 0.4rem; border-radius: 6px;" title="Dismiss Alerts">Mark all read</button>
             </div>
             
             <div id="notificationList" class="notification-list" style="max-height: 350px; overflow-y: auto; padding: 0.25rem 0;">
@@ -2083,6 +2083,7 @@
   <script src="js/udiseGeo.js?v=20260815.1"></script>
   <script src="js/geoDirectory.js?v=120.0r.1"></script>
   <script src="js/admin/adminStore.js?v=2.1.2.r1z"></script>
+  <script src="js/schoolProfile.js?v=1.0"></script>
   <script src="js/settingsLayout.js?v=2.2"></script>
   <script src="js/admin/adminViews.js?v=3.1wg"></script>
   <script src="js/app.js?v=121.1t"></script>
@@ -2254,7 +2255,6 @@
 
     // === TOP-RIGHT NOTIFICATION SYSTEM ===
     window._notifActions = {};
-    window._notifDismissed = false;
 
     window.toggleNotificationDropdown = function(event) {
       if (event) {
@@ -2281,16 +2281,58 @@
         event.stopPropagation();
         event.preventDefault();
       }
-      window._notifDismissed = true;
-      if (window._notifMarkSeen) window._notifMarkSeen();
-      var badge = document.getElementById('notificationBadge');
-      if (badge) badge.style.display = 'none';
-      var listEl = document.getElementById('notificationList');
-      if (listEl) {
-        listEl.innerHTML = '<div style="text-align:center; padding: 2rem 1rem; color: var(--text-muted); font-size: 0.8rem;"><i class="fas fa-check-double" style="color: var(--success); font-size: 1.5rem; display:block; margin-bottom: 0.5rem;"></i>All notifications cleared</div>';
+      var key = window._notifKey();
+      if (key) { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), ids: [] })); } catch (e) {} }
+      window.renderNotifications();
+    };
+
+    // What this person has already opened: everything up to "at", plus single items
+    window._notifKey = function() {
+      var me = window.authStore && window.authStore.currentUser;
+      return me ? 'KSSMART_NOTIF_READ_' + (me.id || me.empId || 'me') : '';
+    };
+    window._notifRead = function() {
+      var read = null;
+      try { read = JSON.parse(localStorage.getItem(window._notifKey()) || 'null'); } catch (e) {}
+      if (!read) {   // carry over the older "read up to" time
+        var me = window.authStore && window.authStore.currentUser;
+        var old = 0;
+        try { old = parseInt(localStorage.getItem('KSSMART_ACT_READ_' + (me.id || me.empId || 'me')) || '0', 10) || 0; } catch (e) {}
+        read = { at: old, ids: [] };
       }
-      var countPill = document.getElementById('notifCountPill');
-      if (countPill) countPill.textContent = '0 New';
+      return read;
+    };
+
+    // Opening a notification goes to what it is about
+    window._notifShowList = function(change) {
+      if (window.showMainCallsDashboard) window.showMainCallsDashboard();
+      var pick = function(id, value) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var found = Array.prototype.find.call(el.options, function(o) { return o.value.toLowerCase() === String(value).toLowerCase(); });
+        el.value = found ? found.value : 'ALL';
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      var search = document.getElementById('searchInput');
+      if (search) { search.value = ''; search.dispatchEvent(new Event('input', { bubbles: true })); }
+      pick('districtFilter', change.district || 'ALL');
+      pick('statusFilter', change.status || 'ALL');
+      if (window.tracker && change.oldestFirst) { window.tracker.sortColumn = 'ageDays'; window.tracker.sortDirection = 'desc'; window.tracker.render(); }
+      setTimeout(function() {
+        var list = document.querySelector('#fieldEngineerMainView .table-card') || document.querySelector('.table-card');
+        if (list) list.scrollIntoView({ block: 'start' });
+      }, 150);
+    };
+    window._notifOpenEvent = function(e) {
+      var read = window._notifRead();
+      read.ids = read.ids.concat(e.id).slice(-200);
+      try { localStorage.setItem(window._notifKey(), JSON.stringify(read)); } catch (err) {}
+      window.renderNotifications();
+      var calls = (window.appStore && window.appStore.calls) || [];
+      var call = e.count ? null : calls.find(function(c) { return e.ticketId ? String(c.ticketId) === String(e.ticketId) : c.id === e.callId; });
+      if (call) window.openLogCallDrawer(call.id);
+      else if (e.count) window._notifShowList({ district: e.district });
+      else alert('This ticket is no longer in your list.');
     };
 
     // Close notification dropdown when clicking outside
@@ -2310,177 +2352,90 @@
       var badgeEl = document.getElementById('notificationBadge');
       var countPillEl = document.getElementById('notifCountPill');
       if (!listEl) return;
+      var me = window.authStore && window.authStore.currentUser;
+      var head = !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
+      var safe = function(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      var ago = function(t) {
+        var m = Math.round((Date.now() - t) / 60000);
+        if (m < 1) return 'Just now';
+        if (m < 60) return m + ' min ago';
+        if (m < 1440) return Math.round(m / 60) + ' h ago';
+        return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      };
 
-      var notifs = [];
-
-      // 1. Critical High-Aging Alert
-      var criticalCalls = calls.filter(function(c) { return c.status !== 'Completed' && parseInt(c.ageDays) >= 100; });
-      if (criticalCalls.length > 0) {
-        notifs.push({
-          id: 'high_aging',
-          type: 'critical',
-          icon: 'fa-triangle-exclamation',
-          iconBg: 'rgba(239, 68, 68, 0.12)',
-          iconColor: '#ef4444',
-          title: criticalCalls.length + ' High-Aging Tickets (>100 Days)',
-          desc: 'Oldest: ' + (criticalCalls[0].schoolName || 'School') + ' (' + (criticalCalls[0].ageDays || 0) + ' days pending)',
-          time: 'Critical Priority',
-          action: function() {
-            if (window.tracker) {
-              window.tracker.filterStatus = 'Not Started';
-              window.tracker.searchQuery = '';
-              window.tracker.render();
-              var sec = document.getElementById('trackerSection');
-              if (sec) sec.scrollIntoView({ behavior: 'smooth' });
-            }
-          }
-        });
-      }
-
-      // 2. Daily Target Progress Reminder
-      var completedToday = calls.filter(function(c) { return c.status === 'Completed'; }).length;
-      var remTarget = Math.max(0, 3 - completedToday);
-      if (remTarget > 0) {
-        notifs.push({
-          id: 'daily_target',
-          type: 'warning',
-          icon: 'fa-bullseye',
-          iconBg: 'rgba(245, 158, 11, 0.12)',
-          iconColor: '#d97706',
-          title: 'Daily Operations Target (' + completedToday + '/3 Calls)',
-          desc: 'Complete ' + remTarget + ' more visit(s) today to achieve daily engineer target.',
-          time: 'Today',
-          action: function() {
-            if (window.openRoutePlannerModal) window.openRoutePlannerModal();
-          }
-        });
-      } else {
-        notifs.push({
-          id: 'daily_target_done',
-          type: 'success',
-          icon: 'fa-circle-check',
-          iconBg: 'rgba(16, 185, 129, 0.12)',
-          iconColor: '#10b981',
-          title: '🎉 Daily Target Achieved (' + completedToday + ' Completed)',
-          desc: 'You have hit the 3-call target today. Great work!',
-          time: 'Today'
-        });
-      }
-
-      // 3. Centralized Cloud Database Status
-      var dbVer = (window.appStore && window.appStore.version) ? window.appStore.version : 6;
-      notifs.push({
-        id: 'cloud_sync',
-        type: 'info',
-        icon: 'fa-cloud-arrow-up',
-        iconBg: 'rgba(37, 99, 235, 0.12)',
-        iconColor: '#2563eb',
-        title: 'Central Cloud Database Live',
-        desc: 'Cross-device real-time sync active (Cloud Version: v' + dbVer + ')',
-        time: 'Real-Time Sync'
-      });
-
-      // 4. Incomplete Calls Follow-up
-      var incCalls = calls.filter(function(c) { return c.status === 'Incomplete'; });
-      if (incCalls.length > 0) {
-        notifs.push({
-          id: 'incomplete_visits',
-          type: 'warning',
-          icon: 'fa-clock-rotate-left',
-          iconBg: 'rgba(139, 92, 246, 0.12)',
-          iconColor: '#8b5cf6',
-          title: incCalls.length + ' Incomplete Call(s) Need Re-Visit',
-          desc: 'Spare parts, power issues or approvals pending resolution.',
-          time: 'Follow-up Required',
-          action: function() {
-            if (window.tracker) {
-              window.tracker.filterStatus = 'Incomplete';
-              window.tracker.render();
-              var sec = document.getElementById('trackerSection');
-              if (sec) sec.scrollIntoView({ behavior: 'smooth' });
-            }
-          }
-        });
-      }
-
-      // 0. Activity feed (kept on the server): new tickets and changes in this person's districts, newest first, with times
-      try {
-        var me = window.authStore && window.authStore.currentUser;
-        var feedList = Array.isArray(window._activity) ? window._activity : [];
-        if (me && feedList.length) {
-          var readKey = 'KSSMART_ACT_READ_' + (me.id || me.empId || 'me');
-          var lastRead = 0;
-          try { lastRead = parseInt(localStorage.getItem(readKey) || '0', 10) || 0; } catch (e) {}
-          var ago = function(t) {
-            var m = Math.round((Date.now() - t) / 60000);
-            if (m < 1) return 'Just now';
-            if (m < 60) return m + ' min ago';
-            if (m < 1440) return Math.round(m / 60) + ' h ago';
-            return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-          };
-          var unreadN = 0, feedItems = [];
-          feedList.slice(0, 25).forEach(function(e) {
-            var mine = e.byId && me.id && e.byId === me.id;
-            var unread = e.at > lastRead && !mine;
-            if (unread) unreadN++;
-            var icon = e.kind === 'new' ? 'fa-ticket' : e.kind === 'status' ? 'fa-arrows-rotate' : e.kind === 'owner' ? 'fa-people-arrows' : 'fa-pen';
-            var what = e.school ? e.school + (e.ticketId ? ' (#' + e.ticketId + ')' : '') : (e.district || '');
-            feedItems.push({
-              id: 'act_' + e.id, type: unread ? 'warning' : 'info', unread: unread, icon: icon,
-              iconBg: 'rgba(21, 101, 216, 0.12)', iconColor: '#1565d8',
-              title: (e.count ? (e.district ? e.district + ': ' : '') : '') + (e.count ? e.text : what),
-              desc: (e.count ? '' : (e.text + (e.district ? ' · ' + e.district : ''))) + (e.by && !mine ? (e.count ? '' : ' · ') + 'by ' + e.by : ''),
-              time: ago(e.at),
-              action: function() {
-                try { localStorage.setItem(readKey, String(Date.now())); } catch (err) {}
-                window._notifDismissed = false;
-                window.renderNotifications();
-                var sec = document.getElementById('trackerSection');
-                if (sec) sec.scrollIntoView({ behavior: 'smooth' });
-              }
-            });
+      // 1. What changed (from the server): newest first, unread ones tinted and counted on the bell
+      var news = [], unread = 0;
+      if (me && Array.isArray(window._activity)) {
+        var read = window._notifRead();
+        window._activity.slice().sort(function(a, b) { return b.at - a.at; }).slice(0, 30).forEach(function(e) {
+          var mine = e.byId && me.id && e.byId === me.id;
+          var isNew = !mine && e.at > read.at && read.ids.indexOf(e.id) === -1;
+          if (isNew) unread++;
+          var school = e.school ? e.school + (e.ticketId ? ' (#' + e.ticketId + ')' : '') : (e.district || '');
+          news.push({
+            id: 'act_' + e.id, unread: isNew, color: '#1565d8',
+            icon: e.kind === 'new' ? 'fa-ticket' : e.kind === 'status' ? 'fa-arrows-rotate' : e.kind === 'owner' ? 'fa-people-arrows' : 'fa-pen',
+            title: e.count ? (e.district ? e.district + ': ' : '') + e.text : school,
+            desc: e.count ? (e.by && !mine ? 'by ' + e.by : '') : e.text + (e.district ? ' · ' + e.district : '') + (e.by && !mine ? ' · by ' + e.by : ''),
+            time: ago(e.at),
+            action: function() { window._notifOpenEvent(e); }
           });
-          window._notifMarkSeen = function() { try { localStorage.setItem(readKey, String(Date.now())); } catch (err) {} };
-          if (unreadN) window._notifDismissed = window._notifDismissed && window._notifLastUnread === unreadN;
-          window._notifLastUnread = unreadN;
-          feedItems.reverse().forEach(function(it) { notifs.unshift(it); });
-        }
-      } catch (e) { console.warn('[notifications] activity feed failed', e); }
-
-      // Update badge
-      var urgentCount = notifs.filter(function(n) { return n.type === 'critical' || n.type === 'warning'; }).length;
-      if (badgeEl && !window._notifDismissed) {
-        if (urgentCount > 0) {
-          badgeEl.textContent = urgentCount;
-          badgeEl.style.display = 'flex';
-        } else {
-          badgeEl.style.display = 'none';
-        }
-      }
-      if (countPillEl && !window._notifDismissed) {
-        countPillEl.textContent = urgentCount > 0 ? (urgentCount + ' Urgent') : (notifs.length + ' Total');
+        });
       }
 
-      // Render HTML items
-      var html = '';
-      notifs.forEach(function(n) {
-        html += '<div class="notification-item" onclick="if(window._notifActions[\'' + n.id + '\']){ window._notifActions[\'' + n.id + '\'](); window.closeNotificationDropdown(); }" style="display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); cursor: pointer; transition: background 0.15s ease;' + (n.unread ? 'background: rgba(21,101,216,0.07);' : '') + '">' +
-          '<div style="width: 32px; height: 32px; border-radius: 8px; background: ' + n.iconBg + '; color: ' + n.iconColor + '; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.9rem; margin-top: 2px;">' +
-            '<i class="fas ' + n.icon + '"></i>' +
-          '</div>' +
-          '<div style="flex: 1; min-width: 0;">' +
-            '<div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 0.15rem; line-height: 1.25;">' + n.title + (n.unread ? ' <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#1565d8;margin-left:4px"></span>' : '') + '</div>' +
-            '<div style="font-size: 0.73rem; color: var(--text-secondary); line-height: 1.35; margin-bottom: 0.25rem;">' + n.desc + '</div>' +
-            '<div style="font-size: 0.65rem; color: var(--text-muted); font-weight: 600;">' + n.time + '</div>' +
-          '</div>' +
-        '</div>';
-      });
-      listEl.innerHTML = html;
+      // 2. Reminders worked out from the calls on screen (not counted on the bell)
+      var reminders = [];
+      var open = calls.filter(function(c) { return c.status !== 'Completed'; });
+      var age = function(c) { return parseInt(c.ageDays, 10) || 0; };
+      var old = open.filter(function(c) { return age(c) >= 100; }).sort(function(a, b) { return age(b) - age(a); });
+      if (old.length) {
+        reminders.push({ id: 'high_aging', color: '#b42318', icon: 'fa-triangle-exclamation',
+          title: old.length + ' open call' + (old.length === 1 ? '' : 's') + ' waiting 100 days or more',
+          desc: 'Oldest: ' + (old[0].schoolName || 'School') + ' (' + age(old[0]) + ' days)', time: 'Show oldest first',
+          action: function() { window._notifShowList({ oldestFirst: true }); } });
+      }
+      var incomplete = calls.filter(function(c) { return c.status === 'Incomplete'; });
+      if (incomplete.length) {
+        reminders.push({ id: 'incomplete', color: '#8a5a00', icon: 'fa-clock-rotate-left',
+          title: incomplete.length + ' incomplete call' + (incomplete.length === 1 ? ' needs' : 's need') + ' another visit',
+          desc: 'Spares, power or approval pending.', time: 'Show them',
+          action: function() { window._notifShowList({ status: 'Incomplete' }); } });
+      }
+      if (me && !head && window.appStore && window.parseCallDate) {
+        var target = window.appSettings ? window.appSettings.dailyTarget(me) : 3;
+        var today = new Date(window.appStore._today()).toDateString();
+        var done = calls.filter(function(c) { var d = c.status === 'Completed' && window.parseCallDate(c.dateClosed); return d && d.toDateString() === today; }).length;
+        if (done < target) {
+          reminders.push({ id: 'daily_target', color: '#8a5a00', icon: 'fa-bullseye',
+            title: 'Today: ' + done + ' of ' + target + ' calls completed', desc: (target - done) + ' more to reach your daily target.', time: 'Plan the route',
+            action: function() { if (window.openRoutePlannerModal) window.openRoutePlannerModal(); } });
+        }
+      }
+
+      if (badgeEl) {
+        badgeEl.textContent = unread > 9 ? '9+' : String(unread);
+        badgeEl.style.display = unread ? 'flex' : 'none';
+      }
+      if (countPillEl) countPillEl.textContent = unread + ' new';
+
+      var item = function(n) {
+        return '<button type="button" class="lg-notif' + (n.unread ? ' is-unread' : '') + '" data-notif="' + safe(n.id) + '">' +
+          '<i class="fas ' + n.icon + '" style="background:' + n.color + '" aria-hidden="true"></i>' +
+          '<span><strong>' + safe(n.title) + '</strong>' + (n.desc ? '<span>' + safe(n.desc) + '</span>' : '') + '<small>' + safe(n.time) + '</small></span></button>';
+      };
+      listEl.innerHTML = (news.length ? news.map(item).join('') : '<p class="lg-notif-none">No new activity yet.</p>') +
+        (reminders.length ? '<h4 class="lg-notif-head">Reminders</h4>' + reminders.map(item).join('') : '');
 
       window._notifActions = {};
-      notifs.forEach(function(n) {
-        if (n.action) window._notifActions[n.id] = n.action;
-      });
+      news.concat(reminders).forEach(function(n) { window._notifActions[n.id] = n.action; });
+      listEl.onclick = function(event) {
+        event.stopPropagation();
+        var button = event.target.closest('[data-notif]');
+        var action = button && window._notifActions[button.getAttribute('data-notif')];
+        if (!action) return;
+        window.closeNotificationDropdown();
+        action();
+      };
     };
 
     // Fetch the activity feed (every 2 minutes and when the app comes back to the front)
@@ -4748,7 +4703,7 @@
     })();
   </script>
 
-  <script src="js/layout.js?v=2.7.1r1ms"></script>
+  <script src="js/layout.js?v=2.7.2r1ms"></script>
 </body>
 </html>
 

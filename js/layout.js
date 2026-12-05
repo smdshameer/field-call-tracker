@@ -7,10 +7,6 @@
 (function () {
   const PIN_AT = 1200;
 
-  function openAdd() {
-    const b = document.getElementById('topNavAddCallBtn');
-    if (b) b.click();
-  }
   // the company logo is the way back to the calls (the bottom bar has no Calls button)
   function showCalls() {
     if (typeof window.showMainCallsDashboard === 'function') window.showMainCallsDashboard();
@@ -20,17 +16,17 @@
   const isHead = () => !!(window.authStore && window.authStore.isReportingHead && window.authStore.isReportingHead());
   const call = (name) => () => { if (typeof window[name] === 'function') window[name](); };
 
-  /** Ask before making the Excel file; engineers can also share the day's text on WhatsApp. */
+  /** Report buttons ask first: the head confirms the Excel file; engineers choose Excel or the day's WhatsApp text. */
   function askReport() {
     document.getElementById('lgReportAsk')?.remove();
     const head = isHead();
     const overlay = document.createElement('div');
     overlay.id = 'lgReportAsk';
     overlay.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="lgReportTitle">'
-      + '<h2 id="lgReportTitle">' + (head ? 'Download the Excel report?' : 'Download your daily report?') + '</h2>'
-      + '<p>' + (head ? 'An Excel file of all call records will be saved to this device.' : 'An Excel file of your calls will be saved to this device.') + '</p>'
-      + '<button type="button" class="btn btn-primary" data-do="download"><i class="fas fa-file-excel" aria-hidden="true"></i> Yes, download</button>'
-      + (head ? '' : '<button type="button" class="btn btn-outline" data-do="share"><i class="fab fa-whatsapp" aria-hidden="true"></i> Share as WhatsApp text</button>')
+      + '<h2 id="lgReportTitle">' + (head ? 'Download the Excel report?' : 'Which report?') + '</h2>'
+      + '<p>' + (head ? 'An Excel file of all call records will be saved to this device.' : 'Excel saves a file of your calls to this device. Daily report opens the text to share.') + '</p>'
+      + '<button type="button" class="btn btn-primary" data-do="download"><i class="fas fa-file-excel" aria-hidden="true"></i> ' + (head ? 'Yes, download' : 'Excel report') + '</button>'
+      + (head ? '' : '<button type="button" class="btn btn-primary" data-do="share"><i class="fab fa-whatsapp" aria-hidden="true"></i> Daily report: share as WhatsApp text</button>')
       + '<button type="button" class="btn btn-outline" data-do="cancel">Cancel</button></div>';
     overlay.addEventListener('click', async (e) => {
       const button = e.target.closest('button');
@@ -49,18 +45,15 @@
     overlay.querySelector('button').focus();
   }
 
-  // [class, icon, label, action]; "Add call" stays in the middle for everyone
-  const ADD = ['lg-add', 'fa-plus', 'Add call', openAdd];
+  // [class, icon, label, action]; the school search is the round button in the middle for everyone
+  const SEARCH = ['lg-add lg-find', 'fa-magnifying-glass', 'Search', call('openSchoolProfile')];
   const CONTACTS = ['lg-contacts', 'fa-address-book', 'Contacts', call('openHmContacts')];
+  const MAP = ['lg-map', 'fa-map-location-dot', 'Map search', call('openTnSchoolGeoDirectory')];
   const BARS = {
-    engineer: [CONTACTS,
-      ['lg-map', 'fa-map-location-dot', 'Map search', call('openTnSchoolGeoDirectory')],
-      ADD,
+    engineer: [CONTACTS, MAP, SEARCH,
       ['lg-route', 'fa-route', 'Route', call('openRoutePlannerModal')],
-      ['lg-report', 'fa-paper-plane', 'Daily report', askReport]],
-    head: [CONTACTS,
-      ['lg-search', 'fa-magnifying-glass', 'Search', () => window.adminViews && window.adminViews.showSection('search')],
-      ADD,
+      ['lg-report', 'fa-file-lines', 'Report', askReport]],
+    head: [CONTACTS, MAP, SEARCH,
       ['lg-team', 'fa-people-arrows', 'Team plan', call('openTeamPlan')],
       ['lg-report', 'fa-file-excel', 'Excel report', askReport]],
   };

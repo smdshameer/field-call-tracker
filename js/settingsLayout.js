@@ -88,3 +88,15 @@
     return out.innerHTML;
   };
 })();
+
+// Settings take the whole window (no side menu). Several places switch views, so watch the admin view itself.
+(function () {
+  const watch = () => {
+    const view = document.getElementById('adminMainView');
+    if (!view) return;
+    const sync = () => document.documentElement.classList.toggle('lg-settings-full', view.style.display !== 'none' && !!view.querySelector('.lg-settings'));
+    new MutationObserver(sync).observe(view, { attributes: true, attributeFilter: ['style'], childList: true });
+    sync();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+})();

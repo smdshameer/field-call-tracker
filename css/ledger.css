@@ -198,6 +198,26 @@ button, input, select, textarea { font-family: inherit !important; }
   .data-table tbody tr.lg-follow { border-top: 1px dashed var(--border-color) !important; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
   .lg-phones a { min-height: var(--lg-tap); font-size: 0.85rem; }
 }
+/* one school, several calls: the later ones are short numbered lines under the first */
+.data-table td.td-school .ai-chip { flex-direction: row !important; flex-wrap: wrap; align-items: center !important; gap: 0.5rem !important; }
+@media (max-width: 767px), (min-width: 1200px) {
+  .data-table tr.lg-follow .lg-same { display: inline-block; margin-right: 0.5rem; color: var(--text-primary); }
+  .data-table tr.lg-follow td.td-school .lg-school-meta { display: inline-flex; margin-top: 0; vertical-align: middle; }
+  .data-table tr.lg-follow .lg-lab-tag.is-repeat { display: none !important; }
+}
+@media (min-width: 1200px) {
+  .data-table.lg-calls tbody tr:not(.lg-follow):not(.lg-more-row) > td { border-top: 3px solid var(--border-color) !important; }
+  .data-table.lg-calls tbody tr.lg-has-next > td { border-bottom: 0 !important; }
+  .data-table.lg-calls tbody tr.lg-follow > td { border-top: 1px dashed var(--border-color) !important; padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
+  .data-table.lg-calls tbody tr.lg-follow .td-action .btn { min-height: 28px !important; padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
+}
+
+@media (max-width: 767px) {
+  .data-table tbody tr.lg-follow { grid-template-areas: "school status" "issue issue" "meta action"; padding-top: 0.55rem; padding-bottom: 0.55rem; align-items: center; }
+  .data-table tbody tr.lg-follow td.td-place { display: none !important; }
+  .data-table tbody tr.lg-follow td.td-action .btn { width: auto; padding-left: 1rem; padding-right: 1rem; }
+}
+
 /* who handles a ticket (js/oemRules.js) */
 .lg-vendor-tag { font-weight: 700; font-size: 0.68rem; background: #e8a317 !important; color: #1c2430 !important; }
 /* tablets and PCs: the profile pill is the avatar and first name; the full name and role pushed the bar off the screen below 1000px */

@@ -1543,11 +1543,11 @@ class FieldCallTracker {
               <span style="cursor: pointer;" onclick="window.openLogCallDrawer(${c.id})">${c.schoolName}</span>
               ${!follow && group.list.length > 1 ? '<span class="badge lg-count-tag">' + group.list.length + ' calls</span>' : ''}
             </div>
-            ${follow ? '<div class="lg-same">Same school</div>' : ''}
+            ${follow ? '<div class="lg-same">Call ' + (group.i + 1) + ' of ' + group.list.length + '</div>' : ''}
             <div class="lg-school-meta">
               <span class="lg-udise">UDISE: <a href="${window.getSchoolMapUrl(c.udise, c.schoolName)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); font-weight: 700; text-decoration: underline;" title="Open exact school GPS pin on Google Maps">${c.udise} <i class="fas fa-external-link-alt" style="font-size: 0.65rem; margin-left: 2px;"></i></a></span>
               ${todayBadgeHTML}
-              ${c.labType === 'Smart Class' ? '<span class="badge lg-lab-tag is-smart">Smart Class</span>' : c.labType === 'Hi-Tech Lab' ? '<span class="badge lg-lab-tag is-hitech">Hi-Tech Lab</span>' : ''}
+              ${c.labType === 'Smart Class' ? '<span class="badge lg-lab-tag is-smart' + (follow && group.list[0].labType === c.labType ? ' is-repeat' : '') + '">Smart Class</span>' : c.labType === 'Hi-Tech Lab' ? '<span class="badge lg-lab-tag is-hitech' + (follow && group.list[0].labType === c.labType ? ' is-repeat' : '') + '">Hi-Tech Lab</span>' : ''}
               ${window.oemRules ? window.oemRules.tag(c) : ''}
               ${c.headNote ? '<span class="badge lg-note-tag"><i class="fas fa-comment-dots"></i> Note from Head</span>' : ''}
               ${c.ownerName ? '<span class="badge lg-owner-tag' + (c.ownerId === ((window.authStore && window.authStore.currentUser) || {}).id ? ' is-mine' : '') + '" title="Owner of this ticket (set in Team plan)"><i class="fas fa-user-check"></i> ' + String(c.ownerName).replace(/[<>&"]/g, '') + '</span>' : ''}
@@ -1564,7 +1564,7 @@ class FieldCallTracker {
             <span class="badge" style="background: rgba(79, 70, 229, 0.1); color: #4f46e5; border: 1px solid rgba(79, 70, 229, 0.2); font-weight: 800;">${c.district || 'Nagapattinam'}</span>
             <div style="margin-top: 0.2rem;"><span class="badge" style="background: var(--bg-main); border: 1px solid var(--border-color);">${c.block}</span></div>
           </td>
-          <td class="td-issue" style="max-width: 220px; font-size: 0.82rem;" title="${safe(c.issue || '')}">${c.ticketId ? '<span class="lg-ticket-no">#' + safe(c.ticketId) + '</span> ' : ''}${safe(text.fault || c.issue || '-')}</td>
+          <td class="td-issue" style="font-size: 0.82rem;" title="${safe(c.issue || '')}">${c.ticketId ? '<span class="lg-ticket-no">#' + safe(c.ticketId) + '</span> ' : ''}${safe(text.fault || c.issue || '-')}</td>
           <td class="td-cat"><span style="font-size: 0.75rem; color: var(--text-muted);">${c.category}</span></td>
           <td class="font-mono td-contact">${c.contactNo || '-'}</td>
           <td class="font-mono td-age" style="font-weight: 600;">${c.ageDays} d</td>
